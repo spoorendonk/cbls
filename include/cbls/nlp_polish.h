@@ -3,6 +3,7 @@
 #include "inner_solver.h"
 
 #include <cstdint>
+#include <limits>
 #include <unordered_map>
 #include <vector>
 
@@ -19,10 +20,11 @@ namespace cbls {
 //
 // Dense linear algebra: skipped above `max_free_vars` Float columns or
 // `max_active_rows` active rows. A discrete assignment already polished from
-// a start at least as good is not polished again. Rows here are the real
-// rows the Float columns reach, `Neq` excepted (the search's final check
-// still holds the polish to those). One hook per solve: the time share and
-// the polish cache carry over between calls.
+// a start at least as good is not polished again within a solve (a rise in
+// the objective bound marks a new one). Rows here are the real rows the
+// Float columns reach, `Neq` excepted: the search's final check holds the
+// polish to those, and a restoration may not break one that held. The time
+// share carries over between solves.
 class NlpPolishHook : public FloatIntensifyHook {
 public:
     // The solve's SearchConfig::feasibility_tolerance; the hook classifies
@@ -38,9 +40,10 @@ public:
                const std::vector<int32_t>& last_changed_vars = {}, StopRef stop = {}) override;
 
     // Also called after infeasible batches: Gauss-Newton restoration of the
-    // Float columns (discrete fixed) on the rows they reach (`Neq` excepted), kept only if every
+    // Float columns (discrete fixed) on the rows they reach, kept only if every
     // such row ends satisfied, else the point is put back. A violation left on
-    // a row no Float column reaches is the discrete search's to repair.
+    // a row no Float column reaches is the discrete search's to repair. Off,
+    // a point above `feasibility_tolerance` gets FloatIntensifyHook's descent.
     bool restore_infeasible = false;
     int max_restore_steps = 20;
     int max_restore_rows = 300;
@@ -48,8 +51,8 @@ public:
 
     // Polish and restore together hold to `time_share` of the wall time since
     // the first call; a call gets the unspent share, at least
-    // `min_call_seconds`, and stops at that deadline keeping accepted steps.
-    // Without it one polish stalled a worker ~4 s per call (#453, cecil_13).
+    // `min_call_seconds`, and stops at that deadline or the search's stop,
+    // checked between dense steps, keeping accepted steps (#453).
     double time_share = 0.1;
     double min_call_seconds = 0.01;
 
@@ -70,6 +73,7 @@ private:
 
     double first_call_ = -1.0;
     double spent_seconds_ = 0.0;
+    double last_bound_ = -std::numeric_limits<double>::infinity();
 
     // Discrete-assignment hash -> best objective a polish started from.
     std::unordered_map<uint64_t, double> polished_;

@@ -66,6 +66,7 @@ public:
                 const int32_t cid = cids[static_cast<size_t>(ci)];
                 const NodeOp op = m_.node(cid).op;
                 if (op == NodeOp::Neq) {
+                    neq_.push_back(cid);
                     continue;
                 }
                 rows_.push_back(Row{cid, op == NodeOp::Eq});
@@ -126,6 +127,25 @@ public:
             const double res = residual(r);
             return r.eq ? std::abs(res) <= tol_ : res <= tol_;
         });
+    }
+
+    // Which `Neq` rows the Float columns reach hold now (a Neq node's value is
+    // its violation); restoration steps over the others and must not break
+    // one that held (#474 review).
+    void neq_state(std::vector<char>& held) const {
+        held.resize(neq_.size());
+        for (size_t i = 0; i < neq_.size(); ++i) {
+            held[i] = m_.node_value(neq_[i]) <= tol_ ? 1 : 0;
+        }
+    }
+
+    [[nodiscard]] bool neq_kept(const std::vector<char>& held) const {
+        for (size_t i = 0; i < neq_.size(); ++i) {
+            if (held[i] != 0 && !(m_.node_value(neq_[i]) <= tol_)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Gauss-Newton minimum-norm steps on the violated rows (and every
@@ -290,6 +310,7 @@ private:
     std::vector<int32_t> col_of_;
     std::vector<int32_t> cols_;
     std::vector<Row> rows_;
+    std::vector<int32_t> neq_;
     std::vector<std::pair<int32_t, double>> sparse_;
     std::vector<std::vector<double>> jac_;
     std::vector<double> rhs_;
@@ -445,6 +466,10 @@ bool projected_direction(Polisher& p, const std::vector<double>& x, const std::v
     std::vector<double> gf;
     std::vector<double> lambda;
     for (int round = 0; round < 6; ++round) {
+        // Each round is a dense O(rows^2 * cols) solve (#474 review).
+        if (p.expired()) {
+            return false;
+        }
         masked_rows(grads, active, fixed, a, which);
         gf = g;
         for (size_t j = 0; j < n; ++j) {
@@ -600,7 +625,9 @@ void NlpPolishHook::restore_point(Model& model, StopRef stop, double deadline) {
     ++restore_runs;
     std::vector<double> x0;
     p.values(x0);
-    if (p.restore(max_restore_steps, max_restore_rows)) {
+    std::vector<char> neq_held;
+    p.neq_state(neq_held);
+    if (p.restore(max_restore_steps, max_restore_rows) && p.neq_kept(neq_held)) {
         ++restore_successes;
     } else {
         p.assign(x0);
@@ -609,10 +636,26 @@ void NlpPolishHook::restore_point(Model& model, StopRef stop, double deadline) {
 
 void NlpPolishHook::solve(Model& model, ViolationManager& vm,
                           const std::vector<int32_t>& last_changed_vars, StopRef stop) {
+    // The bound only tightens within a solve; a rise is a new one (a pool
+    // restart resets it), whose incumbent no longer holds what the cache
+    // polished (inner_solver.h, #474 review).
+    const double bound = model.objective_bound();
+    if (bound > last_bound_) {
+        polished_.clear();
+    }
+    last_bound_ = bound;
     const double now = wall_now();
     const double deadline = begin_call(now);
     if (vm.max_real_violation() > feasibility_tolerance) {
-        if (restore_infeasible && deadline >= 0.0 && !stop.requested()) {
+        if (!restore_infeasible) {
+            // Only feasible batches call it, so the search's tolerance is looser
+            // than `feasibility_tolerance`: run the descent the base hook would.
+            if (!stop.requested()) {
+                FloatIntensifyHook::solve(model, vm, last_changed_vars, stop);
+            }
+            return;
+        }
+        if (deadline >= 0.0 && !stop.requested()) {
             restore_point(model, stop, deadline);
             spent_seconds_ += wall_now() - now;
             std::vector<int32_t> regrounded;

@@ -716,8 +716,8 @@ inline InnerSolverHook* hook_argument(const SearchFlags& f, InnerSolverHook& hoo
 /// portfolio worker, so none records the flag and runs the plain hook (#474).
 /// `feasibility_tolerance` is the solve's `--feas-tol`, which the NLP hook
 /// classifies points with.
-inline std::shared_ptr<FloatIntensifyHook> make_float_hook(
-    const SearchFlags& f, double feasibility_tolerance = kDefaultFeasibilityTolerance) {
+inline std::shared_ptr<FloatIntensifyHook> make_float_hook(const SearchFlags& f,
+                                                           double feasibility_tolerance) {
     if (!f.nlp_polish) {
         return std::make_shared<FloatIntensifyHook>();
     }

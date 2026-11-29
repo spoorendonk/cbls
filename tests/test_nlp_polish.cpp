@@ -99,16 +99,45 @@ TEST_CASE("NLP restore leaves the point as it was when it cannot reach the row",
     REQUIRE(c.m.var(vid(c.y)).value == 0.5);
 }
 
-TEST_CASE("NLP hook leaves an infeasible point alone without restore_infeasible", "[nlp_polish]") {
+TEST_CASE("NLP hook without restore_infeasible gives an infeasible point the base descent",
+          "[nlp_polish]") {
+    // Called there only when the search's tolerance is looser than the hook's:
+    // the point gets what FloatIntensifyHook would give it, neither NLP pass.
     CircleModel c(4.0);
+    CircleModel base(4.0);
     ViolationManager vm(c.m);
+    ViolationManager base_vm(base.m);
     NlpPolishHook hook;
     REQUIRE_FALSE(hook.wants_infeasible());
     hook.solve(c.m, vm);
+    FloatIntensifyHook().solve(base.m, base_vm);
     REQUIRE(hook.restore_runs == 0);
     REQUIRE(hook.polish_runs == 0);
-    REQUIRE(c.m.var(vid(c.x)).value == 0.5);
-    REQUIRE(c.m.var(vid(c.y)).value == 0.5);
+    REQUIRE(c.m.var(vid(c.x)).value == base.m.var(vid(base.x)).value);
+    REQUIRE(c.m.var(vid(c.y)).value == base.m.var(vid(base.y)).value);
+}
+
+TEST_CASE("NLP restore does not keep a point that breaks a Neq row that held", "[nlp_polish]") {
+    // x + y == 2 from (0, 0): the minimum-norm step lands on (1, 1), where
+    // x != 1 fails, so the start is put back.
+    Model m;
+    const int32_t x = m.float_var(-3, 3);
+    const int32_t y = m.float_var(-3, 3);
+    m.add_constraint(m.eq_expr(m.sum({x, y}), m.constant(2)));
+    m.add_constraint(m.neq(x, m.constant(1)));
+    m.close();
+    m.var_mut(vid(x)).value = 0.0;
+    m.var_mut(vid(y)).value = 0.0;
+    full_evaluate(m);
+    ViolationManager vm(m);
+    NlpPolishHook hook;
+    hook.restore_infeasible = true;
+    hook.min_call_seconds = 3600.0;
+    hook.solve(m, vm);
+    REQUIRE(hook.restore_runs == 1);
+    REQUIRE(hook.restore_successes == 0);
+    REQUIRE(m.var(vid(x)).value == 0.0);
+    REQUIRE(m.var(vid(y)).value == 0.0);
 }
 
 TEST_CASE("NLP polish follows a curved active row and keeps the point feasible", "[nlp_polish]") {
@@ -150,6 +179,34 @@ TEST_CASE("NLP polish does not repeat a discrete assignment it already polished"
     REQUIRE(hook.polish_runs == 1);
     // Another discrete assignment is a new key.
     restart(3.0);
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 2);
+}
+
+TEST_CASE("NLP polish forgets its cache when the objective bound rises (a new solve)",
+          "[nlp_polish]") {
+    DiscModel d;
+    d.m.freeze();
+    d.m.set_objective_bound(0.5);
+    full_evaluate(d.m);
+    ViolationManager vm(d.m);
+    NlpPolishHook hook;
+    hook.time_share = 2.0;
+    hook.min_call_seconds = 3600.0;
+    const auto restart = [&d, &vm] {
+        d.m.var_mut(vid(d.x)).value = 0.0;
+        d.m.var_mut(vid(d.y)).value = 0.0;
+        full_evaluate(d.m);
+        vm.invalidate_cache();
+    };
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 1);
+    restart();
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 1);
+    // A pool restart resets the bound: the same start is polished again.
+    d.m.set_objective_bound(std::numeric_limits<double>::infinity());
+    restart();
     hook.solve(d.m, vm);
     REQUIRE(hook.polish_runs == 2);
 }

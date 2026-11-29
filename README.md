@@ -54,7 +54,7 @@ m.close();
 ```bash
 cmake -B build
 cmake --build build
-ctest --test-dir build    # 916 C++ tests with -DCBLS_BUILD_PYTHON=ON, 915 without (add -LE slow for the fast 904, ~12s); one fewer without doxygen and the docs group (docs_build)
+ctest --test-dir build    # 918 C++ tests with -DCBLS_BUILD_PYTHON=ON, 917 without (add -LE slow for the fast 906, ~12s); one fewer without doxygen and the docs group (docs_build)
 ```
 
 CMake 3.15 or newer (3.20 for `ctest --test-dir`), a C++17 compiler and zlib

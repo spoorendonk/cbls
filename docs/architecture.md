@@ -1974,13 +1974,16 @@ The poll changes only whether the descent continues, so a pass that finishes wit
   runs.
 - **Restore** (`restore_infeasible`, infeasible batches through
   `wants_infeasible()`): Gauss-Newton on the rows the Float columns reach,
-  kept only if all of them end satisfied, else the point is put back.
+  kept only if all of them end satisfied and no `Neq` row that held breaks,
+  else the point is put back. With restore off, a point the search calls
+  feasible above the hook's tolerance gets `FloatIntensifyHook`'s descent.
 - **Bounds:** dense linear algebra, skipped above `max_free_vars` (2000)
   Float columns or `max_active_rows` (600) active rows. Polish and restore
   together hold to `time_share` (0.1) of the wall time since the first call,
-  each call at least `min_call_seconds` (0.01); every polish and restore loop
-  also polls `stop`. One hook per solve: the time share and the polish cache
-  carry over between calls. The wall clock is why runners refuse `--nlp-polish` with
+  each call at least `min_call_seconds` (0.01); `stop` and the call's
+  deadline are checked between dense steps (one step at the caps is not
+  interrupted). The polish cache is per solve (a rise in the objective bound,
+  as on a pool restart, clears it); the time share carries over. The wall clock is why runners refuse `--nlp-polish` with
   `--no-time-limit` (#136).
 
 ---
