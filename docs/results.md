@@ -831,7 +831,9 @@ UC hook on. The hook is a problem-specific inner solver, written for unit
 commitment in [#445](https://github.com/spoorendonk/cbls/issues/445) and landed
 as the worked example of a problem-specific hook. The pwl and exact runs are
 #442's. The #442 cbls column is the table above's cbls, cbls's generic search,
-re-scored against the same reference as the hook runs.
+re-scored against the same reference as the hook runs. **This is a
+tuning-roster result:** the hook's flags were chosen in #445 on these rows and
+budgets, so it is not held out ([measuring.md](https://github.com/spoorendonk/cbls/blob/main/docs/measuring.md)).
 
 | instance | T | budget (s) | reference | hook PI | hook final gap % | #442 cbls PI | #442 cbls final gap % | pwl PI | pwl final gap % | exact PI | exact final gap % |
 |---|---|---|---|---|---|---|---|---|---|---|---|
