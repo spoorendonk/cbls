@@ -7,11 +7,12 @@ is linked, so the rest of its record is one click away.
 
 **Read each table at its engine commit.** A search-trajectory change
 invalidates every table ([measuring.md](https://github.com/spoorendonk/cbls/blob/main/docs/measuring.md)). Since MIPfeas's
-`8246efd`, 112 commits have touched `src/` or `include/`. Since `02c78ad`, the
-engine of the first and third MINLPLib tables and of #257's UC-CHPED runs, none has, as of
-`13a793d`; #442's cbls runs at `2eb27278` have the same `src/` and `include/`.
-The second MINLPLib table is at `a4aa557`, 15 engine commits past `02c78ad`,
-with #453's opt-in flags on.
+`8246efd`, 128 commits have touched `src/` or `include/`, as of `319480e6`.
+Since `02c78ad`, the engine of the first and third MINLPLib tables and of
+#257's UC-CHPED runs, 16 have; #442's cbls runs at `2eb27278` have the same
+`src/` and `include/` as `02c78ad`. The second MINLPLib table is at `a4aa557`,
+15 engine commits past `02c78ad` and 1 behind `319480e6`, with #453's opt-in
+flags on.
 
 **The per-row files are not in the repository.** They stay with each run's
 results directory on simon-workstation. The sha256 of each file is given
@@ -25,7 +26,7 @@ Every comparison solver ran at its own defaults, unless a table says otherwise
 | Set | Compared against | What the table shows |
 |---|---|---|
 | [MIPfeas](#mipfeas) | CP-SAT at its defaults | CP-SAT is ahead: 175 feasible against cbls's 140 of 211; primal integral 0.168 against 0.390 |
-| [MINLPLib](#minlplib) | SCIP 10 at its defaults; MINLPLib's best known | SCIP is ahead: GM(gap+1) ratio cbls/SCIP 1.68; 169 feasible against 187 of 195 at defaults, 176 with #453's opt-in flags, tuned on 118 of these (ratio 1.68; on the 78 held-out, 0.88 over a larger pool than the defaults' 1.14, wins and losses unchanged, one seed). On open instances, 3 clear improvements on MINLPLib's best known |
+| [MINLPLib](#minlplib) | SCIP 10 at its defaults; MINLPLib's best known | SCIP is ahead: GM(gap+1) ratio cbls/SCIP 1.68; 169 feasible against 187 of 195 at `02c78ad`'s defaults. At `a4aa557` with #453's opt-in flags, tuned on 118 of the 196: on the 78 held-out, ratio 0.88 over a larger pool than the defaults' 1.14, wins and losses 14 and 20 as before (only-SCIP 9 → 6), one seed; on all 195, ratio 1.68 and 176 feasible. On open instances, 3 clear improvements on MINLPLib's best known |
 | [UC-CHPED](#uc-chped) | Pedroso et al. 2014's method ported to SCIP 11; SCIP's exact MINLP | at equal time and threads, cbls has the lowest primal integral on 23 of 24 rows; Pedroso's method ends with the best or tied final gap on 21, cbls alone on the 3 largest; the 4 long rows are one cbls seed |
 | [CVRP](#cvrp) | - | not run: no table |
 
@@ -182,7 +183,8 @@ were not tuned on. The same scorer over each subset, against the same SCIP rows:
 
 The GM pool is the both-feasible set, so it moves with what cbls solves, and
 GM SCIP moves with it. Ratios over different pools are not a same-instance
-engine comparison. One seed per side.
+engine comparison. The extra instances cbls solves tend to have large gaps,
+which raises its GM. One seed per side.
 
 Run record:
 - **cbls:** engine `a4aa557` with `--diversify-workers --nlp-polish --nlp-restore --float-jitter 0.5`, passed by the MINLPLib driver's `--runner-flags`. All four are opt-in and off by default. Rows carry `search_config` `…;diversify_workers=on;nlp_polish=on;nlp_restore=on;float_jitter=0.5;threads=16`. Run 2026-11-29 06:35Z to 14:13Z on simon-workstation, in four exclusive `xk lock` jobs of 49 instances, about 49 min each, with a hold for cptp#192 and other sessions' jobs between them, run units `cbls-heimdall-306-c1`, `-c50`, `-c99`, `-c148`. Every one of the 196 calls exited 0, and SCIP checked all 196 rows, demoting none. Memory cap: a 110G cgroup; peak 4.5G.
