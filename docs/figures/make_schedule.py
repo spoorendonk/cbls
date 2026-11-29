@@ -140,9 +140,9 @@ def solve(inst: dict[str, Any]) -> Schedule:
                 "--solution-out",
                 str(out / "solution.jsonl"),
             ],
+            # stderr passes through, so a refusal says why.
             check=True,
-            capture_output=True,
-            text=True,
+            stdout=subprocess.DEVNULL,
         )
         # The engine-independent check of check_solutions.py, against `=` demand.
         subprocess.run(

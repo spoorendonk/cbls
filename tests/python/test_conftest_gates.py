@@ -183,8 +183,9 @@ def test_a_prose_only_test_still_runs_when_the_bindings_are_absent(tmp_path: Pat
     """
     root = tmp_path / "tests" / "python"
     root.mkdir(parents=True)
-    source = Path(__file__).parent / "conftest.py"
-    (root / "conftest.py").write_text(source.read_text())
+    # conftest imports support (the build-target gate), so both are copied.
+    for name in ("conftest.py", "support.py"):
+        (root / name).write_text((Path(__file__).parent / name).read_text())
     (root / "test_prose.py").write_text(
         '"""This suite mentions from cbls import Model in prose only."""\n\n'
         "def test_it_runs() -> None:\n    assert True\n"

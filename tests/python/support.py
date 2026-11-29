@@ -1,4 +1,5 @@
-"""Helpers the binding tests share. No `cbls` import here: conftest.py
+"""Helpers the tests share, and the build-target gate conftest.py reports
+(`require_built`). No `cbls` import here: conftest.py
 finds binding tests by their own imports, so a test file that needs the
 bindings must still import them itself."""
 
