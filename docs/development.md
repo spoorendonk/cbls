@@ -190,14 +190,16 @@ skipped, not rewritten (#355):
 
 Skips change no roster count: a skipped test is still listed.
 
-On macOS, 14 ctest and 20 pytest tests skip (#476): the 11 `cbls_scip_traj`
-ones skip on Linux too, unless `CBLS_SCIP_DIR` is set. The pinned clang-tidy
+On macOS, 14 ctest and 20 pytest tests skip (#476). The ctest 14 are the
+`skip_unless_libstdcxx_rng()` ones; 11 of the pytest 20 need `cbls_scip_traj`,
+an opt-in build that is off on Linux too unless `CBLS_SCIP_DIR` is set. The pinned clang-tidy
 finds libc++ through the `-isysroot` that the top-level configure puts into
 `compile_commands.json`. libc++ throws inline in its headers, where libstdc++
 does not, so `bugprone-exception-escape` sees more there. One finding stays:
 vendored `src/io/mps_reader.cpp` compiles its non-`__unix__` branch on macOS,
-and clang-tidy flags a `readability-braces-around-statements` there that
-belongs upstream, in `spoorendonk/mipx`.
+and clang-tidy flags a `readability-braces-around-statements` there whose fix
+belongs upstream, in `spoorendonk/mipx`; a change to that file has its
+zero-warning check on Linux.
 
 The benchmark runners themselves stay Linux-only, as runs belong on Linux
 machines: a memory cap (`--mem-limit-gb`, `ulimit -v`) fails every job on
