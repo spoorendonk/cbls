@@ -443,6 +443,15 @@ TEST_CASE("an opt-in flag is recorded only off its default (#226)", "[bench][fla
     REQUIRE(error.find("--diversify-workers") != std::string::npos);
     REQUIRE(cbls::bench::validate_portfolio_search_flags(diversify, 2, error));
     REQUIRE(cbls::bench::validate_portfolio_search_flags(SearchFlags{}, 1, error));
+    // Workers 1 and 2 vary only the Novelty draw: dead without compound moves
+    // or at --fpr-prob 1, so a portfolio no larger than them is refused.
+    for (const std::vector<std::string>& dead :
+         {std::vector<std::string>{"--diversify-workers", "--no-compound-moves"},
+          std::vector<std::string>{"--diversify-workers", "--fpr-prob", "1"}}) {
+        const SearchFlags f = parse(dead).flags;
+        REQUIRE_FALSE(cbls::bench::validate_portfolio_search_flags(f, 3, error));
+        REQUIRE(cbls::bench::validate_portfolio_search_flags(f, 4, error));
+    }
 }
 
 TEST_CASE("a non-default arm is named for the published-table guard", "[bench][flags]") {

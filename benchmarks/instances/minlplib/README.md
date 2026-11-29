@@ -278,7 +278,9 @@ without `--fpr-prob`, `--novelty-prob` with
 `--no-compound-moves`, and `--novelty-prob` with `--fpr-prob 1` (every batch is
 FPR then, unless root propagation refutes the model's linear rows, or with
 `--fpr-dag-prop` its monotone nonlinear rows). `--diversify-workers` is refused at
-`--threads 1`, where no portfolio runs.
+`--threads 1`, where no portfolio runs, and at `--threads` 2-3 when no Novelty
+batch runs (workers 1-2 vary only Novelty). `--fpr-dag-prop` still needs a typed
+`--fpr-prob` under it, though worker 5's variant turns FPR on by itself.
 
 Any non-default value refuses to write the published `comparison.csv` (and
 `anytime_trace.csv`). `cbls_uc_chped` carries the same flags against its own

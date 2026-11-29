@@ -621,6 +621,15 @@ inline bool validate_portfolio_search_flags(const SearchFlags& f, int threads, s
         error = "--diversify-workers has no effect at --threads 1 (it varies portfolio workers)";
         return false;
     }
+    // Workers 1 and 2 vary only the Novelty draw, which the engine skips without
+    // compound moves and at --fpr-prob 1 (validate_search_flags_have_effect).
+    const bool novelty_read = f.compound_moves && f.fpr_prob != 1.0;
+    if (f.diversify_workers && threads <= 3 && !novelty_read) {
+        error =
+            "--diversify-workers has no effect at --threads <= 3 without Novelty batches "
+            "(workers 1 and 2 vary only the Novelty probability)";
+        return false;
+    }
     return true;
 }
 

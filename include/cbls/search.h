@@ -144,8 +144,8 @@ struct SearchConfig {
 
     // ParallelSearch workers 1.. run a fixed table of variants of this config,
     // keyed by worker index (`apply_worker_variant`, pool.h); worker 0 keeps it
-    // as given (#474, measured in #453). Read only by the portfolio; off by
-    // default.
+    // as given (#474; the table is #453's campaign choice, not measured
+    // held-out). Read only by the portfolio; off by default.
     bool diversify_workers = false;
 
     // ---- host integration (#169): cancellation and tracing ------------------
