@@ -8,9 +8,10 @@ is linked, so the rest of its record is one click away.
 **Read each table at its engine commit.** A search-trajectory change
 invalidates every table ([measuring.md](https://github.com/spoorendonk/cbls/blob/main/docs/measuring.md)). Since MIPfeas's
 `8246efd`, 112 commits have touched `src/` or `include/`. Since `02c78ad`, the
-engine of the first two MINLPLib tables and of #257's UC-CHPED runs, none has, as of
+engine of the first and third MINLPLib tables and of #257's UC-CHPED runs, none has, as of
 `13a793d`; #442's cbls runs at `2eb27278` have the same `src/` and `include/`.
-The third MINLPLib table is at `a4aa557`, with #453's opt-in flags on.
+The second MINLPLib table is at `a4aa557`, 15 engine commits past `02c78ad`,
+with #453's opt-in flags on.
 
 **The per-row files are not in the repository.** They stay with each run's
 results directory on simon-workstation. The sha256 of each file is given
@@ -24,7 +25,7 @@ Every comparison solver ran at its own defaults, unless a table says otherwise
 | Set | Compared against | What the table shows |
 |---|---|---|
 | [MIPfeas](#mipfeas) | CP-SAT at its defaults | CP-SAT is ahead: 175 feasible against cbls's 140 of 211; primal integral 0.168 against 0.390 |
-| [MINLPLib](#minlplib) | SCIP 10 at its defaults; MINLPLib's best known | SCIP is ahead: GM(gap+1) ratio cbls/SCIP 1.68; 169 feasible against 187 of 195 at defaults, 176 with #453's opt-in flags (ratio 1.68; 0.88 on the 78 instances not tuned on). On open instances, 3 clear improvements on MINLPLib's best known |
+| [MINLPLib](#minlplib) | SCIP 10 at its defaults; MINLPLib's best known | SCIP is ahead: GM(gap+1) ratio cbls/SCIP 1.68; 169 feasible against 187 of 195 at defaults, 176 with #453's opt-in flags, tuned on 118 of these (ratio 1.68; on the 78 held-out, 0.88 over a larger pool than the defaults' 1.14, wins and losses unchanged, one seed). On open instances, 3 clear improvements on MINLPLib's best known |
 | [UC-CHPED](#uc-chped) | Pedroso et al. 2014's method ported to SCIP 11; SCIP's exact MINLP | at equal time and threads, cbls has the lowest primal integral on 23 of 24 rows; Pedroso's method ends with the best or tied final gap on 21, cbls alone on the 3 largest; the 4 long rows are one cbls seed |
 | [CVRP](#cvrp) | - | not run: no table |
 
@@ -124,7 +125,7 @@ radar-3000-10-a-8_lat_7. Only SCIP found one on 22. There is no primal
 integral: the SCIP shards record no trace.
 
 Run record:
-- **Roster:** Mittelmann's `nontrivial.txt` (200 names, sha256 `4a754551…97e8`, fetched 2026-11-26), matched against the pinned 2026-11-01 MINLPLib archive: 196 modelled (`bounds.csv` sha256 `2a06e488…fdda`). `cardqp_inlp` and `netmod_kar2` are gone from MINLPLib. `ball_mk3_10` and `powerflow0057r` have no known primal bound, so no gap to score; they are in the next table.
+- **Roster:** Mittelmann's `nontrivial.txt` (200 names, sha256 `4a754551…97e8`, fetched 2026-11-26), matched against the pinned 2026-11-01 MINLPLib archive: 196 modelled (`bounds.csv` sha256 `2a06e488…fdda`). `cardqp_inlp` and `netmod_kar2` are gone from MINLPLib. `ball_mk3_10` and `powerflow0057r` have no known primal bound, so no gap to score; they are in the last table.
 - **cbls:** the engine's defaults at `02c78ad` (`float_hook=on;lns=on;lns_interval=3;compound_moves=on;novelty_prob=0.5;unproductive_iters=300;perturbation_period=100`). Nothing was tuned on this roster. Run 2026-11-25 23:40Z to 2026-11-26 02:58Z on simon-workstation, in run unit `cbls-gefjon-256-chain`. Every one of the 196 calls exited 0, and SCIP checked all 196 rows, demoting none. Memory cap: a 110G cgroup.
 - **SCIP:** reused from the 2026-11-01 run on the same host, not re-run: SCIP 10.0.2 / PySCIPOpt 6.3.0 at its defaults, seed 0, 60 s, single-threaded, 16 solves at once, one per physical core. SCIP's default clock is wall time: `timing/clocktype` defaults to 2, measured ([benchmarks/instances/minlplib/README.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/minlplib/README.md)). The source comment calls it CPU time; that is wrong.
 - **Files:** `~/data/cbls-gefjon/256-scip8/` on simon-workstation (`table.md`; `summary.json`, sha256 `4cbcb37e…2f23`; cbls staging, SCIP shards, `.nl` files, run scripts and logs).
@@ -150,7 +151,7 @@ Source: [#306, comment 7257189574](https://github.com/spoorendonk/cbls/issues/30
 | cbls losses (only-SCIP) | 59 (15) |
 | ties (within 1%) | 84 |
 
-- rule: as in the table above.
+- rule: as in the first table.
 - claim-excluded (out of every count): 1 (elec50)
 - no finite BKS (out of GM and both-solved win/loss): 0
 - cbls no solution: 19
@@ -160,7 +161,8 @@ Source: [#306, comment 7257189574](https://github.com/spoorendonk/cbls/issues/30
 
 **Reading:** on the whole roster cbls is still behind SCIP, with a ratio of
 1.68, level with the defaults' 1.6762. It finds a solution on 176 instances
-against SCIP's 187; the defaults found 169. Against the defaults it gains 8
+against SCIP's 187; the defaults found 169. Against #256's run (`02c78ad`,
+15 engine commits earlier, defaults; not re-run at `a4aa557`) it gains 8
 (carton9, fin2bb, gilbert, hvb11, multiplants_mtg2,
 nd_netgen-3000-1-1-b-b-ns_7, product, waterno2_03) and loses one
 (chp_shorttermplan2a). Only cbls found a solution on the same 4 as before.
@@ -183,8 +185,8 @@ GM SCIP moves with it. Ratios over different pools are not a same-instance
 engine comparison. One seed per side.
 
 Run record:
-- **cbls:** engine `a4aa557` with `--diversify-workers --nlp-polish --nlp-restore --float-jitter 0.5`, passed by the MINLPLib driver's `--runner-flags`. All four are opt-in and off by default. Rows carry `search_config` `…;diversify_workers=on;nlp_polish=on;nlp_restore=on;float_jitter=0.5;threads=16`. Run 2026-11-29 06:35Z to 14:13Z on simon-workstation, in four exclusive `xk lock` jobs of 49 instances, about 49 min each, run units `cbls-heimdall-306-c1`, `-c50`, `-c99`, `-c148`. Every one of the 196 calls exited 0, and SCIP checked all 196 rows, demoting none. Memory cap: a 110G cgroup; peak 4.5G.
-- **SCIP and roster:** as in the table above (SCIP 10.0.2 at its defaults, #256's shards, not re-run).
+- **cbls:** engine `a4aa557` with `--diversify-workers --nlp-polish --nlp-restore --float-jitter 0.5`, passed by the MINLPLib driver's `--runner-flags`. All four are opt-in and off by default. Rows carry `search_config` `…;diversify_workers=on;nlp_polish=on;nlp_restore=on;float_jitter=0.5;threads=16`. Run 2026-11-29 06:35Z to 14:13Z on simon-workstation, in four exclusive `xk lock` jobs of 49 instances, about 49 min each, with a hold for cptp#192 and other sessions' jobs between them, run units `cbls-heimdall-306-c1`, `-c50`, `-c99`, `-c148`. Every one of the 196 calls exited 0, and SCIP checked all 196 rows, demoting none. Memory cap: a 110G cgroup; peak 4.5G.
+- **SCIP and roster:** as in the first table (SCIP 10.0.2 at its defaults, #256's shards, not re-run).
 - **Files:** `~/data/cbls-heimdall/306/` on simon-workstation (`table.md`, sha256 `5659569b…9fa45`; `summary.json`, sha256 `1e8004ad…ff24`; cbls staging, chunk logs and run scripts).
 
 ### cbls against MINLPLib's best known, open and no-known instances
@@ -224,7 +226,7 @@ How to read it:
 
 Run record:
 - **Roster:** the pinned 2026-11-01 MINLPLib archive (`instancedata.csv` sha256 `0ec2cb1e766f6ee04b5d7e1aa8deee91c5eaab5b2eeb9c7fbaa45bc28dcc8283`): 49 instances with no known solution and 461 open ones (finite primal and dual bound, gap above 1e-4). 491 modelled (`bounds.csv` sha256 `a9d4322464e8dd8d21481acfe3d9d87236e9cb08f684de48f610c2613524d704`). elec25 and elec50 are counted here, not claim-excluded.
-- **cbls:** as in the table above, with in-run SCIP checks. Run unit `cbls-gefjon-440-chain`, in chunks of at most 2 h, from 2026-11-26 03:05Z to 2026-11-27 16:04Z with three pauses (a planned suspend and two stops); each resumed from staging, and an instance cut off by a pause was solved again. All 491 calls exited 0. SCIP checked all 491 rows, demoting none. Every claimed improvement was re-verified from its `.sol` with a fresh SCIP check.
+- **cbls:** as in the first table, with in-run SCIP checks. Run unit `cbls-gefjon-440-chain`, in chunks of at most 2 h, from 2026-11-26 03:05Z to 2026-11-27 16:04Z with three pauses (a planned suspend and two stops); each resumed from staging, and an instance cut off by a pause was solved again. All 491 calls exited 0. SCIP checked all 491 rows, demoting none. Every claimed improvement was re-verified from its `.sol` with a fresh SCIP check.
 - **Files:** `~/data/cbls-gefjon/440-open/` on simon-workstation (`report/` holds `table.md`, `rows.csv`, `summary.json`; the `.sol` files are in `cbls/staging/`). A MINLPLib submission is Simon's call.
 
 <details><summary>Per instance (510 rows)</summary>
