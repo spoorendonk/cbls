@@ -175,7 +175,8 @@ feasibility` was 9.95s alone and 17.1s contended). Tag if it exceeds ~10s on
 
 ### Off Linux (macOS)
 
-Linux with libstdc++ is the platform that gates; on it nothing below skips. The
+Linux with libstdc++ is the platform that gates; on it no platform skip below
+fires. The
 fences also pass on macOS (libc++, arm64), with tests that cannot hold there
 skipped, not rewritten (#355):
 
@@ -192,8 +193,8 @@ Skips change no roster count: a skipped test is still listed.
 
 On macOS, 14 ctest and 20 pytest tests skip (#476). The ctest 14 are the
 `skip_unless_libstdcxx_rng()` ones; 11 of the pytest 20 need `cbls_scip_traj`,
-an opt-in build that is off on Linux too unless `CBLS_SCIP_DIR` is set. The pinned clang-tidy
-finds libc++ through the `-isysroot` that the top-level configure puts into
+an opt-in build, so they skip on Linux too unless `CBLS_SCIP_DIR` is set. The
+pinned clang-tidy finds libc++ through the `-isysroot` that the top-level configure puts into
 `compile_commands.json`. libc++ throws inline in its headers, where libstdc++
 does not, so `bugprone-exception-escape` sees more there. One finding stays:
 vendored `src/io/mps_reader.cpp` compiles its non-`__unix__` branch on macOS,

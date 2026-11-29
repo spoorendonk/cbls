@@ -3,7 +3,8 @@ cmake_minimum_required(VERSION 3.15)
 # CMake 4 no longer picks a macOS SDK, so compile_commands.json carries no
 # -isysroot and the pinned clang-tidy finds no libc++ headers; name the default
 # SDK for xcrun to resolve, unless the caller, a toolchain file or SDKROOT chose
-# one (#476). FORCE replaces the empty entry an earlier CMake 4 configure cached.
+# one (#476). An empty value counts as unset: FORCE replaces the empty entry an
+# earlier CMake 4 configure cached, and an explicit -DCMAKE_OSX_SYSROOT= too.
 if(CMAKE_HOST_APPLE AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR
    AND NOT CMAKE_OSX_SYSROOT AND NOT DEFINED ENV{SDKROOT}
    AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
