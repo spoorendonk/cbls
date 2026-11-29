@@ -548,8 +548,12 @@ def provenance(
     """
     rows = cbls.rows.values()
     threads = _one((str(row_threads(r)) for r in rows), "cbls thread counts")
+    commit_sha = _one((r.commit_sha for r in rows), "engine commits")
+    # The whole cell, not only its thread count: a staging dir resumed under
+    # other `--runner-flags` with `--no-resume` can hold both (#306).
+    _one((r.search_config for r in rows), "cbls search configurations")
     return Provenance(
-        commit_sha=_one((r.commit_sha for r in rows), "engine commits"),
+        commit_sha=commit_sha,
         cbls_threads=None if threads == "none" else int(threads),
         scip_version=_one((r.version for r in scip.rows.values()), "SCIP versions"),
         budget=budget or Budget(),

@@ -555,8 +555,17 @@ def test_mixed_thread_counts_are_refused_and_an_absent_count_reads_as_one(
     write_cbls(table, [cbls_line("a", 0.0), cbls_line("b", 0.0, config="weights=gls")])
     with pytest.raises(RefusedError, match="mixed cbls thread counts: '1', '16'"):
         scored(bounds, table, shards)
-    write_cbls(table, [cbls_line("a", 0.0, config=""), cbls_line("b", 0.0, config="x=1")])
+    write_cbls(table, [cbls_line("a", 0.0, config="x=1"), cbls_line("b", 0.0, config="x=1")])
     assert scored(bounds, table, shards).provenance.cbls_threads == 1
+
+
+def test_mixed_search_configurations_are_refused(tmp_path: Path) -> None:
+    """#306: one staging dir can hold default and `--runner-flags` rows after `--no-resume`."""
+    bounds, table, shards = campaign(tmp_path, [("a", 0.0, 0.0), ("b", 0.0, 0.0)])
+    flagged = "nlp_polish=on;threads=16"
+    write_cbls(table, [cbls_line("a", 0.0), cbls_line("b", 0.0, config=flagged)])
+    with pytest.raises(RefusedError, match="mixed cbls search configurations"):
+        scored(bounds, table, shards)
 
 
 def test_mixed_scip_versions_are_refused(tmp_path: Path) -> None:

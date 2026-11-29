@@ -372,9 +372,10 @@ or 16 onto them (16 is the campaign protocol, #255, #256), above the CPUs the
 affinity mask allows, or unlike the other seeds' in `comparison_seeds.csv`;
 `--runner-flags` (opt-in search flags passed to every solve, e.g.
 `--runner-flags='--nlp-polish --float-jitter 0.5'`, #306) onto the default
-paths, unparsable, or setting a flag the driver passes itself (a stray value,
-`--nlp-polish 0.5`, makes `cbls_minlplib` exit 2 on a second instance
-directory);
+paths, unparsable, setting a flag the driver passes itself, or setting
+`--feas-tol`, which no row records (a stray value such as `--nlp-polish 0.5`
+or an unknown flag is caught later, by `cbls_minlplib` exiting 2 on the first
+solve);
 `--inst-dir` naming another roster under `benchmarks/instances/` (e.g.
 `heldout/`, which publishes nothing) without scratch `--out` and
 `--staging-dir`, or scratch output under `benchmarks/instances/` (#144);

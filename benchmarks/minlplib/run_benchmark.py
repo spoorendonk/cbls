@@ -751,6 +751,9 @@ def runner_flags_error(args: argparse.Namespace, published_out: Path) -> str | N
     managed = [f for f in flags if f.split("=", 1)[0] in MANAGED_RUNNER_FLAGS]
     if managed:
         return f"--runner-flags may not set {', '.join(managed)}: this driver passes it itself"
+    # `search_config` records every search flag; `--feas-tol` is in no column (#306).
+    if "--feas-tol" in flags:
+        return "--runner-flags may not set --feas-tol: no row records it"
     publishing = args.out is None or args.out.resolve() == published_out.resolve()
     if flags and not args.instances and publishing:
         return (
@@ -1558,7 +1561,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=None,
         help=(
             "default $XDG_STATE_HOME/cbls/minlplib-rerun/<commit>/<budget>s/threads<T>/seed<N> "
-            "(~/.local/state/...)"
+            "(~/.local/state/...), with a flags-<hash> level before seed<N> under --runner-flags"
         ),
     )
     parser.add_argument(

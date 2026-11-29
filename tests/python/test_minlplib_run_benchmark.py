@@ -650,6 +650,7 @@ def test_staging_under_other_runner_flags_is_a_stamp_conflict(tmp_path: Path) ->
         ({"runner_flags": "--threads 4", "out": "scratch"}, "may not set --threads"),
         ({"runner_flags": "--counters c.csv", "out": "scratch"}, "may not set --counters"),
         ({"runner_flags": "-h", "out": "scratch"}, "may not set -h"),
+        ({"runner_flags": "--feas-tol 1e-3", "out": "scratch"}, "may not set --feas-tol"),
         ({"runner_flags": "--float-jitter '0.5", "out": "scratch"}, "No closing quotation"),
     ],
 )
