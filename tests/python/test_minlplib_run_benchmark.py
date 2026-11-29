@@ -648,6 +648,8 @@ def test_staging_under_other_runner_flags_is_a_stamp_conflict(tmp_path: Path) ->
         ({"runner_flags": "--nlp-polish", "seed": 2}, "publish into comparison_seeds.csv"),
         ({"runner_flags": "--seed=3", "out": "scratch"}, "may not set --seed=3"),
         ({"runner_flags": "--threads 4", "out": "scratch"}, "may not set --threads"),
+        ({"runner_flags": "--counters c.csv", "out": "scratch"}, "may not set --counters"),
+        ({"runner_flags": "-h", "out": "scratch"}, "may not set -h"),
         ({"runner_flags": "--float-jitter '0.5", "out": "scratch"}, "No closing quotation"),
     ],
 )
@@ -1107,6 +1109,35 @@ def test_a_staged_row_at_another_thread_count_is_solved_again(tmp_path: Path) ->
     stage = _stage(tmp_path, config=f"{DEFAULT_ARM};threads=16")
     assert staged_complete(make_args(tmp_path, threads=16), "abc1234", "a", stage)
     assert not staged_complete(make_args(tmp_path), "abc1234", "a", stage)
+
+
+def test_a_staged_row_under_other_runner_flags_is_solved_again(tmp_path: Path) -> None:
+    """#306: after `--no-resume`, a flagged row must not stand in for a default solve."""
+    stage = _stage(tmp_path)
+    flagged = make_args(tmp_path, runner_flags="--nlp-polish")
+    assert not staged_complete(flagged, "abc1234", "a", stage)
+    (stage / f"a{run_benchmark.RUNNER_FLAGS_SUFFIX}").write_text("--nlp-polish")
+    assert staged_complete(flagged, "abc1234", "a", stage)
+    assert not staged_complete(make_args(tmp_path), "abc1234", "a", stage)
+    other = make_args(tmp_path, runner_flags="--nlp-restore")
+    assert not staged_complete(other, "abc1234", "a", stage)
+    run_benchmark.discard_staged(stage, "a")
+    assert not (stage / f"a{run_benchmark.RUNNER_FLAGS_SUFFIX}").exists()
+
+
+def test_a_flagged_run_stages_apart_from_the_default_campaign(tmp_path: Path) -> None:
+    default = resolve_paths(make_args(tmp_path), "abc1234").stage
+    flagged = resolve_paths(make_args(tmp_path, runner_flags="--nlp-polish"), "abc1234").stage
+    other = resolve_paths(make_args(tmp_path, runner_flags="--nlp-restore"), "abc1234").stage
+    assert len({default, flagged, other}) == 3
+    assert flagged.parent.name.startswith("flags-")
+    assert flagged.parent.parent == default.parent
+
+
+def test_the_stamp_keeps_the_runner_flags_quoting(tmp_path: Path) -> None:
+    quoted = staging_stamp(make_args(tmp_path, runner_flags="--x 'a b'"), "abc1234")
+    split = staging_stamp(make_args(tmp_path, runner_flags="--x a b"), "abc1234")
+    assert quoted != split
 
 
 def test_preflight_refuses_more_threads_than_the_process_may_run_on(
@@ -1703,6 +1734,14 @@ def test_a_solve_that_throws_makes_the_runner_exit_nonzero(tmp_path: Path) -> No
     # is the engine's business, not this test's -- pinning `matches-bks` would
     # red a process-contract test on a tie-band change.
     assert notes["ok"] in COMPLETED_VERDICTS
+
+
+def test_a_stray_value_is_refused_not_taken_as_the_instance_directory(tmp_path: Path) -> None:
+    """#306: `--runner-flags='--nlp-polish 0.5'` must exit 2, not solve an empty `./0.5`."""
+    result = run_the_runner(tmp_path, {"ok": SOLVABLE_NL}, ["--nlp-polish", "0.5"])
+    assert result.returncode == 2
+    assert "second instance directory 0.5" in result.stderr
+    assert not (tmp_path / "out.csv").exists()
 
 
 def test_the_counters_sidecar_holds_one_row_per_search_and_leaves_the_table_alone(

@@ -372,7 +372,9 @@ or 16 onto them (16 is the campaign protocol, #255, #256), above the CPUs the
 affinity mask allows, or unlike the other seeds' in `comparison_seeds.csv`;
 `--runner-flags` (opt-in search flags passed to every solve, e.g.
 `--runner-flags='--nlp-polish --float-jitter 0.5'`, #306) onto the default
-paths, unparsable, or setting a flag the driver passes itself;
+paths, unparsable, or setting a flag the driver passes itself (a stray value,
+`--nlp-polish 0.5`, makes `cbls_minlplib` exit 2 on a second instance
+directory);
 `--inst-dir` naming another roster under `benchmarks/instances/` (e.g.
 `heldout/`, which publishes nothing) without scratch `--out` and
 `--staging-dir`, or scratch output under `benchmarks/instances/` (#144);
@@ -385,10 +387,12 @@ coverage gap (`unsupported`, a missing `.nl`) exits 0 and does not trip that.
 
 **Resumable.** Each instance is solved in its own process into
 `$XDG_STATE_HOME/cbls/minlplib-rerun/<commit>/<budget>s/threads<T>/seed<N>/<instance>.csv`
-(default `~/.local/state/cbls/minlplib-rerun/<commit>/60s/threads1/seed1/...`),
-with a `.trace.csv` and a `.log`. A re-invocation skips *complete* staged rows
+(default `~/.local/state/cbls/minlplib-rerun/<commit>/60s/threads1/seed1/...`;
+a `flags-<hash>/` level before `seed<N>` under `--runner-flags`),
+with a `.trace.csv` and a `.log`, and a `.runner-flags` file under
+`--runner-flags`. A re-invocation skips *complete* staged rows
 and re-solves a header-only file, a torn last line, a row with another
-`commit_sha` or thread count, a missing `.trace.csv`, or a row whose note says
+`commit_sha`, thread count or runner flags, a missing `.trace.csv`, or a row whose note says
 the runner threw. A nonzero runner exit renames row and trace `*.rejected`: a
 solve that lost portfolio workers (#170) says so only in its exit status.
 `stamp.txt` records commit, budget, seed, threads, any `--runner-flags`, host

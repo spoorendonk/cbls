@@ -241,6 +241,7 @@ Args parse_args(int argc, char** argv) {
     Args a;
     cbls::bench::ArgCursor c(argc, argv);
     const char* v = nullptr;
+    bool inst_dir_given = false;
     while (c.advance()) {
         const std::string s = c.arg();
         if (c.value_flag("--time-limit", v)) {
@@ -283,8 +284,15 @@ Args parse_args(int argc, char** argv) {
             // plausible but wrong published table.
             std::fprintf(stderr, "Unknown or incomplete option: %s (see --help)\n", s.c_str());
             std::exit(2);
+        } else if (inst_dir_given) {
+            // A stray value (a value given to a flag that takes none) must not
+            // silently replace the instance directory, as the last one would (#306).
+            std::fprintf(stderr, "a second instance directory %s after %s\n", s.c_str(),
+                         a.inst_dir.c_str());
+            std::exit(2);
         } else {
             a.inst_dir = s;
+            inst_dir_given = true;
         }
     }
     check_flag_values(a);

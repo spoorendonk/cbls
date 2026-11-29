@@ -241,13 +241,17 @@ def resolve_paths(args: argparse.Namespace, sha: str) -> Paths:
     The default staging directory is keyed by commit, budget and thread count as
     well as seed: it outlives every campaign, so keyed by seed alone the first
     run after a new commit would hit the stamp's refusal instead of starting fresh.
+    `--runner-flags` (#306) adds a hash of the flags, so a flagged run never
+    stages where the default campaign does.
     """
     published_out = args.inst_dir / "comparison.csv"
+    flags = runner_flags_text(args)
     stage = args.staging_dir or (
         default_staging_root()
         / sha
         / f"{args.time_limit:g}s"
         / f"threads{args.threads}"
+        / (f"flags-{hashlib.sha256(flags.encode()).hexdigest()[:12]}" if flags else "")
         / f"seed{args.seed}"
     )
     preregistered = args.seed == DEFAULT_SEED
@@ -703,12 +707,35 @@ MANAGED_RUNNER_FLAGS = (
     "--solution-dir",
     "--threads",
     "--trace",
+    # One file per run, truncated by each solve; and a help exit writes no row.
+    "--counters",
+    "--help",
+    "-h",
 )
 
 
 def runner_flags(args: argparse.Namespace) -> list[str]:
     """`--runner-flags` split as a shell would; raises ValueError on unbalanced quotes."""
     return shlex.split(args.runner_flags)
+
+
+def runner_flags_text(args: argparse.Namespace) -> str:
+    """`runner_flags` re-quoted, so two flag lists that differ give two texts."""
+    return shlex.join(runner_flags(args))
+
+
+#: Beside a staged row solved under `--runner-flags`: the flags, as `runner_flags_text`.
+RUNNER_FLAGS_SUFFIX = ".runner-flags"
+
+
+def staged_row_flags(stage: Path, name: str) -> str:
+    """The `--runner-flags` `name`'s staged row was solved under; "" without a sidecar.
+
+    The stamp keys a directory to one flag list, but `--no-resume` rewrites it and
+    leaves earlier rows in place, as with `staged_row_threads` (#306).
+    """
+    sidecar = stage / f"{name}{RUNNER_FLAGS_SUFFIX}"
+    return sidecar.read_text() if sidecar.exists() else ""
 
 
 def runner_flags_error(args: argparse.Namespace, published_out: Path) -> str | None:
@@ -798,7 +825,7 @@ def staging_stamp(args: argparse.Namespace, sha: str) -> str:
     stamp is unchanged: resumed under other flags, one table would mix two
     configurations.
     """
-    flags = " ".join(runner_flags(args))
+    flags = runner_flags_text(args)
     return (
         f"commit={sha}\ntime-limit={args.time_limit:g}\nseed={args.seed}\n"
         f"threads={args.threads}\n"
@@ -908,6 +935,8 @@ def staged_complete(args: argparse.Namespace, sha: str, name: str, stage: Path) 
     if staged_unpublishable(stage / f"{name}.csv"):
         return False
     if staged_row_threads(stage / f"{name}.csv") != args.threads:
+        return False
+    if staged_row_flags(stage, name) != runner_flags_text(args):
         return False
     return not args.trace or (stage / f"{name}.trace.csv").exists()
 
@@ -1208,9 +1237,9 @@ def planned_final_no_solutions(
 
 
 def discard_staged(stage: Path, name: str) -> None:
-    """Delete `name`'s staged row, trace and `.checked` marker; the `.rejected` ones stay."""
+    """Delete `name`'s staged row, trace, flags and `.checked` marker; `.rejected` ones stay."""
     checked_marker(stage, name).unlink(missing_ok=True)
-    for suffix in (".csv", ".trace.csv"):
+    for suffix in (".csv", ".trace.csv", RUNNER_FLAGS_SUFFIX):
         (stage / f"{name}{suffix}").unlink(missing_ok=True)
 
 
@@ -1232,6 +1261,8 @@ def run_roster(args: argparse.Namespace, sha: str, roster: Sequence[str], stage:
         # runner dying before it opens its CSV would have it counted as this
         # attempt's (#312).
         discard_staged(stage, name)
+        if args.runner_flags:
+            (stage / f"{name}{RUNNER_FLAGS_SUFFIX}").write_text(runner_flags_text(args))
         log = stage / f"{name}.log"
         completed = run_process(cmd, log=log)
         if completed.returncode != 0 or not staged_complete(args, sha, name, stage):
