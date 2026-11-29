@@ -53,9 +53,7 @@ std::string check(const std::string& path) {
     }
 }
 
-}  // namespace
-
-int main(int argc, char** argv) {
+int run(int argc, char** argv) {
     const int first = 1;
     const auto usage = [&] { std::fprintf(stderr, "usage: %s FILE.nl...\n", argv[0]); };
     if (argc <= first) {
@@ -77,4 +75,15 @@ int main(int argc, char** argv) {
         std::fflush(stdout);
     }
     return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "nl_check: %s\n", e.what());
+        return 1;
+    }
 }

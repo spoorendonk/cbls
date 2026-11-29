@@ -550,30 +550,28 @@ Args parse_args(int argc, char** argv) {
 /// unignored directory where `git add -A` would commit a truncated shadow of the
 /// table. Every path this program controls cleans up; a kill -9 can still leave
 /// one, which is why the table is written to it and renamed.
-void remove_temp(const std::string& path) {
-    std::error_code ec;
-    std::filesystem::remove(path, ec);
-}
-
+///
 /// Removes the scratch file unless the run reached its rename. RAII, not a call
 /// per error path, because the solve loop can throw (Model::var out_of_range,
-/// make_subinstance invalid_argument) past every such call.
+/// make_subinstance invalid_argument) past every such call. The path is built
+/// here, so the destructor makes only the noexcept error_code remove.
 class TempFileGuard {
 public:
-    explicit TempFileGuard(std::string path) : path_(std::move(path)) {}
+    explicit TempFileGuard(std::filesystem::path path) : path_(std::move(path)) {}
     TempFileGuard(const TempFileGuard&) = delete;
     TempFileGuard& operator=(const TempFileGuard&) = delete;
     TempFileGuard(TempFileGuard&&) = delete;
     TempFileGuard& operator=(TempFileGuard&&) = delete;
     ~TempFileGuard() {
         if (armed_) {
-            remove_temp(path_);
+            std::error_code ec;
+            std::filesystem::remove(path_, ec);
         }
     }
     void release() { armed_ = false; }
 
 private:
-    std::string path_;
+    std::filesystem::path path_;
     bool armed_ = true;
 };
 

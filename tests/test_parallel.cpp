@@ -1214,10 +1214,11 @@ public:
           registry_(std::move(registry)),
           identity_(std::make_shared<const int>(0)) {}
 
+    // The slot is allocated in clone(), so the destructor only stores.
     ~CountingGenerator() override {
         if (registered_) {
             const std::scoped_lock lock(registry_->mu);
-            registry_->per_clone_commits.push_back(own_commits_);
+            registry_->per_clone_commits[slot_] = own_commits_;
         }
     }
     CountingGenerator(const CountingGenerator&) = delete;
@@ -1242,9 +1243,11 @@ public:
 
     [[nodiscard]] std::unique_ptr<MoveGenerator> clone() const override {
         auto copy = std::make_unique<CountingGenerator>(var_id_, registry_);
-        copy->registered_ = true;
         const std::scoped_lock lock(registry_->mu);
         registry_->identities.push_back(copy->identity_);
+        copy->slot_ = registry_->per_clone_commits.size();
+        registry_->per_clone_commits.push_back(0);
+        copy->registered_ = true;
         return copy;
     }
 
@@ -1253,6 +1256,7 @@ private:
     std::shared_ptr<CloneRegistry> registry_;
     std::shared_ptr<const int> identity_;
     int own_commits_ = 0;
+    size_t slot_ = 0;
     bool registered_ = false;  // only a clone publishes its count on destruction
 };
 
@@ -1301,13 +1305,11 @@ TEST_CASE("each portfolio worker gets its own move generator", "[parallel][struc
     const std::scoped_lock lock(registry->mu);
     // One clone per worker at least (a restarted worker builds another).
     REQUIRE(registry->identities.size() >= static_cast<size_t>(kThreads));
-    std::vector<const void*> sorted;
-    sorted.reserve(registry->identities.size());
+    std::set<const void*> distinct;
     for (const std::shared_ptr<const int>& token : registry->identities) {
-        sorted.push_back(token.get());
+        distinct.insert(token.get());
     }
-    std::sort(sorted.begin(), sorted.end());
-    REQUIRE(std::adjacent_find(sorted.begin(), sorted.end()) == sorted.end());
+    REQUIRE(distinct.size() == registry->identities.size());
     // The instance the caller registered was never run, so its own state is
     // untouched -- the property that makes sharing the registration safe.
     REQUIRE(prototype->own_commits() == 0);

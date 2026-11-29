@@ -86,7 +86,7 @@ public:
     [[nodiscard]] const std::vector<int32_t>& var_rows() const noexcept { return var_rows_; }
     /// Nodes plus children: a scan's work unit, for the propagator's valve.
     [[nodiscard]] int64_t size() const noexcept {
-        return static_cast<int64_t>(nodes_.size() + children_.size());
+        return static_cast<int64_t>(nodes_.size()) + static_cast<int64_t>(children_.size());
     }
     /// The most nodes (variable slots) any one row has: scratch sizes.
     [[nodiscard]] size_t max_row_nodes() const noexcept { return max_row_nodes_; }

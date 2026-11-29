@@ -62,6 +62,13 @@ are required; bzip2 is
 optional (`-DCBLS_USE_BZIP2=ON` reads `.mps.bz2`). The build fetches
 nlohmann/json, and Catch2 for the tests, so the first configure needs network.
 
+On macOS (arm64, Apple clang): the Xcode Command Line Tools
+(`xcode-select --install`) give the compiler, libc++, zlib and bzip2, and
+`brew install cmake uv coreutils` the rest (`coreutils` for the `nproc` the
+gate's `-j$(nproc)` calls; add `doxygen` for the `docs_build` test). The
+build and tests pass there, with the tests that cannot hold off Linux skipped
+([docs/development.md](https://github.com/spoorendonk/cbls/blob/main/docs/development.md#off-linux-macos)).
+
 The build type defaults to `Release`; pass `-DCMAKE_BUILD_TYPE=Debug` to override
 it. Install `ccache` and CMake will use it as a compiler launcher automatically,
 which makes a clean rebuild of the same directory near-instant.
