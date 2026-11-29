@@ -267,9 +267,10 @@ recorded in each row's `search_config` cell (#136):
 --diversify-workers        portfolio workers 1-7 run config variants (#474); needs --threads > 1
 --nlp-polish               the float hook is NlpPolishHook (#474); needs the wall clock
 --nlp-restore              NlpPolishHook also restores infeasible points; needs --nlp-polish
+--float-jitter J           jitter each Float off FJ's start by up to J of its scale, J in [0, 1] (#474)
 ```
 
-`--no-objective-tie-break`, `--fpr-prob`, `--lns-repair-fpr`, `--fpr-dag-prop`, `--diversify-workers`, `--nlp-polish` and `--nlp-restore` are recorded only off the engine default, so a
+`--no-objective-tie-break`, `--fpr-prob`, `--lns-repair-fpr`, `--fpr-dag-prop`, `--diversify-workers`, `--nlp-polish`, `--nlp-restore` and `--float-jitter` are recorded only off the engine default, so a
 default row's cell is the one the committed tables hold (they predate #226 and
 ran the tie-break off; only the commit tells them apart). Compound moves are on by default since
 2026-10-07; the published tables record `compound_moves=off` and so are an
@@ -286,6 +287,12 @@ batch runs (workers 1-2 vary only Novelty). `--fpr-dag-prop` still needs a typed
 `--nlp-polish` is refused with `--no-float-hook` (no hook to replace) and with
 `--no-time-limit` (its time cap reads the wall clock); `cbls_uc_chped` also
 refuses it with `--uc-hook`, whose hook it would replace.
+`--float-jitter` applies on odd-indexed portfolio workers only (the even ones
+keep FJ's start) and on a `--threads 1` solve.
+
+#453's candidate opt-in set, measured in its campaign but not held out and
+off by default: `--threads 16 --diversify-workers --nlp-polish --nlp-restore
+--float-jitter 0.5`.
 
 Any non-default value refuses to write the published `comparison.csv` (and
 `anytime_trace.csv`). `cbls_uc_chped` carries the same flags against its own

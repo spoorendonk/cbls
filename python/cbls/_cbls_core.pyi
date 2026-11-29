@@ -926,6 +926,10 @@ class SearchConfig:
     @diversify_workers.setter
     def diversify_workers(self, arg: bool, /) -> None: ...
     @property
+    def float_start_jitter(self) -> float: ...
+    @float_start_jitter.setter
+    def float_start_jitter(self, arg: float, /) -> None: ...
+    @property
     def stop(self) -> bool:
         """
         A cbls.StopToken whose request() ends this solve at its next batch

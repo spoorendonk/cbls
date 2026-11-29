@@ -40,7 +40,7 @@ evaluates each fence under `set -e`. Keep the fences runnable in both places.
 **The gated build turns the Python bindings on, and the gated test run requires
 them.** `CBLS_BUILD_PYTHON` defaults to `OFF` and `tests/python/conftest.py`
 skips every test that imports `cbls` when its compiled `cbls._cbls_core` is missing, so a build
-without the flag would leave 357 binding tests silently unrun.
+without the flag would leave 358 binding tests silently unrun.
 `CBLS_REQUIRE_BINDINGS=1` turns that skip into a hard error. Bindings cost ~2.4s
 of build and the binding tests' pytest time, against a suite that already spends ~25s in `ctest` —
 always build them. The cost argument is the weaker one: the reason is that
@@ -89,8 +89,8 @@ ln -sfn /path/to/this/checkout/.venv .venv && .venv/bin/pytest --tb=short -q; rm
 
 ### Fast vs. slow tests
 
-The C++ suite is **918 ctest tests**: 909 Catch2 ones over **905 `TEST_CASE`s**
-— 899 registered by `catch_discover_tests` plus **10 registered by hand**, the 6
+The C++ suite is **920 ctest tests**: 911 Catch2 ones over **907 `TEST_CASE`s**
+— 901 registered by `catch_discover_tests` plus **10 registered by hand**, the 6
 `[timing]` cases and the four hang guards `hang_guard_iteration_only_portfolio`,
 `hang_guard_novelty_zero_move_batch`, `hang_guard_nonpositive_batch_iterations`
 and `hang_guard_nl_placement_counts`, each hand-registered *as well as*
@@ -111,12 +111,12 @@ ctest script, not pytest: a test that builds a whole project belongs in the
 configure finds doxygen and a Python with the `docs` group (**Documentation
 site** below) — plus **3 example tests**, `example_minlplib`, `example_mip`
 and `example_cvrp`, registered in the root `CMakeLists.txt` with the examples:
-each runs a docs example page's C++ program as the page shows (#470, #469). Of the 899,
+each runs a docs example page's C++ program as the page shows (#470, #469). Of the 901,
 **4 carry the
 Catch2 `[slow]` tag** — the UC-CHPED benchmark solves. `tests/CMakeLists.txt` discovers them in a second
 `catch_discover_tests` call with `LABELS "slow"`, so:
 
-- `ctest -LE slow` — the other 906 tests, ~12s with `-j`. The fast inner loop; run it yourself before committing (the hook no longer does).
+- `ctest -LE slow` — the other 908 tests, ~12s with `-j`. The fast inner loop; run it yourself before committing (the hook no longer does).
 - `ctest` — everything. This is what **pre-push**'s local CI runs.
 - `ctest -L timing` — 6 tests: `timing_structural_batch_deadline`, the three
   `timing_throughput_*` floors added for #125,
@@ -146,14 +146,14 @@ agree:
 1. this section,
 2. the comment above `catch_discover_tests` in `tests/CMakeLists.txt`,
 3. the build section of `README.md`,
-4. the `.venv/bin/pytest` line in `README.md` for the Python side (1876 tests, 357
+4. the `.venv/bin/pytest` line in `README.md` for the Python side (1877 tests, 358
    of them binding tests, echoed in prose by `pyproject.toml`),
 5. the `-LE slow` guidance and the ~25s/~490s figures in `docs/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
    named commit**, not a current count — it says so inline. Leave it alone
    apart from the parenthetical restating the current fast-set size.
 6. the binding count in **Build & Test, in detail** above, in the paragraph explaining
-   why the gated build turns `CBLS_BUILD_PYTHON` on ("357 binding tests silently
+   why the gated build turns `CBLS_BUILD_PYTHON` on ("358 binding tests silently
    unrun"). It is in this file, but not in this section, so a search that stops
    at this enumeration misses it.
 
@@ -219,7 +219,7 @@ The gate keeps it warning-free: the ctest test `docs_build` (label `docs`) runs
 the same build into the build directory, when configure finds `doxygen` (on
 macOS `brew install doxygen`) and a Python with the `docs` group; without
 either, configure warns and the test is not registered, and the roster above
-is one short (917, and 905 in the fast set). A push that changes
+is one short (919, and 907 in the fast set). A push that changes
 the README or a file under `docs/` runs the gate. The `docs` workflow
 (`.github/workflows/docs.yml`) builds and deploys the site to GitHub Pages on a
 push to `main` that changes what the site is built from (`docs/`, the README,

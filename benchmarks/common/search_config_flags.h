@@ -120,6 +120,8 @@ struct SearchFlags {
     bool nlp_polish = false;
     // The NLP hook also restores infeasible points (#474); needs --nlp-polish.
     bool nlp_restore = false;
+    // Float start jitter (#474), 0 = off; opt-in in the cell.
+    double float_jitter = SearchConfig{}.float_start_jitter;
     // First flag typed per family (indexed by family bit), or nullptr. Set
     // whatever the value, so a flag restated at its default is still refused
     // on a runner that cannot read it.
@@ -142,7 +144,7 @@ struct SearchFlagSpec {
 /// are generated from it, so no flag is documented but unrecorded or reverse.
 /// New flags go at the END: a cell is this table filtered by family, so
 /// appending keeps every existing runner's cell byte-identical.
-inline constexpr std::array<SearchFlagSpec, 20> kSearchFlagSpecs = {{
+inline constexpr std::array<SearchFlagSpec, 21> kSearchFlagSpecs = {{
     {"float_hook", "[--no-float-hook]", kScalarSearchFlags},
     {"lns", "[--no-lns]", kCommonSearchFlags},
     {"lns_interval", "[--lns-interval N]", kCommonSearchFlags},
@@ -165,6 +167,7 @@ inline constexpr std::array<SearchFlagSpec, 20> kSearchFlagSpecs = {{
     {"diversify_workers", "[--diversify-workers]", kScalarSearchFlags, true},
     {"nlp_polish", "[--nlp-polish]", kScalarSearchFlags, true},
     {"nlp_restore", "[--nlp-restore]", kScalarSearchFlags, true},
+    {"float_jitter", "[--float-jitter J]", kScalarSearchFlags, true},
 }};
 
 inline constexpr std::size_t kSearchFlagCount = kSearchFlagSpecs.size();
@@ -290,6 +293,10 @@ inline bool match_search_flag(ArgCursor& c, const std::string& s, SearchFlags& f
     } else if (s == "--nlp-restore") {
         f.nlp_restore = true;
         flag = "--nlp-restore";
+        family = kScalarSearchFlags;
+    } else if (c.value_flag("--float-jitter", v)) {
+        f.float_jitter = parse_double("--float-jitter", v) + 0.0;  // -0 onto 0
+        flag = "--float-jitter";
         family = kScalarSearchFlags;
     } else {
         return false;
@@ -441,6 +448,10 @@ inline bool validate_search_flags(const SearchFlags& f, unsigned applicable, boo
         error = "--fpr-prob must be in [0, 1]";
         return false;
     }
+    if (std::isnan(f.float_jitter) || f.float_jitter < 0.0 || f.float_jitter > 1.0) {
+        error = "--float-jitter must be in [0, 1]";
+        return false;
+    }
     // The engine arms the unproductive-batch exit only on `> 0`, so negative
     // and 0 are one run; 0 is that fixed-cadence arm's (#102 control) one
     // spelling, keeping one run, one cell.
@@ -545,6 +556,9 @@ inline const char* first_non_default_search_flag(const SearchFlags& f,
     if (f.nlp_restore != d.nlp_restore) {
         return "--nlp-restore";
     }
+    if (f.float_jitter != d.float_jitter) {
+        return "--float-jitter";
+    }
     return nullptr;
 }
 
@@ -585,6 +599,7 @@ inline std::array<std::string, kSearchFlagCount> search_config_values(const Sear
         f.diversify_workers ? on : off,
         f.nlp_polish ? on : off,
         f.nlp_restore ? on : off,
+        search_flag_number(f.float_jitter),
     }};
 }
 
@@ -648,6 +663,7 @@ inline void apply_search_flags(const SearchFlags& f, SearchConfig& cfg) {
     cfg.lns_repair_fpr = f.lns_repair_fpr;
     cfg.fpr_dag_propagation = f.fpr_dag_prop;
     cfg.diversify_workers = f.diversify_workers;
+    cfg.float_start_jitter = f.float_jitter;
 }
 
 /// The portfolio's half of validation: `--diversify-workers` is read only by

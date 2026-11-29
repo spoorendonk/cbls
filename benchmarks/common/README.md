@@ -36,7 +36,8 @@ table, its parse, its validation, its application onto `cbls::SearchConfig` and
 scalar-only and needs `--fpr-prob`; `--diversify-workers`, #474, is scalar-only
 and refused at `--threads 1` by `validate_portfolio_search_flags`;
 `--nlp-polish`/`--nlp-restore`, #474, are scalar-only and not a `SearchConfig`
-field: `make_float_hook` builds the runner's float hook from them); `mipfeas` takes seven of its flags (#267, #423:
+field: `make_float_hook` builds the runner's float hook from them;
+`--float-jitter J`, #474, is scalar-only, in [0, 1]); `mipfeas` takes seven of its flags (#267, #423:
 `--no-lns`, `--lns-interval`, `--novelty-prob`, `--unproductive-iters`,
 `--perturbation-period`, `--fpr-prob`, `--lns-repair-fpr`), parsed and validated
 here but recorded under its own JSON keys. Two rules it exists to enforce: **a flag

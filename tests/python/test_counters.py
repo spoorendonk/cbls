@@ -199,6 +199,21 @@ def test_diversify_workers_config_round_trips() -> None:
     assert config.diversify_workers is False
 
 
+def test_float_start_jitter_config_round_trips_and_is_range_checked() -> None:
+    """The Float start jitter (#474) is bound under its C++ name, 0 by default, in [0, 1]."""
+    import pytest
+
+    config = _config()
+    assert config.float_start_jitter == 0.0
+    config.float_start_jitter = 0.5
+    assert config.float_start_jitter == 0.5
+    cbls.solve(_quadratic(), 0.0, 42, config=config)
+    for bad in (-0.1, 1.5, float("nan")):
+        config.float_start_jitter = bad
+        with pytest.raises(ValueError, match="float_start_jitter"):
+            cbls.solve(_quadratic(), 0.0, 42, config=config)
+
+
 def test_counters_are_read_only() -> None:
     """They report a finished run; a writable field would be a way to falsify it."""
     import pytest

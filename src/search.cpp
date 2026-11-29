@@ -1443,6 +1443,23 @@ SearchResult ViolationLSLoop::run() {
     return finish();
 }
 
+// SearchConfig::float_start_jitter; leaves the model fully evaluated. Fixed
+// Floats (ub <= lb) draw nothing.
+void jitter_float_start(Model& model, RNG& rng, double jitter) {
+    for (const auto& v : model.variables()) {
+        if (v.type != VarType::Float || !(v.ub > v.lb)) {
+            continue;
+        }
+        double s = std::max(1.0, std::abs(v.value));
+        if (std::isfinite(v.ub - v.lb)) {
+            s = std::min(s, 0.5 * (v.ub - v.lb));
+        }
+        const double x = v.value + (jitter * s * rng.uniform(-1.0, 1.0));
+        model.var_mut(v.id).value = std::clamp(x, v.lb, v.ub);
+    }
+    full_evaluate(model);
+}
+
 }  // namespace
 
 void validate_search_config(const SearchConfig& config) {
@@ -1456,6 +1473,10 @@ void validate_search_config(const SearchConfig& config) {
     const double fpr_p = config.fpr_batch_probability;
     if (std::isnan(fpr_p) || fpr_p < 0.0 || fpr_p > 1.0) {
         throw std::invalid_argument("SearchConfig::fpr_batch_probability must be in [0, 1]");
+    }
+    const double jitter = config.float_start_jitter;
+    if (std::isnan(jitter) || jitter < 0.0 || jitter > 1.0) {
+        throw std::invalid_argument("SearchConfig::float_start_jitter must be in [0, 1]");
     }
 }
 
@@ -1503,6 +1524,11 @@ SearchResult solve(Model& model, double time_limit, uint64_t seed, InnerSolverHo
     gfj.objective_tie_break = config.fj_objective_tie_break;
     FeasibilityJump fj(model, vm, rng, gfj);
     fj.begin(/*set_initial_x=*/!config.skip_init);
+    if (!config.skip_init && config.float_start_jitter > 0.0) {
+        jitter_float_start(model, rng, config.float_start_jitter);
+        vm.invalidate_cache();
+        fj.resync();
+    }
 
     ViolationLSLoop loop(model, vm, rng, fj, config, budget, hook, lns, lns_interval, callback,
                          coord);

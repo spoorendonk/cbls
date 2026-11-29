@@ -240,6 +240,7 @@ TEST_CASE("search flags default to the engine's own configuration", "[bench][fla
     REQUIRE(f.diversify_workers == engine.diversify_workers);
     REQUIRE_FALSE(f.nlp_polish);
     REQUIRE_FALSE(f.nlp_restore);
+    REQUIRE(f.float_jitter == engine.float_start_jitter);
     REQUIRE(f.float_hook);
     REQUIRE(f.lns);
     REQUIRE_FALSE(f.no_time_limit);
@@ -252,11 +253,26 @@ TEST_CASE("every search flag sets the field it claims", "[bench][flags]") {
     // --novelty-prob without --compound-moves) are refused by
     // validate_search_flags, so --no-lns is checked on its own below rather
     // than folded in here.
-    const ParseOutcome parsed =
-        parse({"--no-float-hook", "--lns-interval", "7", "--compound-moves", "--novelty-prob",
-               "0.25", "--unproductive-iters", "0", "--perturbation-period", "9",
-               "--max-iterations", "1234", "--no-time-limit", "--fpr-prob", "0.75",
-               "--lns-repair-fpr", "--fpr-dag-prop", "--diversify-workers"});
+    const ParseOutcome parsed = parse({"--no-float-hook",
+                                       "--lns-interval",
+                                       "7",
+                                       "--compound-moves",
+                                       "--novelty-prob",
+                                       "0.25",
+                                       "--unproductive-iters",
+                                       "0",
+                                       "--perturbation-period",
+                                       "9",
+                                       "--max-iterations",
+                                       "1234",
+                                       "--no-time-limit",
+                                       "--fpr-prob",
+                                       "0.75",
+                                       "--lns-repair-fpr",
+                                       "--fpr-dag-prop",
+                                       "--diversify-workers",
+                                       "--float-jitter",
+                                       "0.5"});
     REQUIRE(parsed.unmatched.empty());
     std::string error;
     REQUIRE(
@@ -275,6 +291,7 @@ TEST_CASE("every search flag sets the field it claims", "[bench][flags]") {
     REQUIRE(f.lns_repair_fpr);
     REQUIRE(f.fpr_dag_prop);
     REQUIRE(f.diversify_workers);
+    REQUIRE(f.float_jitter == 0.5);
 
     // ...and that those land on the objects solve() is actually handed.
     SearchConfig cfg;
@@ -288,6 +305,7 @@ TEST_CASE("every search flag sets the field it claims", "[bench][flags]") {
     REQUIRE(cfg.lns_repair_fpr);
     REQUIRE(cfg.fpr_dag_propagation);
     REQUIRE(cfg.diversify_workers);
+    REQUIRE(cfg.float_start_jitter == 0.5);
 
     cbls::FloatIntensifyHook hook;
     LNS lns(0.3);
@@ -479,6 +497,14 @@ TEST_CASE("an opt-in flag is recorded only off its default (#226)", "[bench][fla
         parse({"--nlp-polish", "--no-time-limit", "--max-iterations", "10"}).flags, kScalar, false,
         error));
     REQUIRE(error.find("--no-time-limit") != std::string::npos);
+    // Float start jitter is off by default (#474): recorded only when on.
+    REQUIRE(cbls::bench::search_config_string(parse({"--float-jitter", "0.5"}).flags, kScalar) ==
+            base + ";float_jitter=0.5");
+    REQUIRE(cbls::bench::search_config_string(parse({"--float-jitter", "0"}).flags, kScalar) ==
+            base);
+    REQUIRE_FALSE(cbls::bench::validate_search_flags(parse({"--float-jitter", "0.5"}).flags,
+                                                     kStructural, false, error));
+    REQUIRE(error.find("--float-jitter") != std::string::npos);
 }
 
 TEST_CASE("a non-default arm is named for the published-table guard", "[bench][flags]") {
@@ -506,6 +532,7 @@ TEST_CASE("a non-default arm is named for the published-table guard", "[bench][f
         {"--diversify-workers"},
         {"--nlp-polish"},
         {"--nlp-restore"},
+        {"--float-jitter", "0.25"},
     };
     REQUIRE(arms.size() == cbls::bench::kSearchFlagCount);
     for (const auto& arm : arms) {
@@ -558,6 +585,11 @@ TEST_CASE("validation rejects values the engine cannot use", "[bench][flags]") {
     REQUIRE(rejected({"--fpr-prob", "1.5"}));
     REQUIRE(error.find("--fpr-prob") != std::string::npos);
     REQUIRE(rejected({"--fpr-prob", "-0.1"}));
+    REQUIRE(rejected({"--float-jitter", "1.5"}));
+    REQUIRE(error.find("--float-jitter") != std::string::npos);
+    REQUIRE(rejected({"--float-jitter", "-0.1"}));
+    REQUIRE(rejected({"--float-jitter", "not-a-number"}));
+    REQUIRE_FALSE(rejected({"--float-jitter", "1"}));
     // At 1 every batch is FPR: the Novelty draw is never reached.
     REQUIRE(rejected({"--fpr-prob", "1", "--novelty-prob", "0.25"}));
     REQUIRE(error.find("--novelty-prob") != std::string::npos);
@@ -970,6 +1002,35 @@ TEST_CASE("the --nlp-restore flag hands the NLP hook infeasible batches", "[benc
               /*batch_iterations=*/1);
     REQUIRE(polish_only.counters.inner_solver_infeasible_calls == 0);
     REQUIRE(restoring.counters.inner_solver_infeasible_calls > 0);
+}
+
+namespace {
+
+/// x, y in [-5, 5] under x + y <= 20, which never binds: FJ's closest-to-zero
+/// start (0, 0) is feasible, so a pure-feasibility run returns its start.
+void build_slack_model(Model& m) {
+    const int32_t x = m.float_var(-5, 5);
+    const int32_t y = m.float_var(-5, 5);
+    m.add_constraint(m.leq(m.sum({x, y}), m.constant(20.0)));
+    m.close();
+}
+
+}  // namespace
+
+TEST_CASE("the --float-jitter flag moves the Float start", "[bench][flags][probe]") {
+    const SearchResult natural =
+        probe({"--max-iterations", "10"}, build_slack_model, /*batch_iterations=*/10);
+    const SearchResult jittered = probe({"--max-iterations", "10", "--float-jitter", "0.5"},
+                                        build_slack_model, /*batch_iterations=*/10);
+    REQUIRE(natural.feasible);
+    REQUIRE(jittered.feasible);
+    REQUIRE(natural.best_state.values == std::vector<double>{0.0, 0.0});
+    // The scale at x = 0 is max(1, |x|) = 1, so each moves by at most 0.5.
+    for (const double v : jittered.best_state.values) {
+        CAPTURE(v);
+        REQUIRE(v != 0.0);
+        REQUIRE(std::abs(v) <= 0.5);
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -11,6 +11,7 @@
 #include "test_models.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
@@ -744,6 +745,71 @@ TEST_CASE("worker variants give seven distinct configs and leave worker 0 alone"
     apply_worker_variant(high, 5);
     REQUIRE(high.fpr_batch_probability == 0.5);
     REQUIRE(high.lns_repair_fpr);
+}
+
+namespace {
+
+// The objective of the worker's first new best: on the model below, its start.
+class FirstBest : public Tracer {
+public:
+    explicit FirstBest(double& out) : out_(out) {}
+    void new_best(double objective, double /*seconds*/) override {
+        if (std::isnan(out_)) {
+            out_ = objective;
+        }
+    }
+
+private:
+    double& out_;
+};
+
+// min x^2 + y^2 over [-5, 5]^2 under a constraint that never binds: FJ's
+// closest-to-zero start (0, 0) is feasible and optimal, so a first best above
+// 0 is a jittered start.
+Model jitter_probe_model() {
+    Model m;
+    const int32_t x = m.float_var(-5, 5);
+    const int32_t y = m.float_var(-5, 5);
+    const int32_t two = m.constant(2.0);
+    m.add_constraint(m.leq(m.sum({x, y}), m.constant(20.0)));
+    m.minimize(m.sum({m.pow_expr(x, two), m.pow_expr(y, two)}));
+    m.close();
+    return m;
+}
+
+}  // namespace
+
+TEST_CASE("a portfolio jitters the Float start on odd workers only", "[parallel][jitter]") {
+    // Bound sharing off, so worker 0's optimum cannot reach a peer before its
+    // first feasible point; each tracer writes only its own worker's slot.
+    constexpr int kThreads = 4;
+    std::array<double, kThreads> first{};
+    first.fill(std::numeric_limits<double>::quiet_NaN());
+    SearchConfig config;
+    config.max_iterations = 50;
+    config.batch_iterations = 10;
+    config.float_start_jitter = 0.5;
+    ParallelConfig pc;
+    pc.n_threads = kThreads;
+    pc.share_objective_bound = false;
+    pc.tracer_factory = [&first](int worker) -> std::unique_ptr<Tracer> {
+        return std::make_unique<FirstBest>(first[static_cast<size_t>(worker)]);
+    };
+    ParallelSearch ps(kThreads);
+    const SearchResult r = ps.solve(jitter_probe_model, /*time_limit=*/0.0, /*seed=*/42, config,
+                                    /*hook_factory=*/nullptr, /*lns_factory=*/nullptr,
+                                    /*callback=*/nullptr, pc);
+    REQUIRE(r.feasible);
+    for (int w = 0; w < kThreads; ++w) {
+        const double obj = first[static_cast<size_t>(w)];
+        CAPTURE(w, obj);
+        REQUIRE_FALSE(std::isnan(obj));
+        if (w % 2 == 0) {
+            REQUIRE(obj == 0.0);
+        } else {
+            REQUIRE(obj > 0.0);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

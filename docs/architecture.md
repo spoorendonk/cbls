@@ -2259,6 +2259,19 @@ not measured on its own. Runners: `--diversify-workers`
 (scalar family, recorded as `diversify_workers` only when on, refused at
 `--threads 1`). Python: `SearchConfig.diversify_workers`.
 
+`SearchConfig::float_start_jitter` (default 0, #474) moves each Float off FJ's
+closest-to-zero start by a uniform draw in `±J · min(max(1, |x|), half its
+finite width)`, so a start at a stationary or singular point (`x = 0` under
+`x²`, `1/|xi − xj|`) is left. `restart_config` zeroes it on even-indexed
+workers, which keep the natural start as a hedge (jitter on every worker lost
+feasibility on `forest` and `gasprod_sarawak16` in #453's campaign); a direct
+`solve()` applies it, and no restart does (`skip_init`). Runners:
+`--float-jitter J`, `J` in [0, 1] (scalar family, recorded as `float_jitter`
+only off 0). Python: `SearchConfig.float_start_jitter`.
+
+#453's candidate opt-in set, none of it on by default:
+`--threads 16 --diversify-workers --nlp-polish --nlp-restore --float-jitter 0.5`.
+
 The best solution across threads is returned, prioritizing feasibility then
 objective. Worker exceptions are caught (letting one escape a thread function
 is `std::terminate`), but not discarded: if *every* worker throws, `solve()`
@@ -2456,6 +2469,7 @@ solve(model, time_limit, seed, hook, lns, lns_interval, callback, config, coord)
 | `fpr_dag_propagation` | false | `SearchConfig` | the FPR batch's propagator also revises nonlinear rows over `Sum, Neg, Prod, Min, Max, Exp, Log` (HC4, `DagRowStore`); off builds no store (#424) |
 | `lns_repair_fpr` | false | `SearchConfig` | LNS repair tries one fix-propagate-repair dive over the destroyed scalars before its FJ; a conflict on the kept values or a refuted root skips it (#431) |
 | `diversify_workers` | false | `SearchConfig` | portfolio workers 1-7 (mod 8) run `apply_worker_variant`'s config variants; read only by `ParallelSearch` (#474) |
+| `float_start_jitter` | 0 | `SearchConfig` | in [0, 1]; > 0 jitters each Float off FJ's start, odd portfolio workers only; 0 draws nothing (#474) |
 | `lns_interval` | 3 | `SearchConfig` / arg | LNS fires every Nth diversification kick |
 | `move_generators` | empty | `SearchConfig` | extra structural move generators, cloned per worker (#165) |
 | `default_structural_generators` | true | `SearchConfig` | also register the built-in List/Set generators |
