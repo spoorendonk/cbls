@@ -121,7 +121,7 @@ those tables.
 | Table | cbls | Compared against | Conditions |
 |---|---|---|---|
 | [Equal time and threads](results.md#cbls-against-scip-at-equal-time-and-threads) (#442) | seeds 1, 2 and 42; seed 42 alone on the 4 rows of 48 and 168 periods | `pwl` and `exact` on SCIP 11 preview | demand `=`; 16 threads each; the same wall budget per horizon, 10-600 s; scored by primal integral and final gap |
-| [With the UC hook, equal time and threads](results.md#cbls-with-the-uc-hook-against-scip-at-equal-time-and-threads) (#473) | #452's UC hook on, at `037743a9`; seeds and rows as #442 | #442's `pwl` and `exact` runs, and #442's cbls | as #442, which it shares the per-row reference with; also against #443's bounds |
+| [With the UC hook, equal time and threads](results.md#cbls-with-the-uc-hook-against-scip-at-equal-time-and-threads) (#473) | #452's UC hook on, at `037743a9`; seeds and rows as #442 | #442's `pwl` and `exact` runs, and #442's cbls | as #442: its pwl and exact runs and its scoring rule, with both cbls columns sharing one per-row reference; also against #443's bounds; flags tuned on these rows (#445), not held out |
 | [Best known bounds](results.md#best-known-bounds) (#443) | - | - | the best upper and lower bound known per row, from methods an agent wrote around stock SCIP 10 for the purpose; not a timed comparison |
 | [cbls against the best known bounds](results.md#cbls-against-the-best-known-bounds) | #442's medians over seeds 1, 2 and 42; seed 42 alone on the 4 long rows | #443's bounds | computed for that page from the posted numbers |
 | [SCIP at one hour](results.md#scip-references-at-one-hour-cbls-on) (#441) | #257's three seeds on `>=`, 10-600 s on 16 threads | `pwl` and `exact` on SCIP 10 | SCIP at 3600 s on one thread; not equal time |
@@ -138,13 +138,14 @@ On the two `ucp200` ones, neither SCIP method has a solution within 600 s.
 the worked example of a hook, cbls has the lowest primal integral on all 24
 rows. By final gap, `pwl` ends best or tied on 18 rows and cbls alone on 6: the
 3 largest and `ucp13` at 6, 12 and 24 periods. Where `pwl` alone ends best,
-cbls's median ends 0.09-0.87 % from it, against 0.96-6.04 % without the hook.
+cbls's median final gap is 0.09-0.87 %, against 0.96-6.04 % without the hook.
 Against the best known upper bounds, its median ends at the optimum on four of
 the five rows proven optimal, and 0.19 % above it on `ucp40` at 3 periods. It
 ends 0.01 % above on `ucp13` at 12 periods, 0.24-0.90 % above on the other
-rows up to 24 periods, and 0.80-1.39 % above on the 4 long rows. On `ucp13` at
+`ucp40`, `ucp100` and `ucp200` rows up to 24 periods, and 0.80-1.39 % above on the 4 long rows. On `ucp13` at
 24 periods all three seeds end below #443's best known upper bound, the best by
-0.012 %.
+0.012 %. The hook's flags were tuned in #445 on these rows and budgets, so
+this is not a held-out measurement.
 
 **Against the best known bounds (#443),** cbls's median ends 0.00 % above the
 best known upper bound on the three rows Pedroso et al. proved optimal, and

@@ -760,7 +760,7 @@ are in [docs/benchmarks/uc-chped/README.md](https://github.com/spoorendonk/cbls/
 [benchmarks/uc-chped/pedroso/README.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/pedroso/README.md).
 
 Two models appear below. The source's demand row is an equality. The first
-four tables solve it as one: cbls runs with `--demand-equality`. The last two,
+five tables solve it as one: cbls runs with `--demand-equality`. The last two,
 #441's and #257's, have cbls on `demand >=`, a relaxation that could lower the
 optimum (FIDELITY.md, section 1.4), while their SCIP references keep the `=`.
 
@@ -867,8 +867,11 @@ re-scored against the same reference as the hook runs.
 - **Primal integral:** the hook build is lowest on all 24 rows, and its seed maximum is below both SCIP methods on every row. Against #442's cbls, its median is lower on 23 rows and the same, 0.0002, on `ucp13` T=1.
 - **Final gap:** pwl is best or tied on 18 rows: 0.00 on 17 and 0.05 % on `ucp40` T=6. The hook build is best alone on 6 rows: `ucp13` T=6/12/24 and the 3 largest. All three methods tie at 0.00 on `ucp13` T=1/3 and `ucp40` T=1. exact is never best alone.
 - On the 15 rows where pwl alone ends best, the hook build's median final gap is 0.09-0.87 %, against 0.96-6.04 % for #442's cbls.
-- On the 3 largest rows, the reference is the hook build's own final result. Against the best known UBs it ends 1.07-1.39 % above (table below), against 7.32-7.76 % for #442's cbls. pwl's only `ucp200` T=48 solution, at 605.4 s, is 1.08 % below the hook build's in-budget result.
-- **Caveats:** the hook is problem-specific, so this table measures cbls plus code written for UC, and the table above measures cbls's generic search. The long rows are one cbls seed; the short rows are three.
+- On the 3 largest rows, the reference is the hook build's own final result. Against the best known UBs it ends 1.07-1.39 % above (table below), against 7.32-7.76 % for #442's cbls. The hook build's in-budget `ucp200` T=48 result is 1.08 % above pwl's only solution there, found at 605.4 s.
+- **Caveats:**
+  - The hook is problem-specific, so this table measures cbls plus code written for UC. The table above measures cbls's generic search.
+  - **Not held out:** the hook's flags are #457's candidate, tuned in #445 on these rows and budgets.
+  - The long rows are one cbls seed; the short rows are three.
 
 **Against the best known bounds:** this is cbls's median objective over the seeds,
 from the runs' CSVs at full precision, against [#443's best known bounds](#best-known-bounds).
