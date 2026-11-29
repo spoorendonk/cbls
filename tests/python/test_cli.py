@@ -16,6 +16,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from support import require_built
 
 CBLS_BINARY = Path(__file__).resolve().parents[2] / "build" / "cbls"
 MODEL = Path(__file__).resolve().parents[2] / "examples" / "simple.cbls"
@@ -31,8 +32,7 @@ NUMERIC_FLAGS = [
 
 
 def _run_cbls(*args: str) -> subprocess.CompletedProcess[str]:
-    if not CBLS_BINARY.exists():
-        pytest.skip("cbls not built")
+    require_built(CBLS_BINARY)
     return subprocess.run([str(CBLS_BINARY), *args], capture_output=True, text=True, timeout=60)
 
 
@@ -144,8 +144,7 @@ SETCOVER_BAD_FLAGS = [
 
 @pytest.mark.parametrize(("flag", "value"), SETCOVER_BAD_FLAGS)
 def test_setcover_refuses_a_malformed_numeric_flag(flag: str, value: str) -> None:
-    if not SETCOVER_BINARY.exists():
-        pytest.skip("cbls_setcover not built")
+    require_built(SETCOVER_BINARY)
     # Parsing precedes any disk access, so this needs no instance data.
     result = subprocess.run(
         [str(SETCOVER_BINARY), flag, value], capture_output=True, text=True, timeout=60
@@ -158,8 +157,7 @@ def test_setcover_refuses_a_malformed_numeric_flag(flag: str, value: str) -> Non
 def test_setcover_refuses_an_unknown_selection() -> None:
     """`--structural-selection` is a word with its own reject path: a silent
     fall-back to the default would publish rows naming an arm nobody ran."""
-    if not SETCOVER_BINARY.exists():
-        pytest.skip("cbls_setcover not built")
+    require_built(SETCOVER_BINARY)
     result = subprocess.run(
         [str(SETCOVER_BINARY), "--structural-selection", "bogus"],
         capture_output=True,
@@ -182,8 +180,7 @@ def test_setcover_refuses_an_unknown_selection() -> None:
 def test_setcover_refuses_a_structural_flag_read_by_nothing(args: list[str]) -> None:
     """The shared table's no-effect rules, which setcover takes with its spellings
     (#198): a row must not record a policy no structural batch ever ran."""
-    if not SETCOVER_BINARY.exists():
-        pytest.skip("cbls_setcover not built")
+    require_built(SETCOVER_BINARY)
     result = subprocess.run(
         [str(SETCOVER_BINARY), *args], capture_output=True, text=True, timeout=60
     )
@@ -227,8 +224,7 @@ def _uc_chped_scratch(tmp_path: Path) -> Path:
 def test_uc_chped_refuses_a_partial_run_onto_the_published_table(
     flag_args: list[str], tmp_path: Path
 ) -> None:
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     before = published.read_bytes()
@@ -260,8 +256,7 @@ def test_uc_chped_refuses_a_partial_run_onto_the_published_table(
 def test_uc_chped_requires_a_commit_and_verify_to_write_the_published_table(
     extra: list[str], message: str, tmp_path: Path
 ) -> None:
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     before = published.read_bytes()
@@ -296,8 +291,7 @@ def test_uc_chped_requires_a_commit_and_verify_to_write_the_published_table(
 def test_uc_chped_refuses_an_ablation_arm_onto_the_published_table(
     arm: list[str], tmp_path: Path
 ) -> None:
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     before = published.read_bytes()
@@ -317,8 +311,7 @@ def test_uc_chped_refuses_an_ablation_arm_onto_the_published_table(
 def test_uc_chped_rejects_a_clock_free_run_with_no_iteration_budget(tmp_path: Path) -> None:
     """--no-time-limit alone is a run with no budget at all, which solve() ends
     immediately -- a full-looking table of empty results."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
 
     result = subprocess.run(
@@ -347,8 +340,7 @@ STRUCTURAL_SEARCH_FLAGS = [
 
 @pytest.mark.parametrize("flag", STRUCTURAL_SEARCH_FLAGS)
 def test_uc_chped_refuses_a_structural_search_flag(flag: list[str], tmp_path: Path) -> None:
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "o.csv"
 
@@ -367,8 +359,7 @@ def test_uc_chped_refuses_a_structural_search_flag(flag: list[str], tmp_path: Pa
 def test_uc_chped_records_the_arm_on_every_measured_row(tmp_path: Path) -> None:
     """The iteration-budgeted arm end to end: it runs without a wall clock, and
     every row it measures carries the configuration it was measured under."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "arm.csv"
 
@@ -425,8 +416,7 @@ UC_CHPED_TRACE_HEADER = (
 def test_uc_chped_records_an_anytime_trace(tmp_path: Path) -> None:
     """--trace writes an incumbent-versus-time profile that names the (instance,
     horizon) row it belongs to and the engine commit it was measured on."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "run.csv"
     trace = tmp_path / "trace.csv"
@@ -484,8 +474,7 @@ def test_uc_chped_refuses_a_trace_onto_the_published_trace(tmp_path: Path) -> No
     """`--trace` truncates on open before any solving, so an unpublished run
     aimed at the reserved trace name would replace the published profile at exit
     0 while --out pointed somewhere harmless."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     published_trace = inst_dir / "anytime_trace.csv"
     published_trace.write_text("published rows nobody may overwrite\n")
@@ -522,8 +511,7 @@ def test_uc_chped_refuses_either_flag_onto_either_published_artifact(
     truncating open replaced the ten cited Pedroso rows, exit 0 (a 3789-byte
     comparison.csv came back as 688 bytes of trace rows).
     """
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     published_table = inst_dir / "comparison.csv"
     published_trace = inst_dir / "anytime_trace.csv"
@@ -548,8 +536,7 @@ def test_uc_chped_refuses_either_flag_onto_either_published_artifact(
 def test_uc_chped_refuses_one_path_for_both_outputs(tmp_path: Path) -> None:
     """The table's closing rename lands on top of the trace, so one path for
     both flags silently destroys the profile at exit 0."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     both = tmp_path / "both.csv"
 
@@ -580,8 +567,7 @@ def test_uc_chped_requires_a_commit_and_verify_to_write_the_published_trace(
     """A full-roster run may write the published trace, but only while saying
     which engine it profiled and having verified it -- and the diagnostic names
     --trace, the flag that redirects the file it is refusing, not --out."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     published_trace = inst_dir / "anytime_trace.csv"
     published_trace.write_text("published rows nobody may overwrite\n")
@@ -613,8 +599,7 @@ def test_uc_chped_requires_a_commit_and_verify_to_write_the_published_trace(
 def test_uc_chped_rejects_a_trace_flag_with_no_value(tmp_path: Path) -> None:
     """The shared ArgCursor rule: a trailing --trace must not read past argv nor
     silently run without the trace it was asked for."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
 
     result = subprocess.run(
@@ -632,8 +617,7 @@ def test_uc_chped_rejects_a_trace_flag_with_no_value(tmp_path: Path) -> None:
 def test_uc_chped_refuses_a_horizon_no_selected_file_has(tmp_path: Path) -> None:
     """A run asked for one row and finding none would write an empty table at
     exit 0: a tuning study would read that as a missing value, not a typo."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "o.csv"
 
@@ -653,8 +637,7 @@ def test_uc_chped_refuses_a_horizon_no_selected_file_has(tmp_path: Path) -> None
 def test_uc_chped_marks_a_row_that_lost_portfolio_workers(tmp_path: Path) -> None:
     """The exit code alone is gone once a scorer globs the tables (#363). A
     1-microsecond budget starves every worker: no test seam, the deadline is real."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "o.csv"
 
@@ -676,8 +659,7 @@ def test_uc_chped_runs_one_horizon_on_the_portfolio(tmp_path: Path) -> None:
     """The tuning shape (#262): one (file, horizon) on `ParallelSearch` gives one
     verified measured row, the portfolio's stream reaches the trace, and the
     row reports the best incumbent that stream saw."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "o.csv"
     trace = tmp_path / "t.csv"
@@ -710,8 +692,7 @@ def test_uc_chped_runs_one_horizon_on_the_portfolio(tmp_path: Path) -> None:
 def test_uc_chped_records_equality_demand_on_a_verified_row(tmp_path: Path) -> None:
     """`--demand-equality` (#442) solves and verifies the `=` model and names it in
     `search_config`, which score.py requires to be one value per campaign."""
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "o.csv"
 
@@ -764,8 +745,7 @@ def _run_minlplib(*args: str, timeout: int = 120) -> subprocess.CompletedProcess
 def test_minlplib_refuses_an_ablation_arm_onto_the_published_table(
     explicit_out: bool, tmp_path: Path
 ) -> None:
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     published.write_text("published rows nobody may overwrite\n")
@@ -798,8 +778,7 @@ def test_minlplib_refuses_an_ablation_arm_onto_the_published_table(
 def test_minlplib_rejects_a_bad_search_flag_value(bad: list[str], tmp_path: Path) -> None:
     """A bad value reports and exits rather than silently keeping the default --
     the shared policy the runners' other flags already follow."""
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     out = tmp_path / "scratch.csv"
 
@@ -814,8 +793,7 @@ def test_minlplib_rejects_a_bad_search_flag_value(bad: list[str], tmp_path: Path
 
 @pytest.mark.parametrize("flag", STRUCTURAL_SEARCH_FLAGS)
 def test_minlplib_refuses_a_structural_search_flag(flag: list[str], tmp_path: Path) -> None:
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     out = tmp_path / "scratch.csv"
 
@@ -827,8 +805,7 @@ def test_minlplib_refuses_a_structural_search_flag(flag: list[str], tmp_path: Pa
 
 
 def test_minlplib_records_the_arm_on_an_early_exit_row(tmp_path: Path) -> None:
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     out = tmp_path / "arm.csv"
 
@@ -863,8 +840,7 @@ def test_minlplib_refuses_an_ablation_arm_onto_the_published_trace(tmp_path: Pat
     `anytime_trace.csv` is published too -- so an arm aimed at it would replace
     the published anytime profile at exit 0 while `--out` pointed somewhere
     harmless."""
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     trace = inst_dir / "anytime_trace.csv"
     trace.write_text("published trace nobody may overwrite\n")
@@ -887,8 +863,7 @@ def test_minlplib_refuses_an_ablation_arm_onto_the_published_trace(tmp_path: Pat
 
 
 def test_minlplib_help_lists_the_search_flags() -> None:
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     result = _run_minlplib("--help")
     assert result.returncode == 0
     for flag in (
@@ -927,8 +902,7 @@ def test_uc_chped_refuses_a_crossed_artifact_on_a_published_run(
     trace rows (the ten cited Pedroso rows gone) before any solve, exit 0.
     Refused during argument resolution, so the test is cheap.
     """
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     (inst_dir / "anytime_trace.csv").write_text("published trace rows nobody may overwrite\n")
     target = inst_dir / target_name
@@ -963,8 +937,7 @@ def test_uc_chped_refuses_a_trace_onto_the_tables_temp_path(tmp_path: Path) -> N
     trace at that path puts two truncating streams on one inode and then
     publishes the interleave under the table's name at exit 0.
     """
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     out = tmp_path / "run.csv"
 
@@ -998,8 +971,7 @@ def test_uc_chped_trace_ends_every_solve_at_its_budget(tmp_path: Path) -> None:
     as "still improving"; and a solve with no valued incumbent would write no
     rows, indistinguishable from a callback regressed to nullptr.
     """
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = _uc_chped_scratch(tmp_path)
     trace = tmp_path / "trace.csv"
     budget = 3.0
@@ -1049,8 +1021,7 @@ def test_minlplib_records_a_probability_it_can_be_read_back_from(tmp_path: Path)
     `%g`'s six significant digits recorded `0.1234567` and `0.1234568` both as
     `novelty_prob=0.123457`.
     """
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     cells = []
     for value in ("0.1234567", "0.1234568"):
         sub = tmp_path / value
@@ -1078,8 +1049,7 @@ def test_minlplib_rejects_a_negative_unproductive_iters(value: str, tmp_path: Pa
     `search_config` cells, the invariant the no-effect refusals rest on. 0 is
     the documented spelling of the fixed-cadence arm.
     """
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     result = _run_minlplib(
         "--unproductive-iters", value, "--instance", "alkylation", "--out", str(tmp_path / "o.csv")
     )
@@ -1100,8 +1070,7 @@ def test_minlplib_refuses_an_off_protocol_run_onto_the_published_table(
     one-second results at exit 0 (the #88 hazard); `--seed` and `--feas-tol`
     change rows in a way no column records. uc-chped guards these too.
     """
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     published.write_text("published rows nobody may overwrite\n")
@@ -1123,8 +1092,7 @@ def test_minlplib_runs_an_instance_on_the_portfolio(tmp_path: Path) -> None:
     """`--threads 2` (#262): one row, feasible, its residual read from the
     portfolio's best restored into the model, and the portfolio's stream in the
     trace."""
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = Path(__file__).resolve().parents[2] / "benchmarks" / "instances" / "minlplib"
     out = tmp_path / "o.csv"
     trace = tmp_path / "t.csv"
@@ -1152,8 +1120,7 @@ def test_minlplib_runs_an_instance_on_the_portfolio(tmp_path: Path) -> None:
 def test_minlplib_requires_a_commit_to_write_the_published_table(tmp_path: Path) -> None:
     """A published row whose provenance reads "unknown" is one a later reader
     cannot tell engine drift from a bug with."""
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     published.write_text("published rows nobody may overwrite\n")
@@ -1175,8 +1142,7 @@ def test_minlplib_refuses_a_crossed_artifact(tmp_path: Path) -> None:
     comparison table>` would empty the published results at exit 0 (reproduced
     on uc-chped).
     """
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     published.write_text("published rows nobody may overwrite\n")
@@ -1212,8 +1178,7 @@ def test_a_hardlink_to_the_published_table_is_still_the_published_table(tmp_path
     `--out alias.csv` rewrote the published inode at exit 0 with every guard
     satisfied.
     """
-    if not MINLPLIB_BINARY.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(MINLPLIB_BINARY)
     inst_dir = _minlplib_scratch(tmp_path)
     published = inst_dir / "comparison.csv"
     published.write_text("published rows nobody may overwrite\n")

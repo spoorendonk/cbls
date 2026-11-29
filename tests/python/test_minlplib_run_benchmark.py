@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from support import require_built
 
 from benchmarks.common import jobs
 from benchmarks.common.jobs import wallclock_lock
@@ -1663,8 +1664,7 @@ COMPLETED_VERDICTS = frozenset(
 
 def minlplib_binary() -> Path:
     binary = REPO_ROOT / "build" / RUNNER_TARGET
-    if not binary.exists():
-        pytest.skip(f"{RUNNER_TARGET} not built")
+    require_built(binary)
     return binary
 
 

@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from support import require_built
 
 from benchmarks.instances.minlplib import download, status
 
@@ -228,8 +229,7 @@ def test_a_missing_checker_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_real_checker_models_the_vendored_files(tmp_path: Path) -> None:
-    if not CHECKER.is_file():
-        pytest.skip("cbls_minlplib_nl_check not built")
+    require_built(CHECKER)
     data = REPO / "tests" / "data"
     files = [data / "filter.nl", data / "ex8_4_4.nl", data / "kriging_peaks-red010.nl"]
     broken = tmp_path / "broken.nl"
@@ -258,8 +258,7 @@ SMALL_NL = (
 )
 def test_the_census_refuses_a_misplaced_flag(tmp_path: Path, flags: list[str]) -> None:
     """An option is refused, never read as a file name (#347)."""
-    if not CHECKER.is_file():
-        pytest.skip("cbls_minlplib_nl_check not built")
+    require_built(CHECKER)
     nl = tmp_path / "small.nl"
     nl.write_text(SMALL_NL)
     argv = [str(nl) if f == "NL" else f for f in flags]

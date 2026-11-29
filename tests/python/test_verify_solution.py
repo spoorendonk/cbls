@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from support import require_built
 
 pytest.importorskip("pyscipopt", reason="pyscipopt is in the 'benchmarks' extra, not 'dev'")
 
@@ -378,8 +379,7 @@ def test_the_cli_exits_two_when_it_cannot_check(tmp_path: Path) -> None:
 
 def test_the_cbls_runner_writes_a_solution_that_verifies(tmp_path: Path) -> None:
     binary = REPO_ROOT / "build" / "cbls_mipfeas"
-    if not binary.exists():
-        pytest.skip("cbls_mipfeas not built")
+    require_built(binary)
     inst_dir = _gzipped_instance(tmp_path)
     out_dir = tmp_path / "cbls"
     completed = subprocess.run(
@@ -451,8 +451,7 @@ def test_a_real_miplib_instance_verifies_through_both_readers(tmp_path: Path) ->
     agreement can be pinned against a real file.
     """
     binary = REPO_ROOT / "build" / "cbls_mipfeas"
-    if not binary.exists():
-        pytest.skip("cbls_mipfeas not built")
+    require_built(binary)
     inst_dir = REPO_ROOT / "benchmarks" / "instances" / "miplib-fj"
     out_dir = tmp_path / "cbls"
     subprocess.run(

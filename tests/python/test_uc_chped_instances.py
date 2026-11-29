@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from support import require_built
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -82,8 +83,7 @@ def test_uc_chped_instance_has_capacity_for_demand_plus_reserve_in_every_period(
 
 
 def test_uc_chped_scores_ucp40_against_its_table2_bounds(tmp_path: Path) -> None:
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     inst_dir = tmp_path / "uc-chped"
     inst_dir.mkdir()
     for f in INSTANCES.iterdir():

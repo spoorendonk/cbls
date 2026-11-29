@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from support import require_built
 
 from benchmarks.instances.cvrp.download import parse_sol
 
@@ -23,8 +24,7 @@ INST_DIR = REPO / "benchmarks" / "instances" / "cvrp"
 
 
 def _run(*args: str, timeout: int = 120) -> subprocess.CompletedProcess[str]:
-    if not CVRP_BINARY.exists():
-        pytest.skip("cbls_cvrp not built")
+    require_built(CVRP_BINARY)
     return subprocess.run(
         [str(CVRP_BINARY), "--inst-dir", str(INST_DIR), *args],
         capture_output=True,

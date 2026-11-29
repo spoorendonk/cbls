@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from support import require_built
 
 ROOT = Path(__file__).resolve().parents[2]
 UC_CHPED_BINARY = ROOT / "build" / "cbls_uc_chped"
@@ -46,8 +47,7 @@ CANDIDATE = [
 def _run(
     tmp_path: Path, *args: str, inst_dir: Path = INSTANCES
 ) -> subprocess.CompletedProcess[str]:
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     return subprocess.run(
         [str(UC_CHPED_BINARY), str(inst_dir), "--instance", "ucp13", "--periods", "3"]
         + ["--out", str(tmp_path / "o.csv"), *args],

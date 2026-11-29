@@ -16,6 +16,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from support import require_built
 
 from benchmarks.minlplib import independent_check
 from benchmarks.minlplib.independent_check import (
@@ -217,8 +218,7 @@ def test_check_rows_refuses_a_solution_for_another_instance(tmp_path: Path) -> N
 
 
 def test_the_runner_writes_a_solution_scip_accepts_for_a_verified_row(tmp_path: Path) -> None:
-    if not RUNNER.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(RUNNER)
     out = tmp_path / "out.csv"
     sols = tmp_path / "sols"
     sols.mkdir()
@@ -256,8 +256,7 @@ def test_the_runner_refuses_to_write_the_published_table_even_on_protocol(
     tmp_path: Path,
 ) -> None:
     """Only run_benchmark.py publishes: it is what runs the independent check."""
-    if not RUNNER.exists():
-        pytest.skip("cbls_minlplib not built")
+    require_built(RUNNER)
     inst = tmp_path / "minlplib"
     inst.mkdir()
     (inst / "bounds.csv").write_text(

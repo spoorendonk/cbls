@@ -22,6 +22,7 @@ from pathlib import Path
 import cbls
 import pytest
 from cbls import __main__ as cli
+from support import require_built
 
 ROOT = Path(__file__).resolve().parents[2]
 CBLS_BINARY = ROOT / "build" / "cbls"
@@ -64,8 +65,7 @@ def _run_python(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _run_cpp(*args: str) -> subprocess.CompletedProcess[str]:
-    if not CBLS_BINARY.exists():
-        pytest.skip("cbls not built")
+    require_built(CBLS_BINARY)
     return subprocess.run(
         [str(CBLS_BINARY), *args], capture_output=True, text=True, timeout=60, cwd=ROOT
     )

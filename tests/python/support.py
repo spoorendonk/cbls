@@ -5,6 +5,28 @@ bindings must still import them itself."""
 import os
 import subprocess
 import sys
+from pathlib import Path
+
+import pytest
+
+#: Tests that skipped for want of a build target, for conftest.py's summary.
+skipped_unbuilt: list[str] = []
+
+
+def require_built(binary: Path) -> Path:
+    """`binary`, a target the root build makes, or a skip naming it.
+
+    The gated build makes every target, so under CBLS_REQUIRE_BINDINGS=1 (the
+    ```test fence) a missing one fails instead: a half-built tree would
+    otherwise pass the gate with its CLI and runner tests skipped (#475).
+    """
+    if binary.is_file():
+        return binary
+    why = f"{binary.name} not built (looked at {binary})"
+    if os.environ.get("CBLS_REQUIRE_BINDINGS") == "1":
+        pytest.fail(f"CBLS_REQUIRE_BINDINGS=1, but {why}")
+    skipped_unbuilt.append(binary.name)
+    pytest.skip(why)
 
 
 def vid(handle: int) -> int:

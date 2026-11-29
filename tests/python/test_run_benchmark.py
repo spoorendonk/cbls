@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from support import require_built
 
 from benchmarks.common.jobs import Outcome
 from benchmarks.common.primal_integral import NO_SOLUTION_GAP
@@ -68,8 +69,7 @@ def _write_csv(path: Path, header: list[str], rows: list[list[object]]) -> None:
 
 
 def _binary() -> Path:
-    if not BINARY.exists():
-        pytest.skip("cbls_mipfeas not built")
+    require_built(BINARY)
     return BINARY
 
 

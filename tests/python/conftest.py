@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import support
 
 # The build tree's package (build/python/cbls, with _cbls_core inside, #463).
 build_dir = os.path.join(os.path.dirname(__file__), "..", "..", "build", "python")
@@ -227,6 +228,14 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
             f"in {len(_ignored_benchmark_tests)} file(s): "
             f"{', '.join(_ignored_benchmark_tests)}. "
             "Set CBLS_REQUIRE_BENCHMARKS=1 to make this an error.",
+            yellow=True,
+            bold=True,
+        )
+    if support.skipped_unbuilt:
+        terminalreporter.write_line(
+            f"WARNING: build targets missing — skipped {len(support.skipped_unbuilt)} test(s) "
+            f"needing {', '.join(sorted(set(support.skipped_unbuilt)))}. "
+            "Set CBLS_REQUIRE_BINDINGS=1 to make this an error.",
             yellow=True,
             bold=True,
         )

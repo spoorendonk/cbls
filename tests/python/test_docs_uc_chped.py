@@ -14,7 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
+from support import require_built
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "uc-chped.md"
@@ -32,8 +32,7 @@ def test_uc_chped_page_commands_run_as_written(tmp_path: Path) -> None:
     assert len(blocks) == 3, blocks
     assert blocks[0] == BUILD
     assert "add_executable(cbls_uc_chped " in (ROOT / "CMakeLists.txt").read_text()
-    if not UC_CHPED_BINARY.exists():
-        pytest.skip("cbls_uc_chped not built")
+    require_built(UC_CHPED_BINARY)
     (tmp_path / "build").symlink_to(ROOT / "build")
     (tmp_path / "benchmarks").symlink_to(ROOT / "benchmarks")
     # The venv this test runs in, so .venv/bin/python resolves in any checkout.

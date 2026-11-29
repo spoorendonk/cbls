@@ -1,18 +1,21 @@
 """Tests for the conftest gates that stop a short run from looking complete.
 
 The binding tests skip when `cbls` is not built, and the tests guarded on
-the `benchmarks` extra skip when it is not installed; either would otherwise
+the `benchmarks` extra skip when it is not installed, and the CLI and runner
+tests skip when their build target is missing; each would otherwise
 leave a green summary indistinguishable from a full pass.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import support
 from conftest import (
     BENCHMARK_IMPORTS,
     BINDING_MODULE,
@@ -21,6 +24,7 @@ from conftest import (
     imports_module,
     missing_imports,
 )
+from support import require_built
 
 
 def test_an_absent_dependency_is_reported_missing() -> None:
@@ -70,6 +74,43 @@ def test_every_importorskipped_dependency_is_one_this_gate_watches() -> None:
         for name in IMPORTORSKIP.findall(path.read_text())
     }
     assert guarded <= set(BENCHMARK_IMPORTS), sorted(guarded - set(BENCHMARK_IMPORTS))
+
+
+# --- the build-target gate (#475) -----------------------------------------------
+
+
+def test_a_built_target_is_returned(tmp_path: Path) -> None:
+    binary = tmp_path / "cbls"
+    binary.write_text("")
+    assert require_built(binary) == binary
+
+
+def test_a_missing_target_skips_and_is_named_for_the_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CBLS_REQUIRE_BINDINGS", raising=False)
+    monkeypatch.setattr(support, "skipped_unbuilt", [])
+    with pytest.raises(pytest.skip.Exception, match="cbls_absent not built"):
+        require_built(tmp_path / "cbls_absent")
+    assert support.skipped_unbuilt == ["cbls_absent"]
+
+
+def test_a_missing_target_fails_when_the_gate_requires_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CBLS_REQUIRE_BINDINGS", "1")
+    with pytest.raises(pytest.fail.Exception, match="cbls_absent not built"):
+        require_built(tmp_path / "cbls_absent")
+
+
+def test_every_missing_target_skip_goes_through_the_gate() -> None:
+    """A hand-written skip on a missing target would skip silently again."""
+    raw = [
+        path.name
+        for path in sorted(Path(__file__).parent.glob("test_*.py"))
+        if re.search(r"pytest\.skip\([^)]*not built", path.read_text())
+    ]
+    assert raw == []
 
 
 # --- the binding gate ----------------------------------------------------------

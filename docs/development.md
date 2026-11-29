@@ -41,7 +41,10 @@ evaluates each fence under `set -e`. Keep the fences runnable in both places.
 them.** `CBLS_BUILD_PYTHON` defaults to `OFF` and `tests/python/conftest.py`
 skips every test that imports `cbls` when its compiled `cbls._cbls_core` is missing, so a build
 without the flag would leave 358 binding tests silently unrun.
-`CBLS_REQUIRE_BINDINGS=1` turns that skip into a hard error. Bindings cost ~2.4s
+`CBLS_REQUIRE_BINDINGS=1` turns that skip into a hard error, and does the same
+for a test whose build target is missing (`build/cbls`, a benchmark runner): it
+asks through `require_built` in `tests/python/support.py`, never a bare skip
+(#475). Bindings cost ~2.4s
 of build and the binding tests' pytest time, against a suite that already spends ~25s in `ctest` —
 always build them. The cost argument is the weaker one: the reason is that
 without the flag those binding tests do not run at all.
@@ -146,7 +149,7 @@ agree:
 1. this section,
 2. the comment above `catch_discover_tests` in `tests/CMakeLists.txt`,
 3. the build section of `README.md`,
-4. the `.venv/bin/pytest` line in `README.md` for the Python side (1894 tests, 358
+4. the `.venv/bin/pytest` line in `README.md` for the Python side (1898 tests, 358
    of them binding tests, echoed in prose by `pyproject.toml`),
 5. the `-LE slow` guidance and the ~25s/~490s figures in `docs/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
