@@ -2224,8 +2224,8 @@ Every worker runs the same `SearchConfig` unless
 of worker `i` applies `apply_worker_variant(cfg, i)` (`include/cbls/pool.h`):
 worker `i % 8 == 0` keeps the config as given, and workers 1-7 vary Novelty
 Jump's probability, the kick cadence, FPR, the LNS interval and the objective
-tie-break. On MINLPLib's tuning roster (#453, 20 s, one seed) it took the
-feasible count from 101 to 104 on top of the NLP flags. Runners: `--diversify-workers`
+tie-break. The table is #453's campaign choice; its gain on held-out data is
+not measured on its own. Runners: `--diversify-workers`
 (scalar family, recorded as `diversify_workers` only when on, refused at
 `--threads 1`). Python: `SearchConfig.diversify_workers`.
 

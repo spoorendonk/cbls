@@ -74,7 +74,7 @@ struct ParallelConfig {
 /// 3, 4 kick period 50 / probability 0.2, period 200 / 0.05; 5 FPR batches
 /// (probability at least 0.1) and the FPR dive in the LNS repair; 6 an LNS
 /// repair at every kick; 7 the objective tie-break flipped and kick
-/// probability 0.3. The table is #453's, measured on MINLPLib (#474). Exposed
+/// probability 0.3. The table is #453's campaign choice (#474). Exposed
 /// for testing; ParallelSearch calls it per restart when the field is on.
 void apply_worker_variant(SearchConfig& cfg, int worker);
 

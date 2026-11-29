@@ -264,9 +264,10 @@ recorded in each row's `search_config` cell (#136):
 --fpr-prob P               P(a batch is fix-propagate-repair), in [0, 1] (#430)
 --lns-repair-fpr           run a fix-propagate-repair dive in the LNS repair (#432)
 --fpr-dag-prop             FPR batches also propagate monotone nonlinear rows (#424)
+--diversify-workers        portfolio workers 1-7 run config variants (#474); needs --threads > 1
 ```
 
-`--no-objective-tie-break`, `--fpr-prob`, `--lns-repair-fpr` and `--fpr-dag-prop` are recorded only off the engine default, so a
+`--no-objective-tie-break`, `--fpr-prob`, `--lns-repair-fpr`, `--fpr-dag-prop` and `--diversify-workers` are recorded only off the engine default, so a
 default row's cell is the one the committed tables hold (they predate #226 and
 ran the tie-break off; only the commit tells them apart). Compound moves are on by default since
 2026-10-07; the published tables record `compound_moves=off` and so are an
@@ -276,7 +277,8 @@ have: `--lns-interval` with `--no-lns`, `--lns-repair-fpr` with `--no-lns`, `--f
 without `--fpr-prob`, `--novelty-prob` with
 `--no-compound-moves`, and `--novelty-prob` with `--fpr-prob 1` (every batch is
 FPR then, unless root propagation refutes the model's linear rows, or with
-`--fpr-dag-prop` its monotone nonlinear rows).
+`--fpr-dag-prop` its monotone nonlinear rows). `--diversify-workers` is refused at
+`--threads 1`, where no portfolio runs.
 
 Any non-default value refuses to write the published `comparison.csv` (and
 `anytime_trace.csv`). `cbls_uc_chped` carries the same flags against its own
