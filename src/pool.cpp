@@ -477,8 +477,7 @@ std::unique_ptr<Tracer> make_worker_tracer(const PortfolioContext& ctx, int inde
 //  - the worker's index as fpr_worker, so workers rotate FPR's portfolio from
 //    different entries (#426);
 //  - the worker's variant under diversify_workers (#474);
-//  - no float_start_jitter on even workers, which keep the natural start as a
-//    hedge (#474: jitter on every worker lost feasibility in #453's campaign).
+//  - no float_start_jitter on even workers, which keep FJ's start (#474).
 SearchConfig restart_config(const PortfolioContext& ctx, Tracer* tracer, int index, int restart) {
     SearchConfig cfg = ctx.config;
     if (cfg.diversify_workers) {

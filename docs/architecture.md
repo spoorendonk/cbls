@@ -2261,11 +2261,14 @@ not measured on its own. Runners: `--diversify-workers`
 
 `SearchConfig::float_start_jitter` (default 0, #474) moves each Float off FJ's
 closest-to-zero start by a uniform draw in `±J · min(max(1, |x|), half its
-finite width)`, so a start at a stationary or singular point (`x = 0` under
-`x²`, `1/|xi − xj|`) is left. `restart_config` zeroes it on even-indexed
+finite width)`, clamped into its bounds, so a start at a stationary or
+singular point (`x = 0` under `x²`, `1/|xi − xj|`) is left -- except that a
+start at a bound (FJ's start for `lb >= 0`) stays there on the half of the
+draws that clamp back, as in #453's campaign. `restart_config` zeroes it on even-indexed
 workers, which keep the natural start as a hedge (jitter on every worker lost
 feasibility on `forest` and `gasprod_sarawak16` in #453's campaign); a direct
-`solve()` applies it, and no restart does (`skip_init`). Runners:
+`solve()` applies it, and no restart does (`skip_init`); a one-worker
+portfolio therefore never jitters. Runners:
 `--float-jitter J`, `J` in [0, 1] (scalar family, recorded as `float_jitter`
 only off 0). Python: `SearchConfig.float_start_jitter`.
 

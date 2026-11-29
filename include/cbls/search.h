@@ -148,12 +148,10 @@ struct SearchConfig {
     // held-out). Read only by the portfolio; off by default.
     bool diversify_workers = false;
 
-    // In [0, 1]. > 0: after FJ's closest-to-zero start, each Float moves by a
-    // uniform draw in +-jitter * min(max(1, |x|), half its finite width), so a
-    // start at a stationary or singular point (x = 0 under x^2, 1/|xi - xj|) is
-    // left (#474, from #453's campaign). ParallelSearch applies it on odd-indexed
-    // workers only, so the even ones keep the natural start; a direct solve()
-    // applies it. Not applied under skip_init. 0 (default) draws nothing.
+    // In [0, 1]. > 0: after FJ's start, each Float moves by a uniform draw in
+    // +-jitter * min(max(1, |x|), half its finite width), clamped into its
+    // bounds (#474). solve() applies it unless skip_init; ParallelSearch only on
+    // odd-indexed workers, so a one-worker portfolio never does. 0 draws nothing.
     double float_start_jitter = 0.0;
 
     // ---- host integration (#169): cancellation and tracing ------------------

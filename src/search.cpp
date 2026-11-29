@@ -1503,7 +1503,8 @@ SearchResult solve(Model& model, double time_limit, uint64_t seed, InnerSolverHo
 
     // One path per variable (#108): FJ's begin() sets the scalars to their
     // closest-to-zero value (published Feasibility Jump), so only List/Set are
-    // randomised here. The initial scalar point is thus seed-independent; for a
+    // randomised here. The initial scalar point is thus seed-independent, unless
+    // float_start_jitter draws the Floats after begin() (#474); for a
     // random one, call initialize_random and pass skip_init = true. Don't
     // randomise scalars here: begin() overwrites them, the draws would still
     // shift the RNG stream, and rng.uniform/integers misbehave on infinite
