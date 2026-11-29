@@ -1031,6 +1031,21 @@ TEST_CASE("the --float-jitter flag moves the Float start", "[bench][flags][probe
         REQUIRE(v != 0.0);
         REQUIRE(std::abs(v) <= 0.5);
     }
+    // skip_init keeps the caller's assignment whole, jitter included: a
+    // portfolio's restarts rely on it.
+    Model kept;
+    build_slack_model(kept);
+    kept.var_mut(0).value = 1.0;
+    kept.var_mut(1).value = 2.0;
+    SearchConfig cfg;
+    cfg.skip_init = true;
+    cfg.float_start_jitter = 0.5;
+    cfg.max_iterations = 10;
+    cfg.batch_iterations = 10;
+    const SearchResult r = cbls::solve(kept, /*time_limit=*/0.0, /*seed=*/42, nullptr, nullptr,
+                                       /*lns_interval=*/3, nullptr, cfg);
+    REQUIRE(r.feasible);
+    REQUIRE(r.best_state.values == std::vector<double>{1.0, 2.0});
 }
 
 // ---------------------------------------------------------------------------
