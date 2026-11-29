@@ -233,7 +233,8 @@ a bound in either direction (FIDELITY.md §4; in git history).
 ## Results
 
 `comparison.csv` carries the 10 cited Pedroso reference rows only. The measured
-tables, #257's on `demand >=` and #442's on the source's `=` against SCIP, are
+tables, #257's on `demand >=` and #442's and #473's (with the UC hook) on the
+source's `=` against SCIP, are
 in [docs/results.md](../../results.md#uc-chped), not in this file. (The
 simulated-annealing rows the file once held recorded no feasibility tolerance
 and were deleted when the default moved from `1e-9` to `1e-6`; they are in git

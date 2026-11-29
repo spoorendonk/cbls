@@ -12,7 +12,10 @@ Since `02c78ad`, the engine of the first and third MINLPLib tables and of
 #257's UC-CHPED runs, 16 have; #442's cbls runs at `2eb27278` have the same
 `src/` and `include/` as `02c78ad`. The second MINLPLib table is at `a4aa557`,
 15 engine commits past `02c78ad` and 1 behind `319480e6`, with #453's opt-in
-flags on.
+flags on. #473's cbls runs at `037743a9` are 15 engine commits past `2eb27278`,
+mostly opt-in features (among them the search's hook call, Float jitter and an
+NLP polish hook). #452's UC hook itself lives in `benchmarks/uc-chped/` and
+was on for those runs.
 
 **The per-row files are not in the repository.** They stay with each run's
 results directory on simon-workstation. The sha256 of each file is given
@@ -27,7 +30,7 @@ Every comparison solver ran at its own defaults, unless a table says otherwise
 |---|---|---|
 | [MIPfeas](#mipfeas) | CP-SAT at its defaults | CP-SAT is ahead: 175 feasible against cbls's 140 of 211; primal integral 0.168 against 0.390 |
 | [MINLPLib](#minlplib) | SCIP 10 at its defaults; MINLPLib's best known | SCIP is ahead: GM(gap+1) ratio cbls/SCIP 1.68; 169 feasible against 187 of 195 at `02c78ad`'s defaults. At `a4aa557` with #453's opt-in flags, tuned on 118 of the 196: on the 78 held-out, ratio 0.88 over a larger pool than the defaults' 1.14, wins and losses 14 and 20 as before (only-SCIP 9 → 6), one seed; on all 195, ratio 1.68 and 176 feasible. On open instances, 3 clear improvements on MINLPLib's best known |
-| [UC-CHPED](#uc-chped) | Pedroso et al. 2014's method ported to SCIP 11; SCIP's exact MINLP | at equal time and threads, cbls has the lowest primal integral on 23 of 24 rows; Pedroso's method ends with the best or tied final gap on 21, cbls alone on the 3 largest; the 4 long rows are one cbls seed |
+| [UC-CHPED](#uc-chped) | Pedroso et al. 2014's method ported to SCIP 11; SCIP's exact MINLP | at equal time and threads, cbls has the lowest primal integral on 23 of 24 rows; Pedroso's method ends with the best or tied final gap on 21, cbls alone on the 3 largest. With #452's UC hook, whose flags were tuned on these rows (#473, not held out), cbls is lowest on all 24 and ends best alone on 6 (Pedroso's method: best or tied on 18). The 4 long rows are one cbls seed |
 | [CVRP](#cvrp) | - | not run: no table |
 
 ## MIPfeas
@@ -757,7 +760,7 @@ are in [docs/benchmarks/uc-chped/README.md](https://github.com/spoorendonk/cbls/
 [benchmarks/uc-chped/pedroso/README.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/pedroso/README.md).
 
 Two models appear below. The source's demand row is an equality. The first
-three tables solve it as one: cbls runs with `--demand-equality`. The last two,
+four tables solve it as one: cbls runs with `--demand-equality`. The last two,
 #441's and #257's, have cbls on `demand >=`, a relaxation that could lower the
 optimum (FIDELITY.md, section 1.4), while their SCIP references keep the `=`.
 
@@ -819,6 +822,95 @@ Run record:
   - **SCIP:** 11 preview at pinned commit `124040dbc` (unreleased master, opportunistic concurrent mode), through the `cbls_scip_traj` driver. SCIP's own concurrent default is 10 threads; these runs use 16 (Simon, [#442, comment 7220251785](https://github.com/spoorendonk/cbls/issues/442#issuecomment-7220251785)).
 - **Scored by:** `benchmarks/uc-chped/score.py --roster <20 rows> --scip pwl-small --scip exact-small --trace ...`. The long rows were scored one row at a time (`--roster <row>:<T>`, the cbls table and trace cut to that row), since `score.py --trace` refuses a SCIP set that misses any (row, method) pair, and the long rows' sets do.
 - **Files:** `~/data/cbls-gefjon/442-step3/` on simon-workstation (`pwl-13a793d.jsonl`, `exact-rederived.jsonl`, `exact-13a793d.jsonl`, `base_long_s42.{csv,trace.csv}`, `score2/small.md`, `score3/<row>.md`).
+
+### cbls with the UC hook against SCIP at equal time and threads
+
+Source: [#473, comment 7257162734](https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734)
+(2026-11-29). This is the table above rerun on the cbls side only, with #452's
+UC hook on. The hook is a problem-specific inner solver, written for unit
+commitment in [#445](https://github.com/spoorendonk/cbls/issues/445) and landed
+as the worked example of a problem-specific hook. The pwl and exact runs are
+#442's. The #442 cbls column is the table above's cbls, cbls's generic search,
+re-scored against the same reference as the hook runs.
+
+| instance | T | budget (s) | reference | hook PI | hook final gap % | #442 cbls PI | #442 cbls final gap % | pwl PI | pwl final gap % | exact PI | exact final gap % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ucp13 | 1 | 10 | 11701.00 | 0.0002 [0.0001, 0.0002] | 0.00 | 0.0002 [0.0002, 0.0004] | 0.00 | 0.0184 | 0.00 | 0.0315 | 0.00 |
+| ucp13 | 3 | 30 | 38849.84 | 0.0000 [0.0000, 0.0001] | 0.00 | 0.0014 [0.0014, 0.0022] | 0.00 | 0.0131 | 0.00 | 0.0173 | 0.00 |
+| ucp13 | 6 | 60 | 91568.93 | 0.0000 | 0.00 | 0.0059 [0.0046, 0.0102] | 0.36 [0.16, 0.65] | 0.0096 | 0.03 | 0.0171 | 0.17 |
+| ucp13 | 12 | 120 | 232177.23 | 0.0001 [0.0000, 0.0001] | 0.01 [0.00, 0.01] | 0.0062 [0.0044, 0.0066] | 0.48 [0.30, 0.53] | 0.0089 | 0.06 | 0.1300 | 0.44 |
+| ucp13 | 24 | 300 | 465473.00 | 0.0000 | 0.00 | 0.0095 [0.0082, 0.0101] | 0.70 [0.67, 0.84] | 0.0133 | 0.10 | 0.5280 | 0.67 |
+| ucp40 | 1 | 10 | 55644.79 | 0.0002 | 0.00 | 0.0040 [0.0023, 0.0042] | 0.00 [0.00, 0.04] | 0.0313 | 0.00 | 0.0523 | 0.00 † |
+| ucp40 | 3 | 30 | 178517.92 | 0.0018 [0.0016, 0.0019] | 0.15 [0.09, 0.15] | 0.0214 [0.0189, 0.0223] | 1.80 [1.41, 1.88] | 0.0210 | 0.00 | 0.0677 | 0.08 |
+| ucp40 | 6 | 60 | 416606.00 | 0.0048 [0.0047, 0.0048] | 0.46 [0.43, 0.46] | 0.0118 [0.0109, 0.0138] | 0.96 [0.96, 1.07] | 0.0248 | 0.05 | 0.1503 | 0.36 † |
+| ucp40 | 12 | 120 | 1113255.99 | 0.0030 [0.0030, 0.0032] | 0.28 [0.27, 0.28] | 0.0177 [0.0152, 0.0181] | 1.30 [1.18, 1.41] | 0.0181 | 0.00 | 0.3688 | 10.04 † |
+| ucp40 | 24 | 300 | 2238504.00 | 0.0042 [0.0041, 0.0043] | 0.38 [0.36, 0.38] | 0.0307 [0.0291, 0.0344] | 2.46 [2.38, 2.79] | 0.0364 | 0.00 | 0.4129 | 8.12 |
+| ucp100 | 1 | 10 | 140000.18 | 0.0021 | 0.09 | 0.0224 [0.0212, 0.0265] | 1.13 [0.81, 1.37] | 0.0484 | 0.00 | 0.2510 | 0.10 † |
+| ucp100 | 3 | 30 | 449468.07 | 0.0030 [0.0029, 0.0031] | 0.19 [0.19, 0.22] | 0.0262 [0.0231, 0.0272] | 2.39 [2.18, 2.57] | 0.0389 | 0.00 | 0.3770 | 0.45 † |
+| ucp100 | 6 | 60 | 1053010.60 | 0.0052 [0.0051, 0.0052] | 0.42 | 0.0155 [0.0136, 0.0162] | 1.24 [1.13, 1.31] | 0.0677 | 0.00 | 0.6931 | 0.61 |
+| ucp100 | 12 | 120 | 2824715.46 | 0.0065 [0.0060, 0.0066] | 0.55 [0.50, 0.58] | 0.0299 [0.0251, 0.0304] | 2.51 [2.06, 2.84] | 0.2276 | 0.00 | 0.9962 | 0.89 |
+| ucp100 | 24 | 300 | 5678343.24 | 0.0082 [0.0081, 0.0088] | 0.75 [0.74, 0.75] | 0.0516 [0.0459, 0.0581] | 4.29 [4.28, 5.09] | 0.4058 | 0.00 | 0.6230 | 0.88 |
+| ucp200 | 1 | 10 | 277781.64 | 0.0090 [0.0088, 0.0094] | 0.35 [0.34, 0.37] | 0.0581 [0.0553, 0.0591] | 4.57 [3.53, 4.58] | 0.1606 | 0.00 | 0.1580 | 0.41 † |
+| ucp200 | 3 | 30 | 890277.18 | 0.0110 [0.0106, 0.0112] | 0.51 [0.50, 0.58] | 0.0351 [0.0349, 0.0361] | 3.05 [3.02, 3.39] | 0.1366 | 0.00 | 0.5173 | 1.75 |
+| ucp200 | 6 | 60 | 2079415.51 | 0.0083 [0.0079, 0.0084] | 0.66 [0.60, 0.68] | 0.0226 [0.0219, 0.0282] | 1.66 [1.32, 1.93] | 0.2307 | 0.00 | 0.9627 | 17.49 † |
+| ucp200 | 12 | 120 | 5554265.66 | 0.0096 [0.0096, 0.0100] | 0.76 [0.75, 0.81] | 0.0425 [0.0414, 0.0456] | 3.36 [3.16, 3.58] | 0.7539 | 0.00 | 0.6402 | 0.74 |
+| ucp200 | 24 | 300 | 11153209.99 | 0.0102 [0.0100, 0.0104] | 0.87 [0.83, 0.89] | 0.0699 [0.0673, 0.0703] | 6.04 [5.71, 6.78] | 0.8342 | 0.00 | 1.0674 | 0.77 |
+| ucp100 | 48 | 600 | 11054925.07 | 0.0086 | 0.75 | 0.0645 | 5.95 | 1.9715 | 0.00 | 0.4995 | 12.37 |
+| ucp100 | 168 | 600 | 38372039.34 | 0.0023 | 0.00 | 0.0634 | 6.12 | 0.5931 | 8.62 | 2.0000 ‡ | - |
+| ucp200 | 48 | 600 | 21936970.12 | 0.0015 | 0.00 | 0.0606 | 5.79 | 2.0000 § | - | 2.0000 | - |
+| ucp200 | 168 | 600 | 75556065.31 | 0.0068 | 0.00 | 0.0666 | 5.91 | 2.0000 ‡ | - | 2.0000 | - |
+
+- rule, †, ‡, § and `-` as in the table above. cbls is median [min, max] over 3 seeds on the 20 short rows; a single value means min = max. **The 4 long rows are one cbls seed (42)** in both cbls columns. The reference is the lowest of Pedroso's UB and every in-budget final objective and trajectory point, over all seeds and methods, both cbls campaigns included.
+- **The reference moved on 6 rows,** because the hook runs found lower values: `ucp13` T=6/12/24 and the 3 largest. On those rows the #442 cbls, pwl and exact cells are re-scored against the lower reference, so they differ from the table above. For example, pwl's final gap on `ucp100` T=168 is 8.62 % here and 2.66 % there.
+
+**Read-out:**
+- **Primal integral:** the hook build is lowest on all 24 rows, and its seed maximum is below both SCIP methods on every row. Against #442's cbls, its median is lower on 23 rows and the same, 0.0002, on `ucp13` T=1.
+- **Final gap:** pwl is best or tied on 18 rows: 0.00 on 17 and 0.05 % on `ucp40` T=6. The hook build is best alone on 6 rows: `ucp13` T=6/12/24 and the 3 largest. All three methods tie at 0.00 on `ucp13` T=1/3 and `ucp40` T=1. exact is never best alone.
+- On the 15 rows where pwl alone ends best, the hook build's median final gap is 0.09-0.87 %, against 0.96-6.04 % for #442's cbls.
+- On the 3 largest rows, the reference is the hook build's own final result. Against the best known UBs it ends 1.07-1.39 % above (table below), against 7.32-7.76 % for #442's cbls. pwl's only `ucp200` T=48 solution, at 605.4 s, is 1.08 % below the hook build's in-budget result.
+- **Caveats:** the hook is problem-specific, so this table measures cbls plus code written for UC, and the table above measures cbls's generic search. The long rows are one cbls seed; the short rows are three.
+
+**Against the best known bounds:** this is cbls's median objective over the seeds,
+from the runs' CSVs at full precision, against [#443's best known bounds](#best-known-bounds).
+Gap = 100 · (cbls − bound) / bound. The #442 column matches
+[the table computed from #442's posted medians](#cbls-against-the-best-known-bounds).
+
+| instance | T | hook objective (median) | best known UB | best known LB | hook gap to UB % | hook gap to LB % | #442 cbls gap to UB % |
+|---|---|---|---|---|---|---|---|
+| ucp13 | 1 | 11701.28 | 11701.28 | 11701.28 | 0.00 | 0.00 | 0.00 |
+| ucp13 | 3 | 38849.84 | 38849.84 | 38849.84 | 0.00 | 0.00 | 0.00 |
+| ucp13 | 6 | 91568.93 | 91568.93 | 91568.92 | 0.00 | 0.00 | 0.36 |
+| ucp13 | 12 | 232189.46 | 232177.23 | 232048.91 | 0.01 | 0.06 | 0.48 |
+| ucp13 | 24 | 465481.67 | 465530.93 | 464981.37 | -0.01 | 0.11 | 0.69 |
+| ucp40 | 1 | 55644.79 | 55644.79 | 55644.79 | 0.00 | 0.00 | 0.00 |
+| ucp40 | 3 | 178779.51 | 178445.07 | 178445.05 | 0.19 | 0.19 | 1.87 |
+| ucp40 | 6 | 418519.66 | 416303.47 | 416206.62 | 0.53 | 0.56 | 1.05 |
+| ucp40 | 12 | 1116380.68 | 1112697.66 | 1112411.53 | 0.33 | 0.36 | 1.37 |
+| ucp40 | 24 | 2246972.04 | 2236705.09 | 2235927.45 | 0.46 | 0.49 | 2.60 |
+| ucp100 | 1 | 140131.30 | 139802.09 | 139775.96 | 0.24 | 0.25 | 1.29 |
+| ucp100 | 3 | 450338.34 | 449135.56 | 448938.89 | 0.27 | 0.31 | 2.53 |
+| ucp100 | 6 | 1057430.33 | 1052830.13 | 1052505.46 | 0.44 | 0.47 | 1.28 |
+| ucp100 | 12 | 2840458.15 | 2824119.63 | 2823712.99 | 0.58 | 0.59 | 2.60 |
+| ucp100 | 24 | 5721003.54 | 5676332.99 | 5675078.43 | 0.79 | 0.81 | 4.52 |
+| ucp200 | 1 | 278748.38 | 277649.58 | 277605.62 | 0.40 | 0.41 | 4.84 |
+| ucp200 | 3 | 894860.07 | 890009.30 | 889841.21 | 0.55 | 0.56 | 3.17 |
+| ucp200 | 6 | 2093153.20 | 2078841.66 | 2078456.82 | 0.69 | 0.71 | 1.71 |
+| ucp200 | 12 | 5596935.74 | 5553011.57 | 5552607.86 | 0.79 | 0.80 | 3.50 |
+| ucp200 | 24 | 11250754.32 | 11150910.56 | 11149711.95 | 0.90 | 0.91 | 6.45 |
+| ucp100 | 48 ¹ | 11138025.25 | 11049341.43 | 11044543.47 | 0.80 | 0.85 | 6.38 |
+| ucp100 | 168 ¹ | 38372039.34 | 37966440.39 | 37945629.72 | 1.07 | 1.12 | 7.65 |
+| ucp200 | 48 ¹ | 21936970.12 | 21697353.94 | 21689590.98 | 1.10 | 1.14 | 7.32 |
+| ucp200 | 168 ¹ | 75556065.31 | 74519886.78 | 74491273.76 | 1.39 | 1.43 | 7.76 |
+
+- ¹ seed 42 only, in both cbls columns.
+- **`ucp13` T=24: all three seeds end below #443's best known UB** of 465530.93. Seed 1 ends at 465473.00, and seeds 2 and 42 at 465481.67. The best is 0.012 % below the UB and 0.11 % above #443's LB. `check_solutions.py`, the independent checker written from the source formulation, passes all three. On `ucp13` T=6 all three seeds end at the proven optimum.
+- On the other rows the hook build's median is 0.19-0.53 % above the best known UB on `ucp40` at 3-24 periods and 0.24-0.90 % on `ucp100` and `ucp200` up to 24 periods. Its one seed is 0.80-1.39 % above on the 4 long rows. The same ranges for #442's cbls are 1.05-2.60 %, 1.28-6.45 % and 6.38-7.76 %.
+
+Run record:
+- **Arm:** `cbls_uc_chped --demand-equality --threads 16 --verify --trace --uc-hook full --uc-infeasible --uc-repair --uc-ils 0.05 --uc-ils-stall 300 --uc-ils-local 16 --uc-ls-polish 2 --uc-ls-window 2 --uc-ls-jcap 24 --uc-elite 0.5`, which is #457's candidate set without the since-deleted `--uc-share`. The engine is main `037743a9`. Budgets and seeds are those of the table above. `--verify` passed on all 64 runs, and `check_solutions.py` printed OK for all 64 solutions.
+- **Host:** simon-workstation, cores 0-15, nice 19. Four parts (short rows seed 42, 1 and 2, then long rows seed 42) each ran as one `xk lock` job, with nothing else timed beside it. They ran on 2026-11-29, 05:21Z-12:35Z.
+- **Scored by:** `benchmarks/uc-chped/score.py`, as in the table above, for the hook runs. #442's cbls runs were re-scored against the same reference by a script outside the repository. That script uses `score.py`'s loaders and PI rule, and when given #442's runs as both campaigns it reproduces the table above exactly.
+- **Files:** `~/data/cbls-eir/473/` on simon-workstation (`out/` for the runs, `score/` for the tables, plus the scoring scripts).
 
 ### Best known bounds
 
