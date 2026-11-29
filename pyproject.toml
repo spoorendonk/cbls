@@ -64,7 +64,7 @@ dev = [
     # the import -- pytest exits 2 having run nothing -- rather than skip one
     # file. mypy --strict over every tracked .py needs it for the same reason.
     "numpy>=1.24",
-    # docs/figures/make_routes.py draws the site's link card with it; mypy
+    # docs/figures/make_schedule.py draws the site's link card with it; mypy
     # --strict needs it too. Otherwise only matplotlib brings it.
     "pillow>=11.0",
     # Without these, at these versions, pre-commit refuses every commit

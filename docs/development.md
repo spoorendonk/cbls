@@ -236,19 +236,22 @@ name the version from `git describe` over the release tags: the tag, or
 `main (after v0.1.0, abc1234)`, or `main (abc1234)` before the first tag.
 
 The landing page's figure, the sidebar logo and the favicon are committed SVGs
-in `docs/figures/`, beside `routes-card.png`, the 1200×627 image of the Open
+in `docs/figures/`, beside `schedule-card.png`, the 1200×627 image of the Open
 Graph tags (`sphinxext-opengraph`) that gives a link to the site its preview
-card on LinkedIn and elsewhere, which render no SVG. `docs/figures/make_routes.py`
-draws them all from a CVRP solve (`X-n115-k10`, the model of
-`benchmarks/cvrp/cvrp_model.h`) through the Python API, single-threaded under an
-iteration cap, so one build on one platform redraws the same routes; the docs
-build does not run it. The committed files were drawn at engine commit
-`3ef800c9` on macOS. Redraw them after an engine change that moves those
-routes, after the build fence, and update that commit here:
-`PYTHONPATH=build/python .venv/bin/python docs/figures/make_routes.py`. It prints
-the cost, its gap to the best known and the route count; the captions in
-`docs/index.md` state none of them. The script reads the accent colours from
-`docs/conf.py`.
+card on LinkedIn and elsewhere, which render no SVG. They follow the site's
+leading example, unit commitment (`docs/uc-chped.md`, #475).
+`docs/figures/make_schedule.py` solves `ucp13` over 24 periods with the
+`cbls_uc_chped` runner (equality demand, single-threaded under an iteration
+cap, so one build on one platform redraws the same schedule), has
+`benchmarks/uc-chped/check_solutions.py` check it, and draws the stacked
+dispatch for the figure and the card; the logo and favicon are the valve-point
+term of the instance's largest unit, from its data alone. The docs build does
+not run it. The committed files were drawn at engine commit `a4aa557a` on Linux
+x86-64. Redraw them after an engine change that moves that schedule, after the
+build fence, and update that commit here:
+`.venv/bin/python docs/figures/make_schedule.py`. It prints the cost and
+Pedroso et al.'s bounds; the captions in `docs/index.md` state neither. The
+script reads the accent colours from `docs/conf.py`.
 
 ## LSP
 

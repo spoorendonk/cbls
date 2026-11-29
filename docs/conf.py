@@ -128,9 +128,10 @@ html_title = f"cbls {release}"
 html_baseurl = "https://spoorendonk.dk/cbls/"
 
 # The site's identity: an accent colour (Furo's brand variables; no custom
-# CSS), and a logo and favicon cut from the landing page's figure. An amber,
-# apart from cptp's teal; the light one keeps link contrast on white.
-# figures/make_routes.py reads these colours; redraw its files after a change.
+# CSS), and a logo and favicon drawn from the landing page's unit-commitment
+# example: a valve-point cost term. An amber, apart from cptp's teal; the light
+# one keeps link contrast on white. figures/make_schedule.py reads these
+# colours; redraw its files after a change.
 ACCENT_LIGHT = "#b45309"
 ACCENT_DARK = "#f59e0b"
 html_theme_options = {
@@ -150,7 +151,7 @@ html_theme_options = {
 html_static_path = [
     "figures/logo-light.svg",
     "figures/logo-dark.svg",
-    "figures/routes-card.png",
+    "figures/schedule-card.png",
 ]
 html_favicon = "figures/favicon.svg"
 
@@ -164,14 +165,17 @@ SUMMARY = (
 )
 
 # Open Graph tags, so that a link to the site shows a card on LinkedIn and
-# elsewhere. The image is a PNG, as they render no SVG; figures/make_routes.py
+# elsewhere. The image is a PNG, as they render no SVG; figures/make_schedule.py
 # draws it, and its size is read from its PNG header.
-CARD = ROOT / "docs" / "figures" / "routes-card.png"
+CARD = ROOT / "docs" / "figures" / "schedule-card.png"
 CARD_WIDTH, CARD_HEIGHT = struct.unpack(">II", CARD.read_bytes()[16:24])
 ogp_site_url = html_baseurl
 ogp_site_name = "cbls"
-ogp_image = "_static/routes-card.png"
-ogp_image_alt = "Routes cbls finds for a CVRP instance, fanning out from a central depot."
+ogp_image = "_static/schedule-card.png"
+ogp_image_alt = (
+    "A day's unit commitment cbls finds: each generator's hourly output stacked "
+    "to meet demand, under the committed capacity."
+)
 ogp_custom_meta_tags = (
     f'<meta property="og:image:width" content="{CARD_WIDTH}" />',
     f'<meta property="og:image:height" content="{CARD_HEIGHT}" />',
