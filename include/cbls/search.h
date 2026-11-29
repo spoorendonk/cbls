@@ -142,6 +142,12 @@ struct SearchConfig {
     // here since #226; GFJConfig's own default stays off.
     bool fj_objective_tie_break = true;
 
+    // ParallelSearch workers 1.. run a fixed table of variants of this config,
+    // keyed by worker index (`apply_worker_variant`, pool.h); worker 0 keeps it
+    // as given (#474, measured in #453). Read only by the portfolio; off by
+    // default.
+    bool diversify_workers = false;
+
     // ---- host integration (#169): cancellation and tracing ------------------
     //
     // Both are non-owning: the caller keeps the objects alive for the whole

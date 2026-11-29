@@ -104,6 +104,39 @@ uint64_t portfolio_worker_seed(uint64_t base_seed, int worker, int restart) {
     return x;
 }
 
+void apply_worker_variant(SearchConfig& cfg, int worker) {
+    constexpr int kVariants = 8;
+    switch (worker % kVariants) {
+        case 1:
+            cfg.novelty_jump_probability = 0.2;
+            break;
+        case 2:
+            cfg.novelty_jump_probability = 0.8;
+            break;
+        case 3:
+            cfg.perturbation_period = 50;
+            cfg.perturbation_probability = 0.2;
+            break;
+        case 4:
+            cfg.perturbation_period = 200;
+            cfg.perturbation_probability = 0.05;
+            break;
+        case 5:
+            cfg.fpr_batch_probability = std::max(cfg.fpr_batch_probability, 0.1);
+            cfg.lns_repair_fpr = true;
+            break;
+        case 6:
+            cfg.lns_interval = 1;
+            break;
+        case 7:
+            cfg.fj_objective_tie_break = !cfg.fj_objective_tie_break;
+            cfg.perturbation_probability = 0.3;
+            break;
+        default:  // worker 0 and every multiple of the table keep the config
+            break;
+    }
+}
+
 // --- ParallelSearch ---
 
 ParallelSearch::ParallelSearch(int n_threads) : n_threads_(n_threads) {}
@@ -442,9 +475,13 @@ std::unique_ptr<Tracer> make_worker_tracer(const PortfolioContext& ctx, int inde
 //    threads, the race tracer_factory removes;
 //  - skip_init after the first, so the worker keeps the assignment it holds;
 //  - the worker's index as fpr_worker, so workers rotate FPR's portfolio from
-//    different entries (#426).
+//    different entries (#426);
+//  - the worker's variant under diversify_workers (#474).
 SearchConfig restart_config(const PortfolioContext& ctx, Tracer* tracer, int index, int restart) {
     SearchConfig cfg = ctx.config;
+    if (cfg.diversify_workers) {
+        apply_worker_variant(cfg, index);
+    }
     cfg.fpr_worker = index;
     if (ctx.tracer_factory) {
         cfg.tracer = tracer;

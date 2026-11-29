@@ -28,6 +28,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -710,6 +711,39 @@ TEST_CASE("worker seeds are distinct across workers and restarts", "[parallel][s
     // ...and it is a pure function, or a restart would not be reproducible at
     // all for a fixed seed on a fixed schedule.
     REQUIRE(portfolio_worker_seed(7, 3, 5) == portfolio_worker_seed(7, 3, 5));
+}
+
+// ---------------------------------------------------------------------------
+// Worker variants (#474)
+// ---------------------------------------------------------------------------
+
+TEST_CASE("worker variants give seven distinct configs and leave worker 0 alone",
+          "[parallel][diversify]") {
+    // The knobs the table touches, as one comparable value.
+    const auto knobs = [](const SearchConfig& c) {
+        return std::make_tuple(c.novelty_jump_probability, c.perturbation_period,
+                               c.perturbation_probability, c.fpr_batch_probability,
+                               c.lns_repair_fpr, c.lns_interval, c.fj_objective_tie_break);
+    };
+    const SearchConfig base;
+    std::set<decltype(knobs(base))> seen = {knobs(base)};
+    for (int w = 1; w < 8; ++w) {
+        SearchConfig c = base;
+        apply_worker_variant(c, w);
+        INFO("worker " << w);
+        REQUIRE(seen.insert(knobs(c)).second);
+    }
+    for (const int w : {0, 8, 16}) {
+        SearchConfig c = base;
+        apply_worker_variant(c, w);
+        REQUIRE(knobs(c) == knobs(base));
+    }
+    // Worker 5 raises a typed FPR probability's floor, never lowers it.
+    SearchConfig high = base;
+    high.fpr_batch_probability = 0.5;
+    apply_worker_variant(high, 5);
+    REQUIRE(high.fpr_batch_probability == 0.5);
+    REQUIRE(high.lns_repair_fpr);
 }
 
 // ---------------------------------------------------------------------------

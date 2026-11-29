@@ -189,6 +189,16 @@ def test_fpr_dag_propagation_config_round_trips() -> None:
     assert config.fpr_dag_propagation is False
 
 
+def test_diversify_workers_config_round_trips() -> None:
+    """The portfolio's per-worker variants (#474) are bound under their C++ name, off by default."""
+    config = _config()
+    assert config.diversify_workers is False
+    config.diversify_workers = True
+    assert config.diversify_workers is True
+    config.diversify_workers = False
+    assert config.diversify_workers is False
+
+
 def test_counters_are_read_only() -> None:
     """They report a finished run; a writable field would be a way to falsify it."""
     import pytest

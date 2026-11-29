@@ -1638,6 +1638,7 @@ NB_MODULE(_cbls_core, m) {
         .def_rw("feasibility_tolerance", &SearchConfig::feasibility_tolerance)
         .def_rw("cone_cache_bytes", &SearchConfig::cone_cache_bytes)
         .def_rw("fj_objective_tie_break", &SearchConfig::fj_objective_tie_break)
+        .def_rw("diversify_workers", &SearchConfig::diversify_workers)
         // A NON-OWNING view of the caller's StopToken (#169); the keep_alive ties
         // the token to this config so a solve never reads a collected one. Reads
         // back as a bool: C++ holds only a pointer and a thunk.

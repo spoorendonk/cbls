@@ -922,6 +922,10 @@ class SearchConfig:
     @fj_objective_tie_break.setter
     def fj_objective_tie_break(self, arg: bool, /) -> None: ...
     @property
+    def diversify_workers(self) -> bool: ...
+    @diversify_workers.setter
+    def diversify_workers(self, arg: bool, /) -> None: ...
+    @property
     def stop(self) -> bool:
         """
         A cbls.StopToken whose request() ends this solve at its next batch

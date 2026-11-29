@@ -2219,6 +2219,16 @@ the single-threaded trajectory bit-identical:
    other worker observes at its next batch boundary and reports as
    `TerminationReason::Stopped`.
 
+Every worker runs the same `SearchConfig` unless
+`SearchConfig::diversify_workers` is on (default off, #474). Then each restart
+of worker `i` applies `apply_worker_variant(cfg, i)` (`include/cbls/pool.h`):
+worker `i % 8 == 0` keeps the config as given, and workers 1-7 vary Novelty
+Jump's probability, the kick cadence, FPR, the LNS interval and the objective
+tie-break. On MINLPLib's tuning roster (#453, 20 s, one seed) it took the
+feasible count from 101 to 104 on top of the NLP flags. Runners: `--diversify-workers`
+(scalar family, recorded as `diversify_workers` only when on, refused at
+`--threads 1`). Python: `SearchConfig.diversify_workers`.
+
 The best solution across threads is returned, prioritizing feasibility then
 objective. Worker exceptions are caught (letting one escape a thread function
 is `std::terminate`), but not discarded: if *every* worker throws, `solve()`
@@ -2415,6 +2425,7 @@ solve(model, time_limit, seed, hook, lns, lns_interval, callback, config, coord)
 | `fpr_worker` | 0 | `SearchConfig` | keys the FPR portfolio rotation; `ParallelSearch` sets each worker's index |
 | `fpr_dag_propagation` | false | `SearchConfig` | the FPR batch's propagator also revises nonlinear rows over `Sum, Neg, Prod, Min, Max, Exp, Log` (HC4, `DagRowStore`); off builds no store (#424) |
 | `lns_repair_fpr` | false | `SearchConfig` | LNS repair tries one fix-propagate-repair dive over the destroyed scalars before its FJ; a conflict on the kept values or a refuted root skips it (#431) |
+| `diversify_workers` | false | `SearchConfig` | portfolio workers 1-7 (mod 8) run `apply_worker_variant`'s config variants; read only by `ParallelSearch` (#474) |
 | `lns_interval` | 3 | `SearchConfig` / arg | LNS fires every Nth diversification kick |
 | `move_generators` | empty | `SearchConfig` | extra structural move generators, cloned per worker (#165) |
 | `default_structural_generators` | true | `SearchConfig` | also register the built-in List/Set generators |

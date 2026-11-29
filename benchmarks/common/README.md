@@ -33,7 +33,8 @@ pinned by `tests/python/test_cli.py`. `runner_io.h` is `file_exists`,
 table, its parse, its validation, its application onto `cbls::SearchConfig` and
 `solve()`'s arguments, and the canonical `search_config` cell every row carries.
 `minlplib`, `uc-chped` and `cvrp` share it (`--fpr-dag-prop`, #424, is
-scalar-only and needs `--fpr-prob`); `mipfeas` takes seven of its flags (#267, #423:
+scalar-only and needs `--fpr-prob`; `--diversify-workers`, #474, is scalar-only
+and refused at `--threads 1` by `validate_portfolio_search_flags`); `mipfeas` takes seven of its flags (#267, #423:
 `--no-lns`, `--lns-interval`, `--novelty-prob`, `--unproductive-iters`,
 `--perturbation-period`, `--fpr-prob`, `--lns-repair-fpr`), parsed and validated
 here but recorded under its own JSON keys. Two rules it exists to enforce: **a flag

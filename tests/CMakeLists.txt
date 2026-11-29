@@ -75,7 +75,7 @@ include(Catch)
 # slow solves into one serial invocation would make the full suite far slower
 # than it is.
 #
-# The 4 [slow]-tagged tests are the UC-CHPED benchmark solves. The remaining 892 (881 discovered, plus the
+# The 4 [slow]-tagged tests are the UC-CHPED benchmark solves. The remaining 894 (883 discovered, plus the
 # eleven tests registered outside discovery that carry no slow label -- the five
 # hand-registered here, timing_structural_batch_deadline, hang_guard_iteration_only_portfolio,
 # hang_guard_novelty_zero_move_batch, hang_guard_nonpositive_batch_iterations
@@ -90,11 +90,11 @@ include(Catch)
 # the tag -- "measure both ways before tagging" applies to KEEPING a tag as
 # much as to adding one.
 #
-# The roster is therefore 904 ctest tests: 885 discovered here, the 10
+# The roster is therefore 906 ctest tests: 887 discovered here, the 10
 # hand-registered ones below, the 2 non-Catch2 shell gate tests, 2
 # consumer tests (#447), docs_build (#466) and the 3 example tests (#470, #469) the root
 # CMakeLists.txt registers, and the wheel_smoke
-# test (#463) python/CMakeLists.txt registers. The 895 Catch2 ones are four more than the 891
+# test (#463) python/CMakeLists.txt registers. The 897 Catch2 ones are four more than the 893
 # TEST_CASEs in tests/*.cpp, because the four hang_guard_* tests are both
 # discovered and hand-registered -- see their notes below. `ctest -N -L slow` reports 12, not 4 --
 # wheel_smoke, the two consumer tests, the three #125 throughput floors and #191's and #461's

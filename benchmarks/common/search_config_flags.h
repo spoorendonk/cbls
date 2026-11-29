@@ -110,6 +110,10 @@ struct SearchFlags {
     // DAG-row propagation in the FPR batch (#424), off by default; opt-in in
     // the cell.
     bool fpr_dag_prop = SearchConfig{}.fpr_dag_propagation;
+    // Per-worker config variants in the portfolio (#474), off by default;
+    // opt-in in the cell. Read only at --threads > 1
+    // (validate_portfolio_search_flags).
+    bool diversify_workers = SearchConfig{}.diversify_workers;
     // First flag typed per family (indexed by family bit), or nullptr. Set
     // whatever the value, so a flag restated at its default is still refused
     // on a runner that cannot read it.
@@ -132,7 +136,7 @@ struct SearchFlagSpec {
 /// are generated from it, so no flag is documented but unrecorded or reverse.
 /// New flags go at the END: a cell is this table filtered by family, so
 /// appending keeps every existing runner's cell byte-identical.
-inline constexpr std::array<SearchFlagSpec, 17> kSearchFlagSpecs = {{
+inline constexpr std::array<SearchFlagSpec, 18> kSearchFlagSpecs = {{
     {"float_hook", "[--no-float-hook]", kScalarSearchFlags},
     {"lns", "[--no-lns]", kCommonSearchFlags},
     {"lns_interval", "[--lns-interval N]", kCommonSearchFlags},
@@ -152,6 +156,7 @@ inline constexpr std::array<SearchFlagSpec, 17> kSearchFlagSpecs = {{
     {"fpr_prob", "[--fpr-prob P]", kScalarSearchFlags, true},
     {"lns_repair_fpr", "[--lns-repair-fpr]", kScalarSearchFlags, true},
     {"fpr_dag_prop", "[--fpr-dag-prop]", kScalarSearchFlags, true},
+    {"diversify_workers", "[--diversify-workers]", kScalarSearchFlags, true},
 }};
 
 inline constexpr std::size_t kSearchFlagCount = kSearchFlagSpecs.size();
@@ -265,6 +270,10 @@ inline bool match_search_flag(ArgCursor& c, const std::string& s, SearchFlags& f
     } else if (s == "--fpr-dag-prop") {
         f.fpr_dag_prop = true;
         flag = "--fpr-dag-prop";
+        family = kScalarSearchFlags;
+    } else if (s == "--diversify-workers") {
+        f.diversify_workers = true;
+        flag = "--diversify-workers";
         family = kScalarSearchFlags;
     } else {
         return false;
@@ -497,6 +506,9 @@ inline const char* first_non_default_search_flag(const SearchFlags& f,
     if (f.fpr_dag_prop != d.fpr_dag_prop) {
         return "--fpr-dag-prop";
     }
+    if (f.diversify_workers != d.diversify_workers) {
+        return "--diversify-workers";
+    }
     return nullptr;
 }
 
@@ -534,6 +546,7 @@ inline std::array<std::string, kSearchFlagCount> search_config_values(const Sear
         search_flag_number(f.fpr_prob),
         f.lns_repair_fpr ? on : off,
         f.fpr_dag_prop ? on : off,
+        f.diversify_workers ? on : off,
     }};
 }
 
@@ -596,6 +609,19 @@ inline void apply_search_flags(const SearchFlags& f, SearchConfig& cfg) {
     cfg.fpr_batch_probability = f.fpr_prob;
     cfg.lns_repair_fpr = f.lns_repair_fpr;
     cfg.fpr_dag_propagation = f.fpr_dag_prop;
+    cfg.diversify_workers = f.diversify_workers;
+}
+
+/// The portfolio's half of validation: `--diversify-workers` is read only by
+/// ParallelSearch, so a `--threads 1` run would record an arm that ran the
+/// default search. Call beside validate_search_flags() once the thread count
+/// is known.
+inline bool validate_portfolio_search_flags(const SearchFlags& f, int threads, std::string& error) {
+    if (f.diversify_workers && threads == 1) {
+        error = "--diversify-workers has no effect at --threads 1 (it varies portfolio workers)";
+        return false;
+    }
+    return true;
 }
 
 /// `--neighbours` against the instance: `nearest_neighbours` clamps K to

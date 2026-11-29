@@ -16,6 +16,7 @@
 #include <cbls/lns.h>
 #include <cbls/model.h>
 #include <cbls/move_generator.h>
+#include <cbls/pool.h>
 #include <cbls/search.h>
 #include <cmath>
 #include <cstdint>
@@ -228,6 +229,7 @@ TEST_CASE("search flags default to the engine's own configuration", "[bench][fla
     REQUIRE(f.fpr_prob == engine.fpr_batch_probability);
     REQUIRE(f.lns_repair_fpr == engine.lns_repair_fpr);
     REQUIRE(f.fpr_dag_prop == engine.fpr_dag_propagation);
+    REQUIRE(f.diversify_workers == engine.diversify_workers);
     REQUIRE(f.float_hook);
     REQUIRE(f.lns);
     REQUIRE_FALSE(f.no_time_limit);
@@ -240,10 +242,11 @@ TEST_CASE("every search flag sets the field it claims", "[bench][flags]") {
     // --novelty-prob without --compound-moves) are refused by
     // validate_search_flags, so --no-lns is checked on its own below rather
     // than folded in here.
-    const ParseOutcome parsed = parse(
-        {"--no-float-hook", "--lns-interval", "7", "--compound-moves", "--novelty-prob", "0.25",
-         "--unproductive-iters", "0", "--perturbation-period", "9", "--max-iterations", "1234",
-         "--no-time-limit", "--fpr-prob", "0.75", "--lns-repair-fpr", "--fpr-dag-prop"});
+    const ParseOutcome parsed =
+        parse({"--no-float-hook", "--lns-interval", "7", "--compound-moves", "--novelty-prob",
+               "0.25", "--unproductive-iters", "0", "--perturbation-period", "9",
+               "--max-iterations", "1234", "--no-time-limit", "--fpr-prob", "0.75",
+               "--lns-repair-fpr", "--fpr-dag-prop", "--diversify-workers"});
     REQUIRE(parsed.unmatched.empty());
     std::string error;
     REQUIRE(
@@ -261,6 +264,7 @@ TEST_CASE("every search flag sets the field it claims", "[bench][flags]") {
     REQUIRE(f.fpr_prob == 0.75);
     REQUIRE(f.lns_repair_fpr);
     REQUIRE(f.fpr_dag_prop);
+    REQUIRE(f.diversify_workers);
 
     // ...and that those land on the objects solve() is actually handed.
     SearchConfig cfg;
@@ -273,6 +277,7 @@ TEST_CASE("every search flag sets the field it claims", "[bench][flags]") {
     REQUIRE(cfg.fpr_batch_probability == 0.75);
     REQUIRE(cfg.lns_repair_fpr);
     REQUIRE(cfg.fpr_dag_propagation);
+    REQUIRE(cfg.diversify_workers);
 
     cbls::FloatIntensifyHook hook;
     LNS lns(0.3);
@@ -428,6 +433,16 @@ TEST_CASE("an opt-in flag is recorded only off its default (#226)", "[bench][fla
     REQUIRE(cbls::bench::search_config_string(dag, kScalar) ==
             base + ";fpr_prob=0.25;fpr_dag_prop=on");
     REQUIRE_FALSE(cbls::bench::validate_search_flags(dag, kStructural, false, error));
+    // Worker variants are off by default (#474): recorded only when on, and
+    // refused where no portfolio runs.
+    const SearchFlags diversify = parse({"--diversify-workers"}).flags;
+    REQUIRE(cbls::bench::search_config_string(diversify, kScalar) ==
+            base + ";diversify_workers=on");
+    REQUIRE_FALSE(cbls::bench::validate_search_flags(diversify, kStructural, false, error));
+    REQUIRE_FALSE(cbls::bench::validate_portfolio_search_flags(diversify, 1, error));
+    REQUIRE(error.find("--diversify-workers") != std::string::npos);
+    REQUIRE(cbls::bench::validate_portfolio_search_flags(diversify, 2, error));
+    REQUIRE(cbls::bench::validate_portfolio_search_flags(SearchFlags{}, 1, error));
 }
 
 TEST_CASE("a non-default arm is named for the published-table guard", "[bench][flags]") {
@@ -452,6 +467,7 @@ TEST_CASE("a non-default arm is named for the published-table guard", "[bench][f
         {"--fpr-prob", "0.5"},
         {"--lns-repair-fpr"},
         {"--fpr-dag-prop"},
+        {"--diversify-workers"},
     };
     REQUIRE(arms.size() == cbls::bench::kSearchFlagCount);
     for (const auto& arm : arms) {
@@ -804,6 +820,47 @@ TEST_CASE("the --lns-repair-fpr flag runs the dive in the LNS repair", "[bench][
 
     REQUIRE(fpr_rounds(base) == 0);
     REQUIRE(fpr_rounds(with_dive) > 0);
+}
+
+TEST_CASE("the --diversify-workers flag varies the portfolio's workers", "[bench][flags][probe]") {
+    // Novelty off as typed: only the variants of workers 1 and 2 (0.2, 0.8)
+    // can run a compound batch. No clock and no feasible point, so every worker
+    // runs its iteration budget once on its own seed.
+    const auto novelty_batches = [](const std::vector<std::string>& args) {
+        const ParseOutcome parsed = parse(args);
+        REQUIRE(parsed.unmatched.empty());
+        std::string error;
+        REQUIRE(cbls::bench::validate_search_flags(parsed.flags, kScalar, false, error));
+        REQUIRE(cbls::bench::validate_portfolio_search_flags(parsed.flags, 3, error));
+        SearchConfig cfg;
+        cfg.batch_iterations = 10;
+        cbls::bench::apply_search_flags(parsed.flags, cfg);
+        cbls::ParallelConfig par;
+        par.n_threads = 3;
+        cbls::ParallelSearch ps(3);
+        const SearchResult r = ps.solve(
+            [] {
+                Model m;
+                build_stagnant_model(m);
+                return m;
+            },
+            cbls::bench::time_limit_argument(parsed.flags, 0.0), /*seed=*/42, cfg, nullptr, nullptr,
+            nullptr, par);
+        REQUIRE(r.counters.batches > 0);
+        return r.counters.novelty_batches;
+    };
+    const std::vector<std::string> base = {"--no-lns",
+                                           "--compound-moves",
+                                           "--novelty-prob",
+                                           "0",
+                                           "--max-iterations",
+                                           "300",
+                                           "--perturbation-period",
+                                           "5"};
+    std::vector<std::string> diversified = base;
+    diversified.emplace_back("--diversify-workers");
+    REQUIRE(novelty_batches(base) == 0);
+    REQUIRE(novelty_batches(diversified) > 0);
 }
 
 TEST_CASE("the --no-float-hook flag changes where a continuous run lands",

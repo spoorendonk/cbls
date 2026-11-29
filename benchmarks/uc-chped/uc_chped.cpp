@@ -272,7 +272,8 @@ void check_uc_flags(Args& a) {
 void check_numeric_flags(Args& a) {
     std::string flag_error;
     if (!cbls::bench::validate_search_flags(a.search, kSearchFlagFamilies, a.time_limit_set,
-                                            flag_error)) {
+                                            flag_error) ||
+        !cbls::bench::validate_portfolio_search_flags(a.search, a.threads, flag_error)) {
         std::fprintf(stderr, "%s\n", flag_error.c_str());
         std::exit(2);
     }
