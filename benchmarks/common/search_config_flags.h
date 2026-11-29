@@ -5,6 +5,7 @@
 #include <cbls/inner_solver.h>
 #include <cbls/lns.h>
 #include <cbls/move_generator.h>
+#include <cbls/nlp_polish.h>
 #include <cbls/search.h>
 #include <cmath>
 #include <cstddef>
@@ -114,6 +115,11 @@ struct SearchFlags {
     // opt-in in the cell. Read only at --threads > 1
     // (validate_portfolio_search_flags).
     bool diversify_workers = SearchConfig{}.diversify_workers;
+    // NlpPolishHook in place of FloatIntensifyHook (#474), off by default;
+    // opt-in in the cell. Not a SearchConfig field: make_float_hook() builds it.
+    bool nlp_polish = false;
+    // The NLP hook also restores infeasible points (#474); needs --nlp-polish.
+    bool nlp_restore = false;
     // First flag typed per family (indexed by family bit), or nullptr. Set
     // whatever the value, so a flag restated at its default is still refused
     // on a runner that cannot read it.
@@ -136,7 +142,7 @@ struct SearchFlagSpec {
 /// are generated from it, so no flag is documented but unrecorded or reverse.
 /// New flags go at the END: a cell is this table filtered by family, so
 /// appending keeps every existing runner's cell byte-identical.
-inline constexpr std::array<SearchFlagSpec, 18> kSearchFlagSpecs = {{
+inline constexpr std::array<SearchFlagSpec, 20> kSearchFlagSpecs = {{
     {"float_hook", "[--no-float-hook]", kScalarSearchFlags},
     {"lns", "[--no-lns]", kCommonSearchFlags},
     {"lns_interval", "[--lns-interval N]", kCommonSearchFlags},
@@ -157,6 +163,8 @@ inline constexpr std::array<SearchFlagSpec, 18> kSearchFlagSpecs = {{
     {"lns_repair_fpr", "[--lns-repair-fpr]", kScalarSearchFlags, true},
     {"fpr_dag_prop", "[--fpr-dag-prop]", kScalarSearchFlags, true},
     {"diversify_workers", "[--diversify-workers]", kScalarSearchFlags, true},
+    {"nlp_polish", "[--nlp-polish]", kScalarSearchFlags, true},
+    {"nlp_restore", "[--nlp-restore]", kScalarSearchFlags, true},
 }};
 
 inline constexpr std::size_t kSearchFlagCount = kSearchFlagSpecs.size();
@@ -275,6 +283,14 @@ inline bool match_search_flag(ArgCursor& c, const std::string& s, SearchFlags& f
         f.diversify_workers = true;
         flag = "--diversify-workers";
         family = kScalarSearchFlags;
+    } else if (s == "--nlp-polish") {
+        f.nlp_polish = true;
+        flag = "--nlp-polish";
+        family = kScalarSearchFlags;
+    } else if (s == "--nlp-restore") {
+        f.nlp_restore = true;
+        flag = "--nlp-restore";
+        family = kScalarSearchFlags;
     } else {
         return false;
     }
@@ -364,6 +380,14 @@ inline bool validate_search_flags_have_effect(const SearchFlags& f, std::string&
         error = "--fpr-dag-prop has no effect without --fpr-prob";
         return false;
     }
+    if (!f.float_hook && f.nlp_polish) {
+        error = "--nlp-polish has no effect with --no-float-hook (it replaces the float hook)";
+        return false;
+    }
+    if (!f.nlp_polish && f.nlp_restore) {
+        error = "--nlp-restore has no effect without --nlp-polish";
+        return false;
+    }
     if (!f.compound_moves && f.novelty_prob != defaults.novelty_prob) {
         error = "--novelty-prob has no effect without --compound-moves";
         return false;
@@ -445,6 +469,12 @@ inline bool validate_search_flags(const SearchFlags& f, unsigned applicable, boo
         error = "--no-time-limit requires --max-iterations N with N > 0";
         return false;
     }
+    if (f.no_time_limit && f.nlp_polish) {
+        // The hook holds itself to a share of wall time (#474), which an
+        // iteration-budgeted arm must not depend on (#136).
+        error = "--nlp-polish reads the wall clock, which --no-time-limit must not depend on";
+        return false;
+    }
     return validate_structural_flags(f, error);
 }
 
@@ -509,6 +539,12 @@ inline const char* first_non_default_search_flag(const SearchFlags& f,
     if (f.diversify_workers != d.diversify_workers) {
         return "--diversify-workers";
     }
+    if (f.nlp_polish != d.nlp_polish) {
+        return "--nlp-polish";
+    }
+    if (f.nlp_restore != d.nlp_restore) {
+        return "--nlp-restore";
+    }
     return nullptr;
 }
 
@@ -547,6 +583,8 @@ inline std::array<std::string, kSearchFlagCount> search_config_values(const Sear
         f.lns_repair_fpr ? on : off,
         f.fpr_dag_prop ? on : off,
         f.diversify_workers ? on : off,
+        f.nlp_polish ? on : off,
+        f.nlp_restore ? on : off,
     }};
 }
 
@@ -670,6 +708,19 @@ inline InnerSolverHook* hook_argument(const SearchFlags& f, InnerSolverHook& hoo
 inline InnerSolverHook* hook_argument(const SearchFlags& f, InnerSolverHook& hook,
                                       InnerSolverHook* problem_hook) {
     return problem_hook != nullptr ? problem_hook : hook_argument(f, hook);
+}
+
+/// The generic float hook `f` asks for: NlpPolishHook under `--nlp-polish`
+/// (restoring infeasible points under `--nlp-restore`), else
+/// FloatIntensifyHook. Every runner builds its float hook here, one per
+/// portfolio worker, so none records the flag and runs the plain hook (#474).
+inline std::shared_ptr<FloatIntensifyHook> make_float_hook(const SearchFlags& f) {
+    if (!f.nlp_polish) {
+        return std::make_shared<FloatIntensifyHook>();
+    }
+    auto hook = std::make_shared<NlpPolishHook>();
+    hook->restore_infeasible = f.nlp_restore;
+    return hook;
 }
 
 inline LNS* lns_argument(const SearchFlags& f, LNS& lns) {

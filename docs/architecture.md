@@ -83,7 +83,7 @@ A one-screen map of the pipeline, its files, the extension points, build targets
 3. **Search** (`src/search.cpp`) — the ViolationLS batch outer loop (Davies et al. CPAIOR 2024, Algorithm 6): each batch is Feasibility Jump, Novelty Jump or Structural, chosen by config probabilities; the `obj <= bound` row tightens on each new real-feasible solution; stagnation perturbs or runs LNS.
 4. **Feasibility Jump** (`src/feasibility_jump.cpp`, `src/linear_jump.cpp`) — a `JumpTable` of cached best jumps (score `-W·δ_G`), best-of-N sampling, GLS weight dynamics, and Novelty Jump compound moves (Algorithms 4–5). Float candidates come from Newton steps toward violated roots; a variable that reaches a `Ceil`/`Floor`/`Round`/`Element` node also gets its breakpoints; all-linear columns are scored in closed form by `LinearJumpScorer`, others by `weighted_violation_delta`. The default-off arms are listed in the [Parameters Table](#parameters-table).
 5. **Moves** (`src/moves.cpp`) — typed move generators (bool flip, int ±1/rand, float perturb, list and set moves, the inter-list moves of a `ListPartition`). Scalar moves are subsumed by FJ; list/set moves feed the Structural batch as positional `ElementEdit`s. See [Structural Batch](#structural-batch).
-6. **Inner solver** (`src/inner_solver.cpp`) — `FloatIntensifyHook`: coordinate descent over floats (Newton on violated rows, line search on the objective), run on each new feasible solution.
+6. **Inner solver** (`src/inner_solver.cpp`) — `FloatIntensifyHook`: coordinate descent over floats (Newton on violated rows, line search on the objective), run on each new feasible solution. Opt-in: `NlpPolishHook` (`src/nlp_polish.cpp`), a projected-gradient polish on the active rows plus infeasible-point restoration ([Opt-in NLP polish](#opt-in-nlp-polish)).
 7. **LNS** (`src/lns.cpp`) — every N-th diversification kick: SISR ruin-and-recreate on each `ListPartition`, destroy 30% and repair by FJ elsewhere; accepted on a lexicographic (real violation, objective) key.
 8. **Violation & penalty** (`src/violation.cpp`) — `total_violation = Σ W[c]·max(0, viol_c)`; `weighted_violation_delta` is the no-commit counterfactual δ_G; `augmented_objective()` is the inner solver's descent metric.
 9. **Parallel search** (`src/pool.cpp`) — `SolutionPool` + `ParallelSearch`, a cooperative portfolio that shares incumbents and the objective bound. Workers share the frozen model's immutable structure (#157) and copy only what a search writes. Nondeterministic; `--threads 1` is the reproducible run. See [Solution Pool & Parallel Search](#solution-pool--parallel-search); the benchmark driver's CPU policy is in `benchmarks/instances/mipfeas/README.md`.
@@ -1955,6 +1955,30 @@ The poll changes only whether the descent continues, so a pass that finishes wit
 | `initial_step_size` | 0.1 | starting step for the line search |
 | `max_line_search_steps` | 5 | max backtracking halvings |
 | `max_multi_var_constraints` | 5 | max violated constraints for multi-var Newton |
+
+### Opt-in NLP polish
+
+**Files:** `include/cbls/nlp_polish.h`, `src/nlp_polish.cpp`. `NlpPolishHook`
+(#474) is a `FloatIntensifyHook` subclass, off unless a caller passes it (runners:
+`--nlp-polish`, `--nlp-restore`; #453 measured it).
+
+- **Polish** (feasible batches): every discrete variable fixed, a
+  projected-gradient descent of the objective over the Float columns on the
+  active real rows (equalities and near-tight inequalities); each trial step
+  is pulled back onto them by Gauss-Newton minimum-norm restoration and kept
+  only if every row the Float columns reach holds and the objective drops. A
+  discrete assignment already polished from a start at least as good is
+  skipped. When the polish improves nothing, `FloatIntensifyHook`'s descent
+  runs.
+- **Restore** (`restore_infeasible`, infeasible batches through
+  `wants_infeasible()`): Gauss-Newton on the rows the Float columns reach,
+  kept only if all of them end satisfied, else the point is put back.
+- **Bounds:** dense linear algebra, skipped above `max_free_vars` (2000)
+  Float columns or `max_active_rows` (600) active rows. Polish and restore
+  together hold to `time_share` (0.1) of the wall time since the first call,
+  each call at least `min_call_seconds` (0.01); the line search also polls
+  `stop`. The wall clock is why runners refuse `--nlp-polish` with
+  `--no-time-limit` (#136).
 
 ---
 

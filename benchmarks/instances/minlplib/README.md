@@ -265,9 +265,11 @@ recorded in each row's `search_config` cell (#136):
 --lns-repair-fpr           run a fix-propagate-repair dive in the LNS repair (#432)
 --fpr-dag-prop             FPR batches also propagate monotone nonlinear rows (#424)
 --diversify-workers        portfolio workers 1-7 run config variants (#474); needs --threads > 1
+--nlp-polish               the float hook is NlpPolishHook (#474); needs the wall clock
+--nlp-restore              NlpPolishHook also restores infeasible points; needs --nlp-polish
 ```
 
-`--no-objective-tie-break`, `--fpr-prob`, `--lns-repair-fpr`, `--fpr-dag-prop` and `--diversify-workers` are recorded only off the engine default, so a
+`--no-objective-tie-break`, `--fpr-prob`, `--lns-repair-fpr`, `--fpr-dag-prop`, `--diversify-workers`, `--nlp-polish` and `--nlp-restore` are recorded only off the engine default, so a
 default row's cell is the one the committed tables hold (they predate #226 and
 ran the tie-break off; only the commit tells them apart). Compound moves are on by default since
 2026-10-07; the published tables record `compound_moves=off` and so are an
@@ -281,6 +283,9 @@ FPR then, unless root propagation refutes the model's linear rows, or with
 `--threads 1`, where no portfolio runs, and at `--threads` 2-3 when no Novelty
 batch runs (workers 1-2 vary only Novelty). `--fpr-dag-prop` still needs a typed
 `--fpr-prob` under it, though worker 5's variant turns FPR on by itself.
+`--nlp-polish` is refused with `--no-float-hook` (no hook to replace) and with
+`--no-time-limit` (its time cap reads the wall clock); `cbls_uc_chped` also
+refuses it with `--uc-hook`, whose hook it would replace.
 
 Any non-default value refuses to write the published `comparison.csv` (and
 `anytime_trace.csv`). `cbls_uc_chped` carries the same flags against its own

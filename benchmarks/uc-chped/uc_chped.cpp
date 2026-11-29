@@ -227,6 +227,9 @@ void check_uc_flags(Args& a) {
     if (a.uc_hook != "ed" && a.uc_hook != "full") {
         refuse("--uc-hook must be ed or full (got " + a.uc_hook + ")");
     }
+    if (a.search.nlp_polish) {
+        refuse("--nlp-polish has no effect with --uc-hook (the UC hook replaces the float hook)");
+    }
     if (a.uc_hook == "ed" && !a.uc_full_flag_seen.empty()) {
         refuse(a.uc_full_flag_seen + " requires --uc-hook full");
     }
@@ -780,7 +783,8 @@ cbls::SearchResult solve_instance(const Args& args, const cbls::uc_chped::UCInst
         cbls::fj_nl_initialize(ucm.model, init_vm, 200, &init_rng, init_limit);
     }
 
-    cbls::FloatIntensifyHook hook;
+    const std::shared_ptr<cbls::FloatIntensifyHook> hook =
+        cbls::bench::make_float_hook(args.search);
     cbls::LNS lns(0.3);
     cbls::SearchConfig cfg;
     cfg.skip_init = true;
@@ -809,7 +813,7 @@ cbls::SearchResult solve_instance(const Args& args, const cbls::uc_chped::UCInst
     if (args.threads == 1) {
         const std::shared_ptr<cbls::uc_chped::UCHook> uc = uc_hook ? make_uc_hook() : nullptr;
         return cbls::solve(ucm.model, time_limit, args.seed,
-                           cbls::bench::hook_argument(args.search, hook, uc.get()),
+                           cbls::bench::hook_argument(args.search, *hook, uc.get()),
                            cbls::bench::lns_argument(args.search, lns),
                            cbls::bench::lns_interval_argument(args.search), callback, cfg);
     }
@@ -823,7 +827,10 @@ cbls::SearchResult solve_instance(const Args& args, const cbls::uc_chped::UCInst
             return make_uc_hook();
         };
     } else if (args.search.float_hook) {
-        hook_factory = [](cbls::Model&) { return std::make_shared<cbls::FloatIntensifyHook>(); };
+        hook_factory = [flags =
+                            args.search](cbls::Model&) -> std::shared_ptr<cbls::InnerSolverHook> {
+            return cbls::bench::make_float_hook(flags);
+        };
     }
     std::function<std::shared_ptr<cbls::LNS>()> lns_factory;
     if (args.search.lns) {

@@ -243,6 +243,7 @@ add_library(cbls_lib STATIC
     src/lns.cpp
     src/pool.cpp
     src/inner_solver.cpp
+    src/nlp_polish.cpp
     src/io.cpp
     src/io/mps_reader.cpp
     src/io/solu_reader.cpp

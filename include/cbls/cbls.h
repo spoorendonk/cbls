@@ -19,6 +19,7 @@ inline constexpr const char* kVersion = "0.1.0";
 #include "model.h"
 #include "move_generator.h"
 #include "moves.h"
+#include "nlp_polish.h"
 #include "pool.h"
 #include "randomize.h"
 #include "rng.h"

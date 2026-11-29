@@ -1,0 +1,138 @@
+#include "test_helpers.h"
+
+#include <catch2/catch_test_macros.hpp>
+#include <cbls/cbls.h>
+#include <cmath>
+#include <cstdint>
+
+using namespace cbls;
+
+namespace {
+
+// x^2 + y^2 == r2 over Float x, y in [-3, 3], started at (0.5, 0.5).
+struct CircleModel {
+    Model m;
+    int32_t x = 0;
+    int32_t y = 0;
+
+    explicit CircleModel(double r2) {
+        x = m.float_var(-3, 3);
+        y = m.float_var(-3, 3);
+        const int32_t two = m.constant(2);
+        m.add_constraint(
+            m.eq_expr(m.sum({m.pow_expr(x, two), m.pow_expr(y, two)}), m.constant(r2)));
+        m.close();
+        m.var_mut(vid(x)).value = 0.5;
+        m.var_mut(vid(y)).value = 0.5;
+        full_evaluate(m);
+    }
+};
+
+// min x + y s.t. x^2 + y^2 <= 1, with an Int k in [0, 5] the objective also
+// reads; started at the feasible centre with k = 2. The optimum moves along the
+// curved row to (-1/sqrt2, -1/sqrt2).
+struct DiscModel {
+    Model m;
+    int32_t x = 0;
+    int32_t y = 0;
+    int32_t k = 0;
+
+    DiscModel() {
+        x = m.float_var(-2, 2);
+        y = m.float_var(-2, 2);
+        k = m.int_var(0, 5);
+        const int32_t two = m.constant(2);
+        m.add_constraint(m.leq(m.sum({m.pow_expr(x, two), m.pow_expr(y, two)}), m.constant(1)));
+        m.minimize(m.sum({x, y, k}));
+        m.close();
+        m.var_mut(vid(x)).value = 0.0;
+        m.var_mut(vid(y)).value = 0.0;
+        m.var_mut(vid(k)).value = 2.0;
+        full_evaluate(m);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("NLP restore puts an infeasible point onto a nonlinear equality", "[nlp_polish]") {
+    CircleModel c(4.0);
+    ViolationManager vm(c.m);
+    REQUIRE(vm.max_real_violation() > 1.0);
+    NlpPolishHook hook;
+    hook.restore_infeasible = true;
+    REQUIRE(hook.wants_infeasible());
+    hook.solve(c.m, vm);
+    REQUIRE(hook.restore_runs == 1);
+    REQUIRE(hook.restore_successes == 1);
+    REQUIRE(vm.max_real_violation() <= kDefaultFeasibilityTolerance);
+    const double xv = c.m.var(vid(c.x)).value;
+    const double yv = c.m.var(vid(c.y)).value;
+    REQUIRE(std::abs((xv * xv) + (yv * yv) - 4.0) <= kDefaultFeasibilityTolerance);
+}
+
+TEST_CASE("NLP restore leaves the point as it was when it cannot reach the row", "[nlp_polish]") {
+    // x^2 + y^2 == -1 has no real solution: every Gauss-Newton step fails to
+    // satisfy it, so the start is put back bit for bit.
+    CircleModel c(-1.0);
+    ViolationManager vm(c.m);
+    NlpPolishHook hook;
+    hook.restore_infeasible = true;
+    hook.solve(c.m, vm);
+    REQUIRE(hook.restore_runs == 1);
+    REQUIRE(hook.restore_successes == 0);
+    REQUIRE(c.m.var(vid(c.x)).value == 0.5);
+    REQUIRE(c.m.var(vid(c.y)).value == 0.5);
+}
+
+TEST_CASE("NLP hook leaves an infeasible point alone without restore_infeasible", "[nlp_polish]") {
+    CircleModel c(4.0);
+    ViolationManager vm(c.m);
+    NlpPolishHook hook;
+    REQUIRE_FALSE(hook.wants_infeasible());
+    hook.solve(c.m, vm);
+    REQUIRE(hook.restore_runs == 0);
+    REQUIRE(hook.polish_runs == 0);
+    REQUIRE(c.m.var(vid(c.x)).value == 0.5);
+    REQUIRE(c.m.var(vid(c.y)).value == 0.5);
+}
+
+TEST_CASE("NLP polish follows a curved active row and keeps the point feasible", "[nlp_polish]") {
+    DiscModel d;
+    ViolationManager vm(d.m);
+    NlpPolishHook hook;
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 1);
+    REQUIRE(hook.polish_improvements == 1);
+    REQUIRE(vm.max_real_violation() <= kDefaultFeasibilityTolerance);
+    // The discrete variable is fixed for the polish.
+    REQUIRE(d.m.var(vid(d.k)).value == 2.0);
+    // Near x + y = -sqrt2: coordinate steps alone stop at the first touch.
+    const double xy = d.m.var(vid(d.x)).value + d.m.var(vid(d.y)).value;
+    REQUIRE(xy < -1.4);
+}
+
+TEST_CASE("NLP polish does not repeat a discrete assignment it already polished", "[nlp_polish]") {
+    DiscModel d;
+    ViolationManager vm(d.m);
+    NlpPolishHook hook;
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 1);
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 1);
+}
+
+TEST_CASE("NLP polish stops at its deadline keeping the start", "[nlp_polish]") {
+    // No time share and no minimum per call: the deadline is the call's
+    // start, so the descent takes no step.
+    DiscModel d;
+    ViolationManager vm(d.m);
+    NlpPolishHook hook;
+    hook.time_share = 0.0;
+    hook.min_call_seconds = 0.0;
+    hook.max_sweeps = 0;
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 1);
+    REQUIRE(hook.polish_improvements == 0);
+    REQUIRE(d.m.var(vid(d.x)).value == 0.0);
+    REQUIRE(d.m.var(vid(d.y)).value == 0.0);
+}

@@ -987,10 +987,11 @@ cbls::SearchResult search_instance(const Args& args, cbls::Model& model,
     cbls::bench::apply_search_flags(args.search, cfg);
     const double time_limit = cbls::bench::time_limit_argument(args.search, args.time_limit);
     if (args.threads == 1) {
-        cbls::FloatIntensifyHook hook;
+        const std::shared_ptr<cbls::FloatIntensifyHook> hook =
+            cbls::bench::make_float_hook(args.search);
         cbls::LNS lns(0.3);
         return cbls::solve(model, time_limit, args.seed,
-                           cbls::bench::hook_argument(args.search, hook),
+                           cbls::bench::hook_argument(args.search, *hook),
                            cbls::bench::lns_argument(args.search, lns),
                            cbls::bench::lns_interval_argument(args.search), callback, cfg);
     }
@@ -999,7 +1000,10 @@ cbls::SearchResult search_instance(const Args& args, cbls::Model& model,
     // ordered stream, invoked under the pool's mutex.
     std::function<std::shared_ptr<cbls::InnerSolverHook>(cbls::Model&)> hook_factory;
     if (args.search.float_hook) {
-        hook_factory = [](cbls::Model&) { return std::make_shared<cbls::FloatIntensifyHook>(); };
+        hook_factory = [flags =
+                            args.search](cbls::Model&) -> std::shared_ptr<cbls::InnerSolverHook> {
+            return cbls::bench::make_float_hook(flags);
+        };
     }
     std::function<std::shared_ptr<cbls::LNS>()> lns_factory;
     if (args.search.lns) {

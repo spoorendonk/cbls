@@ -89,8 +89,8 @@ ln -sfn /path/to/this/checkout/.venv .venv && .venv/bin/pytest --tb=short -q; rm
 
 ### Fast vs. slow tests
 
-The C++ suite is **906 ctest tests**: 897 Catch2 ones over **893 `TEST_CASE`s**
-— 887 registered by `catch_discover_tests` plus **10 registered by hand**, the 6
+The C++ suite is **914 ctest tests**: 905 Catch2 ones over **901 `TEST_CASE`s**
+— 895 registered by `catch_discover_tests` plus **10 registered by hand**, the 6
 `[timing]` cases and the four hang guards `hang_guard_iteration_only_portfolio`,
 `hang_guard_novelty_zero_move_batch`, `hang_guard_nonpositive_batch_iterations`
 and `hang_guard_nl_placement_counts`, each hand-registered *as well as*
@@ -111,12 +111,12 @@ ctest script, not pytest: a test that builds a whole project belongs in the
 configure finds doxygen and a Python with the `docs` group (**Documentation
 site** below) — plus **3 example tests**, `example_minlplib`, `example_mip`
 and `example_cvrp`, registered in the root `CMakeLists.txt` with the examples:
-each runs a docs example page's C++ program as the page shows (#470, #469). Of the 887,
+each runs a docs example page's C++ program as the page shows (#470, #469). Of the 895,
 **4 carry the
 Catch2 `[slow]` tag** — the UC-CHPED benchmark solves. `tests/CMakeLists.txt` discovers them in a second
 `catch_discover_tests` call with `LABELS "slow"`, so:
 
-- `ctest -LE slow` — the other 894 tests, ~12s with `-j`. The fast inner loop; run it yourself before committing (the hook no longer does).
+- `ctest -LE slow` — the other 902 tests, ~12s with `-j`. The fast inner loop; run it yourself before committing (the hook no longer does).
 - `ctest` — everything. This is what **pre-push**'s local CI runs.
 - `ctest -L timing` — 6 tests: `timing_structural_batch_deadline`, the three
   `timing_throughput_*` floors added for #125,
@@ -219,7 +219,7 @@ The gate keeps it warning-free: the ctest test `docs_build` (label `docs`) runs
 the same build into the build directory, when configure finds `doxygen` (on
 macOS `brew install doxygen`) and a Python with the `docs` group; without
 either, configure warns and the test is not registered, and the roster above
-is one short (905, and 893 in the fast set). A push that changes
+is one short (913, and 901 in the fast set). A push that changes
 the README or a file under `docs/` runs the gate. The `docs` workflow
 (`.github/workflows/docs.yml`) builds and deploys the site to GitHub Pages on a
 push to `main` that changes what the site is built from (`docs/`, the README,

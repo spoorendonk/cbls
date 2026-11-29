@@ -120,12 +120,12 @@ void build_exp_refuted_model(Model& m) {
 /// a flag -- it sets how often the loop reaches a batch boundary, which is where
 /// every cadence decision is taken.
 SearchResult run_arm(Model& model, const SearchFlags& flags, int64_t batch_iterations, LNS& lns) {
-    cbls::FloatIntensifyHook hook;
+    const std::shared_ptr<cbls::FloatIntensifyHook> hook = cbls::bench::make_float_hook(flags);
     SearchConfig cfg;
     cfg.batch_iterations = batch_iterations;
     cbls::bench::apply_search_flags(flags, cfg);
     return cbls::solve(model, cbls::bench::time_limit_argument(flags, 0.0), /*seed=*/42,
-                       cbls::bench::hook_argument(flags, hook),
+                       cbls::bench::hook_argument(flags, *hook),
                        cbls::bench::lns_argument(flags, lns),
                        cbls::bench::lns_interval_argument(flags), nullptr, cfg);
 }
@@ -230,6 +230,8 @@ TEST_CASE("search flags default to the engine's own configuration", "[bench][fla
     REQUIRE(f.lns_repair_fpr == engine.lns_repair_fpr);
     REQUIRE(f.fpr_dag_prop == engine.fpr_dag_propagation);
     REQUIRE(f.diversify_workers == engine.diversify_workers);
+    REQUIRE_FALSE(f.nlp_polish);
+    REQUIRE_FALSE(f.nlp_restore);
     REQUIRE(f.float_hook);
     REQUIRE(f.lns);
     REQUIRE_FALSE(f.no_time_limit);
@@ -452,6 +454,23 @@ TEST_CASE("an opt-in flag is recorded only off its default (#226)", "[bench][fla
         REQUIRE_FALSE(cbls::bench::validate_portfolio_search_flags(f, 3, error));
         REQUIRE(cbls::bench::validate_portfolio_search_flags(f, 4, error));
     }
+    // The NLP hook (#474): recorded only when on, restore only beside polish,
+    // and refused where no float hook runs or no wall clock may be read.
+    const SearchFlags nlp = parse({"--nlp-polish", "--nlp-restore"}).flags;
+    REQUIRE(cbls::bench::validate_search_flags(nlp, kScalar, false, error));
+    REQUIRE(cbls::bench::search_config_string(nlp, kScalar) ==
+            base + ";nlp_polish=on;nlp_restore=on");
+    REQUIRE_FALSE(cbls::bench::validate_search_flags(nlp, kStructural, false, error));
+    REQUIRE_FALSE(
+        cbls::bench::validate_search_flags(parse({"--nlp-restore"}).flags, kScalar, false, error));
+    REQUIRE(error == "--nlp-restore has no effect without --nlp-polish");
+    REQUIRE_FALSE(cbls::bench::validate_search_flags(
+        parse({"--nlp-polish", "--no-float-hook"}).flags, kScalar, false, error));
+    REQUIRE(error.find("--no-float-hook") != std::string::npos);
+    REQUIRE_FALSE(cbls::bench::validate_search_flags(
+        parse({"--nlp-polish", "--no-time-limit", "--max-iterations", "10"}).flags, kScalar, false,
+        error));
+    REQUIRE(error.find("--no-time-limit") != std::string::npos);
 }
 
 TEST_CASE("a non-default arm is named for the published-table guard", "[bench][flags]") {
@@ -477,6 +496,8 @@ TEST_CASE("a non-default arm is named for the published-table guard", "[bench][f
         {"--lns-repair-fpr"},
         {"--fpr-dag-prop"},
         {"--diversify-workers"},
+        {"--nlp-polish"},
+        {"--nlp-restore"},
     };
     REQUIRE(arms.size() == cbls::bench::kSearchFlagCount);
     for (const auto& arm : arms) {
@@ -887,6 +908,60 @@ TEST_CASE("the --no-float-hook flag changes where a continuous run lands",
     REQUIRE(with_hook.objective != without_hook.objective);
     // Not merely different: the hook is what gets this model near its optimum.
     REQUIRE(with_hook.objective < without_hook.objective);
+}
+
+namespace {
+
+/// min x^2 + y^2 + z^2 s.t. x + y + z == 3: the optimum (1, 1, 1) is reached
+/// only by moving along the equality, which a step on one coordinate at a
+/// time cannot do without leaving it.
+void build_plane_model(Model& m) {
+    const int32_t x = m.float_var(-5, 5);
+    const int32_t y = m.float_var(-5, 5);
+    const int32_t z = m.float_var(-5, 5);
+    const int32_t two = m.constant(2.0);
+    m.add_constraint(m.eq_expr(m.sum({x, y, z}), m.constant(3.0)));
+    m.minimize(m.sum({m.pow_expr(x, two), m.pow_expr(y, two), m.pow_expr(z, two)}));
+    m.close();
+}
+
+/// x^2 + y^2 == 4 and x * y == 1: no single-variable jump satisfies both, so
+/// the first one-move batch ends infeasible.
+void build_coupled_model(Model& m) {
+    const int32_t x = m.float_var(-3, 3);
+    const int32_t y = m.float_var(-3, 3);
+    const int32_t two = m.constant(2.0);
+    m.add_constraint(m.eq_expr(m.sum({m.pow_expr(x, two), m.pow_expr(y, two)}), m.constant(4.0)));
+    m.add_constraint(m.eq_expr(m.prod(x, y), m.constant(1.0)));
+    m.minimize(m.sum({x, y}));
+    m.close();
+}
+
+}  // namespace
+
+TEST_CASE("the --nlp-polish flag moves along an equality the float hook cannot",
+          "[bench][flags][probe]") {
+    // Two batches: the projected step reaches the optimum in one hook call,
+    // which FJ and the coordinate hook do only over many.
+    const SearchResult plain =
+        probe({"--max-iterations", "20"}, build_plane_model, /*batch_iterations=*/10);
+    const SearchResult polished = probe({"--max-iterations", "20", "--nlp-polish"},
+                                        build_plane_model, /*batch_iterations=*/10);
+    REQUIRE(plain.feasible);
+    REQUIRE(polished.feasible);
+    CAPTURE(plain.objective, polished.objective);
+    REQUIRE(polished.objective < plain.objective - 1e-3);
+    REQUIRE(polished.objective < 3.01);
+}
+
+TEST_CASE("the --nlp-restore flag hands the NLP hook infeasible batches", "[bench][flags][probe]") {
+    const SearchResult polish_only = probe({"--max-iterations", "200", "--nlp-polish"},
+                                           build_coupled_model, /*batch_iterations=*/1);
+    const SearchResult restoring =
+        probe({"--max-iterations", "200", "--nlp-polish", "--nlp-restore"}, build_coupled_model,
+              /*batch_iterations=*/1);
+    REQUIRE(polish_only.counters.inner_solver_infeasible_calls == 0);
+    REQUIRE(restoring.counters.inner_solver_infeasible_calls > 0);
 }
 
 // ---------------------------------------------------------------------------
