@@ -55,6 +55,7 @@ from benchmarks.minlplib.run_benchmark import (
     staged_checked,
     staged_complete,
     staged_row_complete,
+    staging_stamp,
     staging_stamp_conflict,
     summarize,
     usage_error,
@@ -109,6 +110,7 @@ def make_args(tmp_path: Path, **overrides: object) -> argparse.Namespace:
         "time_limit": 60.0,
         "seed": 1,
         "threads": 1,
+        "runner_flags": "",
         "build_jobs": 4,
         "instances": [],
         "out": None,
@@ -613,6 +615,53 @@ def test_threads_reach_the_runner_and_the_run_record(tmp_path: Path) -> None:
     record = run_record(args, "abc1234", ["nvs01"], {})
     assert record.concurrency["threads_per_solve"] == 16
     assert run_benchmark.parse_args([]).threads == 1
+
+
+def test_runner_flags_reach_every_solve_and_the_stamp(tmp_path: Path) -> None:
+    """`--runner-flags` (#306) runs the opt-in configuration and keys the staging dir to it."""
+    flags = "--nlp-polish --float-jitter 0.5"
+    args = run_benchmark.parse_args(
+        ["--inst-dir", str(tmp_path / "inst"), f"--runner-flags={flags}"]
+    )
+    cmd = runner_command(args, "abc1234", "nvs01", tmp_path / "stage")
+    assert cmd[cmd.index("--nlp-polish") : cmd.index("--trace")] == flags.split()
+    assert f"runner-flags={flags}\n" in staging_stamp(args, "abc1234")
+    # A default run's stamp has no such line, so its staging dirs still resume.
+    assert "runner-flags" not in staging_stamp(make_args(tmp_path), "abc1234")
+    assert "--nlp-polish" not in runner_command(make_args(tmp_path), "abc1234", "n", tmp_path)
+
+
+def test_staging_under_other_runner_flags_is_a_stamp_conflict(tmp_path: Path) -> None:
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    assert staging_stamp_conflict(stage, make_args(tmp_path), "abc1234") is None
+    flagged = make_args(tmp_path, runner_flags="--nlp-polish")
+    assert staging_stamp_conflict(stage, flagged, "abc1234") is not None
+
+
+@pytest.mark.parametrize(
+    ("overrides", "refusal"),
+    [
+        ({"runner_flags": "--nlp-polish", "out": "scratch"}, None),
+        ({"runner_flags": "--nlp-polish", "instances": ["nvs01"], "out": "scratch"}, None),
+        ({"runner_flags": "--nlp-polish"}, "publish into comparison.csv"),
+        ({"runner_flags": "--nlp-polish", "seed": 2}, "publish into comparison_seeds.csv"),
+        ({"runner_flags": "--seed=3", "out": "scratch"}, "may not set --seed=3"),
+        ({"runner_flags": "--threads 4", "out": "scratch"}, "may not set --threads"),
+        ({"runner_flags": "--float-jitter '0.5", "out": "scratch"}, "No closing quotation"),
+    ],
+)
+def test_usage_refuses_runner_flags_it_cannot_honour(
+    tmp_path: Path, overrides: dict[str, object], refusal: str | None
+) -> None:
+    if overrides.get("out") == "scratch":
+        overrides = {**overrides, "out": tmp_path / "s.csv", "trace_out": tmp_path / "t.csv"}
+    args = make_args(tmp_path, **overrides)
+    error = run_benchmark.runner_flags_error(args, tmp_path / "inst" / "comparison.csv")
+    if refusal is None:
+        assert error is None
+    else:
+        assert error is not None and refusal in error
 
 
 def test_the_merge_step_solves_nothing(tmp_path: Path) -> None:

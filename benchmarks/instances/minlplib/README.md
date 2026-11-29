@@ -370,6 +370,9 @@ or roster; a `--seed` other than 1 naming either published file (#141); a
 `--time-limit` other than 60 onto the default paths; a `--threads` other than 1
 or 16 onto them (16 is the campaign protocol, #255, #256), above the CPUs the
 affinity mask allows, or unlike the other seeds' in `comparison_seeds.csv`;
+`--runner-flags` (opt-in search flags passed to every solve, e.g.
+`--runner-flags='--nlp-polish --float-jitter 0.5'`, #306) onto the default
+paths, unparsable, or setting a flag the driver passes itself;
 `--inst-dir` naming another roster under `benchmarks/instances/` (e.g.
 `heldout/`, which publishes nothing) without scratch `--out` and
 `--staging-dir`, or scratch output under `benchmarks/instances/` (#144);
@@ -388,7 +391,8 @@ and re-solves a header-only file, a torn last line, a row with another
 `commit_sha` or thread count, a missing `.trace.csv`, or a row whose note says
 the runner threw. A nonzero runner exit renames row and trace `*.rejected`: a
 solve that lost portfolio workers (#170) says so only in its exit status.
-`stamp.txt` records commit, budget, seed, host and a hash of `bounds.csv`.
+`stamp.txt` records commit, budget, seed, threads, any `--runner-flags`, host
+and a hash of `bounds.csv`.
 `--no-resume` forces a full re-solve, final no-solutions excepted
 (`--retry-final NAME`); `--staging-dir` moves it. It lives
 **outside the checkout** (#141), where neither pre-push's `rm -rf build` nor

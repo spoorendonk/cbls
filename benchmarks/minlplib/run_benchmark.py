@@ -75,6 +75,8 @@ Guards, because this file's output is published:
   at `CAMPAIGN_THREADS`): each row's `search_config` and each run record carry
   the count, any other count may not publish, a per-seed table holding another
   count's seeds is refused, as is a count above the CPUs this process may use;
+* passes `--runner-flags` (opt-in search flags such as `--nlp-polish`) through to
+  every solve and into the staging stamp; such a run may not publish (#306);
 * refuses a seed other than `DEFAULT_SEED` writing either published artifact,
   by default or by name, and any scratch output (or its run record) resolving
   to a published file (#141);
@@ -97,6 +99,7 @@ import hashlib
 import io
 import os
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -471,6 +474,9 @@ def usage_error(args: argparse.Namespace, published_out: Path) -> str | None:
         return f"--build-jobs must be >= 1 (got {args.build_jobs})"
     if args.threads < 1:
         return f"--threads must be >= 1 (got {args.threads})"
+    flags_refusal = runner_flags_error(args, published_out)
+    if flags_refusal:
+        return flags_refusal
     seed_refusal = (
         roster_dir_error(args, published_out)
         or seed_policy_error(args, published_out)
@@ -687,6 +693,47 @@ def budget_policy_error(args: argparse.Namespace, published_out: Path) -> str | 
     return None
 
 
+#: `cbls_minlplib` flags `runner_command` sets itself; `--runner-flags` may not repeat them.
+MANAGED_RUNNER_FLAGS = (
+    "--time-limit",
+    "--seed",
+    "--commit",
+    "--instance",
+    "--out",
+    "--solution-dir",
+    "--threads",
+    "--trace",
+)
+
+
+def runner_flags(args: argparse.Namespace) -> list[str]:
+    """`--runner-flags` split as a shell would; raises ValueError on unbalanced quotes."""
+    return shlex.split(args.runner_flags)
+
+
+def runner_flags_error(args: argparse.Namespace, published_out: Path) -> str | None:
+    """Refuse unparsable `--runner-flags`, one this driver sets, or one reaching a published table.
+
+    The published tables are the engine's defaults; an opt-in configuration
+    (#306) names a scratch `--out`, as another thread count must.
+    """
+    try:
+        flags = runner_flags(args)
+    except ValueError as exc:
+        return f"--runner-flags {args.runner_flags!r}: {exc}"
+    managed = [f for f in flags if f.split("=", 1)[0] in MANAGED_RUNNER_FLAGS]
+    if managed:
+        return f"--runner-flags may not set {', '.join(managed)}: this driver passes it itself"
+    publishing = args.out is None or args.out.resolve() == published_out.resolve()
+    if flags and not args.instances and publishing:
+        return (
+            "--runner-flags changes the engine's configuration, and this run would publish "
+            f"into {published_out.name if args.seed == DEFAULT_SEED else SEEDS_TABLE_NAME}; "
+            "pass a scratch --out (and --trace-out)"
+        )
+    return None
+
+
 def threads_policy_error(args: argparse.Namespace, published_out: Path) -> str | None:
     """Refuse a thread count that is neither 1 nor `CAMPAIGN_THREADS` writing a published table.
 
@@ -747,11 +794,15 @@ def staging_stamp(args: argparse.Namespace, sha: str) -> str:
     Host and roster (#141): a home directory can be shared between machines, and
     a campaign resumed on another would publish one table measured on two.
     Threads (#299): resumed at another `--threads`, one table would mix two
-    portfolio sizes.
+    portfolio sizes. Runner flags (#306), only when given, so a default run's
+    stamp is unchanged: resumed under other flags, one table would mix two
+    configurations.
     """
+    flags = " ".join(runner_flags(args))
     return (
         f"commit={sha}\ntime-limit={args.time_limit:g}\nseed={args.seed}\n"
         f"threads={args.threads}\n"
+        + (f"runner-flags={flags}\n" if flags else "")
         + f"host={socket.gethostname()}\nroster={roster_fingerprint(args.inst_dir)}\n"
     )
 
@@ -892,7 +943,10 @@ def runner_command(args: argparse.Namespace, sha: str, name: str, stage: Path) -
         out=stage / f"{name}.csv",
         solution_dir=stage,
         threads=args.threads,
-        extra=(["--trace", str(stage / f"{name}.trace.csv")] if args.trace else []),
+        extra=[
+            *runner_flags(args),
+            *(["--trace", str(stage / f"{name}.trace.csv")] if args.trace else []),
+        ],
     )
 
 
@@ -1440,6 +1494,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_THREADS,
         help=f"portfolio threads per solve; {CAMPAIGN_THREADS} is the campaign protocol "
         "(#255, #256), and one table holds one thread count",
+    )
+    parser.add_argument(
+        "--runner-flags",
+        default="",
+        metavar="FLAGS",
+        help="extra cbls_minlplib flags for every solve, one shell-quoted string in the = form, "
+        "e.g. --runner-flags='--nlp-polish --float-jitter 0.5'; recorded in the staging stamp; "
+        "needs a scratch --out",
     )
     parser.add_argument("--build-jobs", type=int, default=DEFAULT_BUILD_JOBS)
     # nargs="+", not "*": a bare `--instances` would otherwise be an empty list,
