@@ -714,12 +714,16 @@ inline InnerSolverHook* hook_argument(const SearchFlags& f, InnerSolverHook& hoo
 /// (restoring infeasible points under `--nlp-restore`), else
 /// FloatIntensifyHook. Every runner builds its float hook here, one per
 /// portfolio worker, so none records the flag and runs the plain hook (#474).
-inline std::shared_ptr<FloatIntensifyHook> make_float_hook(const SearchFlags& f) {
+/// `feasibility_tolerance` is the solve's `--feas-tol`, which the NLP hook
+/// classifies points with.
+inline std::shared_ptr<FloatIntensifyHook> make_float_hook(
+    const SearchFlags& f, double feasibility_tolerance = kDefaultFeasibilityTolerance) {
     if (!f.nlp_polish) {
         return std::make_shared<FloatIntensifyHook>();
     }
     auto hook = std::make_shared<NlpPolishHook>();
     hook->restore_infeasible = f.nlp_restore;
+    hook->feasibility_tolerance = feasibility_tolerance;
     return hook;
 }
 

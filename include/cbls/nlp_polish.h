@@ -19,9 +19,15 @@ namespace cbls {
 //
 // Dense linear algebra: skipped above `max_free_vars` Float columns or
 // `max_active_rows` active rows. A discrete assignment already polished from
-// a start at least as good is not polished again.
+// a start at least as good is not polished again. Rows here are the real
+// rows the Float columns reach, `Neq` excepted (the search's final check
+// still holds the polish to those). One hook per solve: the time share and
+// the polish cache carry over between calls.
 class NlpPolishHook : public FloatIntensifyHook {
 public:
+    // The solve's SearchConfig::feasibility_tolerance; the hook classifies
+    // and accepts points with it (#474 review).
+    double feasibility_tolerance = kDefaultFeasibilityTolerance;
     int max_iterations = 30;
     int max_free_vars = 2000;
     int max_active_rows = 600;
@@ -32,7 +38,7 @@ public:
                const std::vector<int32_t>& last_changed_vars = {}, StopRef stop = {}) override;
 
     // Also called after infeasible batches: Gauss-Newton restoration of the
-    // Float columns (discrete fixed) on the rows they reach, kept only if every
+    // Float columns (discrete fixed) on the rows they reach (`Neq` excepted), kept only if every
     // such row ends satisfied, else the point is put back. A violation left on
     // a row no Float column reaches is the discrete search's to repair.
     bool restore_infeasible = false;
@@ -55,7 +61,7 @@ public:
 
 private:
     void polish(Model& model, ViolationManager& vm, StopRef stop, double deadline);
-    void restore_point(Model& model, double deadline);
+    void restore_point(Model& model, StopRef stop, double deadline);
     // The deadline for a call starting now, or a negative value to skip it.
     double begin_call(double now);
     // False if this discrete assignment was polished from a start at least as

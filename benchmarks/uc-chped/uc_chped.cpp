@@ -784,7 +784,7 @@ cbls::SearchResult solve_instance(const Args& args, const cbls::uc_chped::UCInst
     }
 
     const std::shared_ptr<cbls::FloatIntensifyHook> hook =
-        cbls::bench::make_float_hook(args.search);
+        cbls::bench::make_float_hook(args.search, args.feas_tol);
     cbls::LNS lns(0.3);
     cbls::SearchConfig cfg;
     cfg.skip_init = true;
@@ -827,9 +827,9 @@ cbls::SearchResult solve_instance(const Args& args, const cbls::uc_chped::UCInst
             return make_uc_hook();
         };
     } else if (args.search.float_hook) {
-        hook_factory = [flags =
-                            args.search](cbls::Model&) -> std::shared_ptr<cbls::InnerSolverHook> {
-            return cbls::bench::make_float_hook(flags);
+        hook_factory = [flags = args.search, tol = args.feas_tol](
+                           cbls::Model&) -> std::shared_ptr<cbls::InnerSolverHook> {
+            return cbls::bench::make_float_hook(flags, tol);
         };
     }
     std::function<std::shared_ptr<cbls::LNS>()> lns_factory;

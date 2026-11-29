@@ -121,6 +121,13 @@ void build_exp_refuted_model(Model& m) {
 /// every cadence decision is taken.
 SearchResult run_arm(Model& model, const SearchFlags& flags, int64_t batch_iterations, LNS& lns) {
     const std::shared_ptr<cbls::FloatIntensifyHook> hook = cbls::bench::make_float_hook(flags);
+    // A budget that cannot run out (a share above 1, an hour per call), so a
+    // deschedule cannot starve the NLP probes (#474 review); the hook's time
+    // cap is not what they test.
+    if (auto* nlp = dynamic_cast<cbls::NlpPolishHook*>(hook.get())) {
+        nlp->time_share = 2.0;
+        nlp->min_call_seconds = 3600.0;
+    }
     SearchConfig cfg;
     cfg.batch_iterations = batch_iterations;
     cbls::bench::apply_search_flags(flags, cfg);

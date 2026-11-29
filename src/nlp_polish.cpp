@@ -16,8 +16,6 @@ namespace {
 
 // Rows within this of their bound are active in the projection.
 constexpr double kActiveTol = 1e-5;
-// The polish never runs at a point the search would not call feasible.
-constexpr double kTol = kDefaultFeasibilityTolerance;
 
 double wall_now() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
@@ -37,9 +35,12 @@ struct Row {
 
 class Polisher {
 public:
-    Polisher(Model& model, double deadline) : m_(model), deadline_(deadline) {}
+    // `tol` is the search's feasibility tolerance (#474 review).
+    Polisher(Model& model, double deadline, StopRef stop, double tol)
+        : m_(model), deadline_(deadline), stop_(stop), tol_(tol) {}
 
-    [[nodiscard]] bool expired() const { return wall_now() > deadline_; }
+    // Past the call's deadline, or the search's stop raised: every loop polls it.
+    [[nodiscard]] bool expired() const { return stop_.requested() || wall_now() > deadline_; }
 
     // Columns and rows; false when the polish should not run.
     bool setup(int max_free) {
@@ -123,7 +124,7 @@ public:
     [[nodiscard]] bool feasible() const {
         return std::all_of(rows_.begin(), rows_.end(), [this](const Row& r) {
             const double res = residual(r);
-            return r.eq ? std::abs(res) <= kTol : res <= kTol;
+            return r.eq ? std::abs(res) <= tol_ : res <= tol_;
         });
     }
 
@@ -160,17 +161,18 @@ public:
 
     // One Gauss-Newton step's system in jac_/rhs_: a row per violated
     // inequality (aimed half a tolerance inside) and per equality off zero.
-    // Failed on a non-finite residual or more than `max_rows` rows.
+    // Failed on a NaN or non-finitely violated residual, or more than `max_rows`
+    // rows; an inequality at -inf (an absent bound, `x <= +inf`) holds.
     enum class Linearised : uint8_t { kFailed, kEmpty, kBuilt };
     Linearised linearise(int max_rows) {
         jac_.clear();
         rhs_.clear();
         for (const Row& r : rows_) {
             const double res = residual(r);
-            if (!std::isfinite(res)) {
+            if (std::isnan(res) || (r.eq ? std::isinf(res) : res > 0.0 && std::isinf(res))) {
                 return Linearised::kFailed;
             }
-            const bool off = r.eq ? std::abs(res) > 0.1 * kTol : res > 0.0;
+            const bool off = r.eq ? std::abs(res) > 0.1 * tol_ : res > 0.0;
             if (!off) {
                 continue;
             }
@@ -179,7 +181,7 @@ public:
             }
             gradient(r, grad_);
             jac_.push_back(grad_);
-            rhs_.push_back(r.eq ? -res : -res - (0.5 * kTol));
+            rhs_.push_back(r.eq ? -res : -res - (0.5 * tol_));
         }
         return rhs_.empty() ? Linearised::kEmpty : Linearised::kBuilt;
     }
@@ -283,6 +285,8 @@ private:
 
     Model& m_;
     double deadline_;
+    StopRef stop_;
+    double tol_;
     std::vector<int32_t> col_of_;
     std::vector<int32_t> cols_;
     std::vector<Row> rows_;
@@ -292,15 +296,28 @@ private:
     std::vector<double> grad_;
 };
 
+void hash_mix(uint64_t& h, uint64_t bits) {
+    h ^= bits + 0x9e3779b97f4a7c15ULL + (h << 6U) + (h >> 2U);
+    h *= 1099511628211ULL;
+}
+
+// Bool/Int by value, List/Set by their elements (#474 review: a value-only
+// hash let two routes share a key). A Set's stored order is mixed in too, so
+// one set in two orders only costs a repeat polish.
 uint64_t discrete_hash(const Model& model) {
     uint64_t h = 1469598103934665603ULL;
     for (const auto& v : model.variables()) {
         if (v.type == VarType::Float) {
             continue;
         }
-        const auto bits = static_cast<uint64_t>(static_cast<int64_t>(std::llround(v.value)));
-        h ^= bits + 0x9e3779b97f4a7c15ULL + (h << 6U) + (h >> 2U);
-        h *= 1099511628211ULL;
+        if (v.type == VarType::List || v.type == VarType::Set) {
+            hash_mix(h, v.elements.size());
+            for (const int32_t e : v.elements) {
+                hash_mix(h, static_cast<uint64_t>(static_cast<uint32_t>(e)));
+            }
+            continue;
+        }
+        hash_mix(h, static_cast<uint64_t>(static_cast<int64_t>(std::llround(v.value))));
     }
     return h;
 }
@@ -519,10 +536,10 @@ bool NlpPolishHook::claim_polish(uint64_t discrete_key, double start) {
 }
 
 void NlpPolishHook::polish(Model& model, ViolationManager& vm, StopRef stop, double deadline) {
-    if (model.objective_id() < 0 || vm.max_real_violation() > kTol) {
+    if (model.objective_id() < 0 || vm.max_real_violation() > feasibility_tolerance) {
         return;
     }
-    Polisher p(model, deadline);
+    Polisher p(model, deadline, stop, feasibility_tolerance);
     if (!p.setup(max_free_vars)) {
         return;
     }
@@ -555,7 +572,7 @@ void NlpPolishHook::polish(Model& model, ViolationManager& vm, StopRef stop, dou
         }
     }
     // The rows-only test above can disagree with the search's at the margin.
-    if (obj < start && vm.max_real_violation() > kTol) {
+    if (obj < start && vm.max_real_violation() > feasibility_tolerance) {
         p.assign(x0);
         obj = start;
     }
@@ -575,8 +592,8 @@ double NlpPolishHook::begin_call(double now) {
     return now + std::max(left, min_call_seconds);
 }
 
-void NlpPolishHook::restore_point(Model& model, double deadline) {
-    Polisher p(model, deadline);
+void NlpPolishHook::restore_point(Model& model, StopRef stop, double deadline) {
+    Polisher p(model, deadline, stop, feasibility_tolerance);
     if (!p.setup(max_free_vars)) {
         return;
     }
@@ -594,9 +611,9 @@ void NlpPolishHook::solve(Model& model, ViolationManager& vm,
                           const std::vector<int32_t>& last_changed_vars, StopRef stop) {
     const double now = wall_now();
     const double deadline = begin_call(now);
-    if (vm.max_real_violation() > kTol) {
+    if (vm.max_real_violation() > feasibility_tolerance) {
         if (restore_infeasible && deadline >= 0.0 && !stop.requested()) {
-            restore_point(model, deadline);
+            restore_point(model, stop, deadline);
             spent_seconds_ += wall_now() - now;
             std::vector<int32_t> regrounded;
             reground_drifted_sums(model, regrounded);

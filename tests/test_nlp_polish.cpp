@@ -4,6 +4,7 @@
 #include <cbls/cbls.h>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 using namespace cbls;
 
@@ -15,12 +16,16 @@ struct CircleModel {
     int32_t x = 0;
     int32_t y = 0;
 
-    explicit CircleModel(double r2) {
+    // `open_row` also adds x <= +inf, a row that holds at a -inf residual.
+    explicit CircleModel(double r2, bool open_row = false) {
         x = m.float_var(-3, 3);
         y = m.float_var(-3, 3);
         const int32_t two = m.constant(2);
         m.add_constraint(
             m.eq_expr(m.sum({m.pow_expr(x, two), m.pow_expr(y, two)}), m.constant(r2)));
+        if (open_row) {
+            m.add_constraint(m.leq(x, m.constant(std::numeric_limits<double>::infinity())));
+        }
         m.close();
         m.var_mut(vid(x)).value = 0.5;
         m.var_mut(vid(y)).value = 0.5;
@@ -70,6 +75,16 @@ TEST_CASE("NLP restore puts an infeasible point onto a nonlinear equality", "[nl
     REQUIRE(std::abs((xv * xv) + (yv * yv) - 4.0) <= kDefaultFeasibilityTolerance);
 }
 
+TEST_CASE("NLP restore is not blocked by a row with an absent upper bound", "[nlp_polish]") {
+    CircleModel c(4.0, /*open_row=*/true);
+    ViolationManager vm(c.m);
+    NlpPolishHook hook;
+    hook.restore_infeasible = true;
+    hook.solve(c.m, vm);
+    REQUIRE(hook.restore_successes == 1);
+    REQUIRE(vm.max_real_violation() <= kDefaultFeasibilityTolerance);
+}
+
 TEST_CASE("NLP restore leaves the point as it was when it cannot reach the row", "[nlp_polish]") {
     // x^2 + y^2 == -1 has no real solution: every Gauss-Newton step fails to
     // satisfy it, so the start is put back bit for bit.
@@ -100,6 +115,7 @@ TEST_CASE("NLP polish follows a curved active row and keeps the point feasible",
     DiscModel d;
     ViolationManager vm(d.m);
     NlpPolishHook hook;
+    hook.min_call_seconds = 3600.0;  // no deschedule can spend the call's budget
     hook.solve(d.m, vm);
     REQUIRE(hook.polish_runs == 1);
     REQUIRE(hook.polish_improvements == 1);
@@ -115,10 +131,45 @@ TEST_CASE("NLP polish does not repeat a discrete assignment it already polished"
     DiscModel d;
     ViolationManager vm(d.m);
     NlpPolishHook hook;
+    // Only the cache can skip a call: a share above 1 never runs out, and no
+    // deschedule spends a call's budget.
+    hook.time_share = 2.0;
+    hook.min_call_seconds = 3600.0;
     hook.solve(d.m, vm);
     REQUIRE(hook.polish_runs == 1);
+    // The same start again: no better than the one recorded, so skipped.
+    const auto restart = [&d, &vm](double k) {
+        d.m.var_mut(vid(d.x)).value = 0.0;
+        d.m.var_mut(vid(d.y)).value = 0.0;
+        d.m.var_mut(vid(d.k)).value = k;
+        full_evaluate(d.m);
+        vm.invalidate_cache();
+    };
+    restart(2.0);
     hook.solve(d.m, vm);
     REQUIRE(hook.polish_runs == 1);
+    // Another discrete assignment is a new key.
+    restart(3.0);
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 2);
+}
+
+TEST_CASE("NLP polish runs at a point within the solve's own feasibility tolerance",
+          "[nlp_polish]") {
+    // x^2 + y^2 = 1.00025: violated by 2.5e-4, feasible at a 1e-3 tolerance.
+    DiscModel d;
+    d.m.var_mut(vid(d.x)).value = 0.7072;
+    d.m.var_mut(vid(d.y)).value = 0.7072;
+    full_evaluate(d.m);
+    ViolationManager vm(d.m);
+    REQUIRE(vm.max_real_violation() > kDefaultFeasibilityTolerance);
+    REQUIRE(vm.max_real_violation() < 1e-3);
+    NlpPolishHook hook;
+    hook.min_call_seconds = 3600.0;
+    hook.feasibility_tolerance = 1e-3;
+    hook.solve(d.m, vm);
+    REQUIRE(hook.polish_runs == 1);
+    REQUIRE(vm.max_real_violation() <= 1e-3);
 }
 
 TEST_CASE("NLP polish stops at its deadline keeping the start", "[nlp_polish]") {

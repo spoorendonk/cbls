@@ -1966,7 +1966,9 @@ The poll changes only whether the descent continues, so a pass that finishes wit
   projected-gradient descent of the objective over the Float columns on the
   active real rows (equalities and near-tight inequalities); each trial step
   is pulled back onto them by Gauss-Newton minimum-norm restoration and kept
-  only if every row the Float columns reach holds and the objective drops. A
+  only if every row the Float columns reach (`Neq` excepted) holds at the
+  hook's `feasibility_tolerance` (runners pass `--feas-tol`) and the
+  objective drops. A
   discrete assignment already polished from a start at least as good is
   skipped. When the polish improves nothing, `FloatIntensifyHook`'s descent
   runs.
@@ -1976,8 +1978,9 @@ The poll changes only whether the descent continues, so a pass that finishes wit
 - **Bounds:** dense linear algebra, skipped above `max_free_vars` (2000)
   Float columns or `max_active_rows` (600) active rows. Polish and restore
   together hold to `time_share` (0.1) of the wall time since the first call,
-  each call at least `min_call_seconds` (0.01); the line search also polls
-  `stop`. The wall clock is why runners refuse `--nlp-polish` with
+  each call at least `min_call_seconds` (0.01); every polish and restore loop
+  also polls `stop`. One hook per solve: the time share and the polish cache
+  carry over between calls. The wall clock is why runners refuse `--nlp-polish` with
   `--no-time-limit` (#136).
 
 ---
