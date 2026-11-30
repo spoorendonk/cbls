@@ -127,8 +127,8 @@ html_theme = "furo"
 html_title = f"cbls {release}"
 html_baseurl = "https://spoorendonk.dk/cbls/"
 
-# The site's identity: an accent colour (Furo's brand variables; no custom
-# CSS), a logo drawn from the unit-commitment application, a valve-point cost
+# The site's identity: an accent colour (Furo's brand variables; no style
+# sheet of its own), a logo drawn from the unit-commitment application, a valve-point cost
 # term, and a DAG favicon. An amber, apart from cptp's teal; the light one keeps
 # link contrast on white. figures/make_schedule.py and make_method.py read these
 # colours; redraw their files after a change.
@@ -150,7 +150,8 @@ GITHUB_ICON = (
 )
 
 # The link to the repository at the top of the sidebar, on every page. The list
-# is Furo's own (`sidebars` in its theme.conf) with sidebar/github.html added.
+# is Furo 2025.12.19's own (`sidebars` in its theme.conf) with sidebar/github.html
+# added. No lock pins Furo: check the list against a newer one's.
 templates_path = ["_templates"]
 html_context = {"github_url": GITHUB_URL, "github_icon": GITHUB_ICON}
 html_sidebars = {
