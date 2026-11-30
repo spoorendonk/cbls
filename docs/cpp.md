@@ -21,8 +21,8 @@ set.
 
 ### Expression functions
 
-An `Expr` composes with the arithmetic and comparison operators (equality is
-the member `eq`, and `neq`), and with
+An `Expr` composes with the arithmetic and comparison operators (equality and
+inequality are the members `eq` and `neq`), and with
 `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`, `pow`, `min`, `max`,
 `if_then_else`, `ceil`, `floor`, `round` and `element` (a table lookup, by one
 index or by row and column), declared in
@@ -72,16 +72,17 @@ The hooks that `solve`, `SearchConfig` and the portfolio take:
 
 ## Model files
 
-`save_model` and `load_model` write and read `.cbls` files, by path or by
-stream.
+`save_model` and `load_model` write and read `.cbls` files, each by path or by
+stream, declared in
+[`io.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/io.h).
 
 ```{doxygenfunction} cbls::load_model(const std::string &path)
 ```
 
 ### MPS
 
-`mps_to_model(read_mps(path))` gives a model. `MpsProblem`, `MpsToModelOptions`
-and `MpsToModelResult` are in
+`mps_to_model(read_mps(path))` gives a model. They and `MpsProblem`,
+`MpsToModelOptions` and `MpsToModelResult` are in
 [`io_mps.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/io_mps.h).
 
 ```{doxygenfunction} cbls::mps_to_model
@@ -89,7 +90,8 @@ and `MpsToModelResult` are in
 
 ### AMPL `.nl`
 
-`nl_to_model(read_nl(path))` gives a model, and `parse_nl` reads text. They and
+`nl_to_model(read_nl(path))` gives a model, and `parse_nl` parses an
+already-loaded buffer, text or binary. They and
 `NlProblem`, `NlToModelOptions` and `NlToModelResult` are in
 [`io_nl.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/io_nl.h).
 

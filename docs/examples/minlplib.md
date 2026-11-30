@@ -26,9 +26,10 @@ The test suite runs both.
 - The engine minimises, so for a maximisation model C++'s
   `SearchResult::objective` (in Python `result.search.objective`) is the
   negation of the model's objective.
-- `feasible` means every constraint holds within 1e-6. A point feasible within
-  that tolerance can land a hair below the best known objective; one clearly
-  below would mean a verification bug, not a record.
+- `feasible` means every constraint holds within 1e-6. `st_e38`'s best known
+  objective is proved optimal, so a point clearly below it would mean a
+  verification bug, not a record; one feasible within the tolerance can land a
+  hair below.
 
 ## Run it
 
