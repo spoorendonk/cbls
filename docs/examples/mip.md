@@ -3,9 +3,11 @@
 [`neos5`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/miplib-fj/neos5.mps.gz)
 from MIPLIB 2017 has 63 columns, 63 rows and a minimised objective whose
 optimum is 15. An MPS file becomes a model with one variable per column and one
-linear constraint per row (two for a range row):
+linear constraint per row (two for a range row); `path` names the file:
 
 ```python
+import cbls
+
 problem = cbls.read_mps(path)  # .mps or .mps.gz
 converted = cbls.mps_to_model(problem)
 

@@ -4,12 +4,15 @@
 is MINLPLib's pressure-vessel design problem: four variables, two of them
 integer, and a cost that is non-convex in the vessel's radius and length. Its
 best known objective, 7197.727149, is proved optimal. An `.nl` file becomes a
-model, one variable per column, and is solved as any other:
+model, one variable per column, and is solved as any other (`path` names the
+file):
 
 ```python
+import cbls
+
 converted = cbls.nl_to_model(cbls.read_nl(path))
 if not converted.supported:  # an operator cbls does not model
-    sys.exit("; ".join(converted.skipped_reasons))
+    raise SystemExit("; ".join(converted.skipped_reasons))
 
 result = cbls.solve(converted.model, time_limit=2.0, seed=42, threads=1)
 print(result.feasible, result.objective)  # in the model's own sense
@@ -25,7 +28,8 @@ The test suite runs both.
 - A model with `supported` false must not be solved.
 - The engine minimises, so for a maximisation model C++'s
   `SearchResult::objective` (in Python `result.search.objective`) is the
-  negation of the model's objective.
+  negation of the model's objective on a feasible run
+  (`Model::is_maximizing()` tells the sense).
 - `feasible` means every constraint holds within 1e-6. `st_e38`'s best known
   objective is proved optimal, so a point clearly below it would mean a
   verification bug, not a record; one feasible within the tolerance can land a

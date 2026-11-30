@@ -5,8 +5,9 @@ has a demand and is visited by exactly one vehicle, no vehicle carries more than
 its capacity, and the total route length is minimised. Each route is one `List`,
 an ordered sequence of distinct customers, and the Lists partition the customers.
 Below, `n` is the number of customers, `fleet` the number of routes and
-`capacity` a `model.constant(...)`. `demand`, `between` (customer to customer),
-`from_depot` and `to_depot` are C-contiguous float64 NumPy arrays:
+`capacity` a `model.constant(...)`. `demand`, `from_depot` and `to_depot` are
+NumPy arrays of length `n`, and `between` is `n` by `n`, all indexed by customer
+`0..n-1`, without the depot:
 
 ```python
 routes = [model.list_var(n, 0, n, cbls.ListInit.Empty, f"route{r}") for r in range(fleet)]
@@ -45,8 +46,9 @@ The test suite runs both.
 
 The instance is
 [`X-n115-k10`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/cvrp/X/X-n115-k10.vrp)
-from CVRPLIB's X set (Uchoa et al. 2017), with 114 customers. From a checkout, with the module and NumPy installed
-(`pip install . numpy`) or, in C++, with the example built:
+from CVRPLIB's X set (Uchoa et al. 2017), with 114 customers. From a checkout,
+with the module and NumPy installed (`pip install . numpy`) or, in C++, with the
+example built:
 
 ```sh
 python examples/cvrp.py benchmarks/instances/cvrp/X/X-n115-k10.vrp
