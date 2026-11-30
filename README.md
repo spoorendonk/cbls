@@ -165,8 +165,8 @@ tables, with their engine commits and caveats, are in
   same-instance comparison: each ratio is over the instances both solve, and the
   flags' pool is larger. Instance by instance cbls still trails there: it wins 14
   and loses 20, and finds a feasible point on 70 against 73. On MINLPLib's open
-  instances cbls improves the best known on 3 by more than a tolerance can buy
-  (engine `02c78ad`).
+  instances (engine `02c78ad`) no improvement on the best known stands: the
+  candidates were tolerance or formulation artefacts (#458).
 - **UC-CHPED** (Pedroso et al. 2014): at equal time and threads, cbls has the
   lowest primal integral on 23 of 24 rows. Pedroso et al.'s method ported to SCIP
   has the best or tied final gap on 21, and cbls alone on the 3 largest, where

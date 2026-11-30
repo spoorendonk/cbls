@@ -66,6 +66,6 @@ defaults is ahead of cbls: it finds a feasible point on **175**, against cbls's
 **0.168**, against cbls's **0.390**. CP-SAT's `fj` and `ls` workers run the same
 algorithm as cbls, but at its defaults CP-SAT also brings presolve and its full
 portfolio, so the table compares the tools as shipped. It is no case for cbls on
-MILPs (#255). The [MIPfeas table](../results.md#mipfeas) has the full numbers
+MILPs (#255). The [MIPfeas table](../results.md#mipfeas) links the full report
 and run record. cbls's case is the terms a MILP cannot state: see the
 [MINLPLib example](minlplib.md).

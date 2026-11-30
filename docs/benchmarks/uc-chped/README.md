@@ -224,8 +224,8 @@ a **GPL-3.0-or-later** directory (the rest of cbls is MIT):
 
 Both solve the source's problem (demand as an equality, its startup logic). The
 deviations from `ucp_valve.py` are listed in that directory's README. #441 ran
-both at Pedroso's one-hour budget and compares them with Table 2
-([docs/results.md](../../results.md#uc-chped)).
+both at Pedroso's one-hour budget and compares them with Table 2 (its comment,
+linked from [docs/results.md](../../results.md#uc-chped)).
 
 They replace `reference_solve.py`, a 50-segment piecewise-linear MIP that was not
 a bound in either direction (FIDELITY.md §4; in git history).
@@ -235,7 +235,8 @@ a bound in either direction (FIDELITY.md §4; in git history).
 `comparison.csv` carries the 10 cited Pedroso reference rows only. The measured
 tables, #257's on `demand >=` and #442's and #473's (with the UC hook) on the
 source's `=` against SCIP, are
-in [docs/results.md](../../results.md#uc-chped), not in this file. (The
+summarised in [docs/results.md](../../results.md#uc-chped), which links the
+comments that hold them, and are not in this file. (The
 simulated-annealing rows the file once held recorded no feasibility tolerance
 and were deleted when the default moved from `1e-9` to `1e-6`; they are in git
 history.)

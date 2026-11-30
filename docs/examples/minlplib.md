@@ -69,6 +69,5 @@ cbls cannot prove optimality. SCIP 10.0.2 reaches the same objective on
 Over Mittelmann's nontrivial MINLPLib roster cbls is behind SCIP: its GM(gap+1)
 is **1.676 times SCIP's**, and it finds a feasible point on 169 instances,
 against SCIP's 187 of 195. That run gave cbls 16 threads and SCIP one, both for
-60 s (#256). The [MINLPLib table](../results.md#minlplib) has the full numbers
-and run record, and lists the open instances where cbls improves on MINLPLib's
-best known.
+60 s (#256). The [MINLPLib tables](../results.md#minlplib) give the caveats and
+link the run records.
