@@ -70,7 +70,7 @@ _NEOS5_NAMES = [f"d{i}" for i in range(1, 64)]  # all 63 columns
 
 
 def _human_result(names: list[str]) -> str:
-    """The page's result block, `--quiet`: a blank line, then one value per variable."""
+    """The CLI's result block, `--quiet`: a blank line, then one value per variable."""
     values = "".join(rf"  {name} = -?\d+\.\d\d\n" for name in names)
     return (
         r"\nStatus:     feasible\nObjective:  (\S+)\n"
@@ -117,7 +117,7 @@ def test_an_example_page_cli_command_runs_as_written(
             "feasible",
         )
         assert record["termination"] == "time_limit"
-        assert list(record["solution"]) == sorted(names)  # sorted as text, as the page says
+        assert list(record["solution"]) == sorted(names)  # sorted as text, as mip.md says
         objective = float(record["objective"])
     else:
         found = re.fullmatch(_human_result(names), result.stdout)

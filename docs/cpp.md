@@ -2,81 +2,40 @@
 
 The supported part of the C++ library, in namespace `cbls`: what
 `<cbls/cbls.h>` brings in, plus `<cbls/io_nl.h>` for AMPL `.nl` models (README,
-[Use from C++](index.md#use-from-c)). Link `cbls::cbls`. Build a `Model` with
-its variable and constraint methods, or load one with `load_model`,
-`mps_to_model(read_mps(path))` or `nl_to_model(read_nl(path))`, then call
-`solve` for one search or `ParallelSearch::solve` for the portfolio. This page
-documents those entry points and the extension points their signatures take;
-the rest of what `<cbls/cbls.h>` brings in (the DAG, the violation manager,
-the moves) is documented in its headers. Headers outside that set, such as
+[Use from C++](index.md#use-from-c)). Link `cbls::cbls`. This page has the main
+entry point of each concept and links the headers that declare the rest. What
+else `<cbls/cbls.h>` brings in (the DAG, the violation manager, the moves) is
+documented in its headers. Headers outside that set, such as
 `structural_batch.h` and `arg_parse.h`, serve this repository's runners and
 tests.
 
 ## Model
 
+`Model` builds variables, expressions and constraints.
+[`model.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/model.h)
+also declares `ListPartition` and `Cover`, for Lists that partition a ground
+set.
+
 ```{doxygenclass} cbls::Model
-```
-
-```{doxygenclass} cbls::Expr
-```
-
-```{doxygenstruct} cbls::ListPartition
-```
-
-```{doxygenenum} cbls::Cover
 ```
 
 ### Expression functions
 
-```{doxygenfunction} cbls::sin
-```
-
-```{doxygenfunction} cbls::cos
-```
-
-```{doxygenfunction} cbls::tan
-```
-
-```{doxygenfunction} cbls::exp
-```
-
-```{doxygenfunction} cbls::log
-```
-
-```{doxygenfunction} cbls::sqrt
-```
-
-```{doxygenfunction} cbls::abs
-```
-
-```{doxygenfunction} cbls::pow
-```
-
-```{doxygenfunction} cbls::min
-```
-
-```{doxygenfunction} cbls::max
-```
-
-```{doxygenfunction} cbls::if_then_else
-```
-
-```{doxygenfunction} cbls::ceil
-```
-
-```{doxygenfunction} cbls::floor
-```
-
-```{doxygenfunction} cbls::round
-```
-
-```{doxygenfunction} cbls::element(const std::vector<double> &table, const Expr &index)
-```
-
-```{doxygenfunction} cbls::element(const std::vector<std::vector<double>> &table, const Expr &row, const Expr &col)
-```
+An `Expr` composes with the arithmetic and comparison operators (equality is
+the member `eq`, and `neq`), and with
+`sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`, `pow`, `min`, `max`,
+`if_then_else`, `ceil`, `floor`, `round` and `element` (a table lookup, by one
+index or by row and column), declared in
+[`expr.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/expr.h).
 
 ## Solving
+
+`solve` runs one search, under a `SearchConfig`, and returns a `SearchResult`.
+[`search.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/search.h)
+also declares `TerminationReason`, `WorkerFailure`, and the `SolveCallback` that
+receives a `SolveProgress`.
+[`stop.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/stop.h)
+has `StopToken` and `StopRef`, to stop a solve from outside.
 
 ```{doxygenfunction} cbls::solve
 ```
@@ -87,120 +46,61 @@ tests.
 ```{doxygenstruct} cbls::SearchResult
 ```
 
-```{doxygenenum} cbls::TerminationReason
-```
-
-```{doxygenstruct} cbls::WorkerFailure
-```
-
-```{doxygenclass} cbls::SolveCallback
-```
-
-```{doxygenstruct} cbls::SolveProgress
-```
-
-```{doxygenclass} cbls::StopToken
-```
-
-```{doxygenclass} cbls::StopRef
-```
-
 ## Portfolio
+
+`ParallelSearch` runs the search on several threads. `ParallelConfig` is beside
+it in
+[`pool.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/pool.h).
 
 ```{doxygenclass} cbls::ParallelSearch
 ```
 
-```{doxygenstruct} cbls::ParallelConfig
-```
-
 ## Extension points
 
-The hooks `solve` and `SearchConfig` take: an inner solver run on the search's
-incumbents, large neighbourhood search, extra move generators, a tracer, and
-the caller's thread pool for the portfolio.
+The hooks that `solve`, `SearchConfig` and the portfolio take:
+
+| Type | What it extends | Header |
+|---|---|---|
+| `InnerSolverHook`, `FloatIntensifyHook` | an inner solver run on the search's incumbents | [`inner_solver.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/inner_solver.h) |
+| `LNS` | large neighbourhood search | [`lns.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/lns.h) |
+| `MoveGenerator`, `MoveContext`, `NeighbourList` | extra moves | [`move_generator.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/move_generator.h) |
+| `Tracer` | a record of the search | [`tracer.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/tracer.h) |
+| `ExecutorRef` | the caller's thread pool for the portfolio | [`executor.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/executor.h) |
 
 ```{doxygenclass} cbls::InnerSolverHook
 ```
 
-```{doxygenclass} cbls::FloatIntensifyHook
-```
-
-```{doxygenclass} cbls::LNS
-```
-
-```{doxygenclass} cbls::MoveGenerator
-```
-
-```{doxygenstruct} cbls::MoveContext
-```
-
-```{doxygenclass} cbls::NeighbourList
-```
-
-```{doxygenclass} cbls::Tracer
-```
-
-```{doxygenclass} cbls::ExecutorRef
-```
-
 ## Model files
+
+`save_model` and `load_model` write and read `.cbls` files, by path or by
+stream.
 
 ```{doxygenfunction} cbls::load_model(const std::string &path)
 ```
 
-```{doxygenfunction} cbls::load_model(std::istream &input)
-```
-
-```{doxygenfunction} cbls::save_model(const Model &model, const std::string &path)
-```
-
-```{doxygenfunction} cbls::save_model(const Model &model, std::ostream &out)
-```
-
 ### MPS
 
-```{doxygenfunction} cbls::read_mps
-```
+`mps_to_model(read_mps(path))` gives a model. `MpsProblem`, `MpsToModelOptions`
+and `MpsToModelResult` are in
+[`io_mps.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/io_mps.h).
 
 ```{doxygenfunction} cbls::mps_to_model
 ```
 
-```{doxygenstruct} cbls::MpsProblem
-```
-
-```{doxygenstruct} cbls::MpsToModelOptions
-```
-
-```{doxygenstruct} cbls::MpsToModelResult
-```
-
 ### AMPL `.nl`
 
-```{doxygenfunction} cbls::read_nl
-```
-
-```{doxygenfunction} cbls::parse_nl
-```
+`nl_to_model(read_nl(path))` gives a model, and `parse_nl` reads text. They and
+`NlProblem`, `NlToModelOptions` and `NlToModelResult` are in
+[`io_nl.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/io_nl.h).
 
 ```{doxygenfunction} cbls::nl_to_model
 ```
 
-```{doxygenstruct} cbls::NlProblem
-```
-
-```{doxygenstruct} cbls::NlToModelOptions
-```
-
-```{doxygenstruct} cbls::NlToModelResult
-```
-
 ## Checking a solution
 
+`verify_model` re-checks the point a model is left at and returns a
+`VerifyResult` of `VerifyError`s, from
+[`verify.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/verify.h).
+
 ```{doxygenfunction} cbls::verify_model
-```
-
-```{doxygenstruct} cbls::VerifyResult
-```
-
-```{doxygenstruct} cbls::VerifyError
 ```
