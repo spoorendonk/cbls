@@ -1,6 +1,11 @@
+# CBLS
+
+% The README's title and badges stay out: the docs badge links this site.
+
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
+:start-after: <!-- badges:end (docs/index.md starts here) -->
 :end-before: <!-- method-figure:start
 ```
 

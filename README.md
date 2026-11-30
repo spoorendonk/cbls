@@ -1,5 +1,9 @@
 # CBLS
 
+[![Documentation](https://img.shields.io/badge/docs-spoorendonk.dk%2Fcbls-b45309)](https://spoorendonk.dk/cbls/)
+
+<!-- badges:end (docs/index.md starts here) -->
+
 A constraint-based local search engine for small-to-medium mixed
 discrete-continuous models whose terms an exact MIP or CP solver cannot take as
 written: non-convex, transcendental or discontinuous ones. It implements
