@@ -184,8 +184,9 @@ tables, with their engine commits and caveats, are in
 - Local search: no LP relaxation, no cutting planes, so no bound and no proof of
   optimality or infeasibility.
 - Tightly coupled equality rows are slow to satisfy with single-variable jumps.
-- The UC-CHPED model differs from its source where
-  [FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md) says.
+- Benchmark models may be simplified relative to their source papers, so a gap to
+  a best-known value is not always like for like. UC-CHPED's deviations are in
+  [FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md).
 - **`Set` variables are expressible, not competitive:** on weighted OR-Library
   set covering the `Set` encoding lands at several times the optimum, while the
   same model in Bools is within 4-9 % of it. **`List` variables have no published
