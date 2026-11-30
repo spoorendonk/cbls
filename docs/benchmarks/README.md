@@ -46,8 +46,8 @@ as separate: expressiveness (rows 2-3) or the same algorithm in the baseline
 | 2 | `minlplib` | SCIP (nonlinear) | performance on non-convex MINLP — the regime CP-SAT's LS worker cannot express | #87, campaign #256, scored by #306 |
 | 3 | `uc-chped` | Pedroso 2014 | a good result on a published unit-commitment formulation | #87, campaign #257 |
 
-The full-benchmark tables of all four sets, these three and CVRP (#204, not
-run), are in [docs/results.md](../results.md).
+Summaries of the full-benchmark tables, with links to the comments that hold
+them, are in [docs/results.md](../results.md). CVRP (#204) has not been run.
 
 **Every comparison solver runs at its own default parameters** (Simon,
 2026-11-01, [#87](https://github.com/spoorendonk/cbls/issues/87#issuecomment-6558356494)):

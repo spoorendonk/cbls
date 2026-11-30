@@ -139,18 +139,17 @@ SCIP (`pwl`), and SCIP's MINLP with the true valve-point term (`exact`).
 
 ## Results
 
-The tables are on the [benchmark results](results.md#uc-chped) page, each
-copied from the issue comment that scored it, with its run record, except one
-computed there from posted numbers. This page
-states each one's conditions and what it shows; every number below is from
-those tables.
+The [benchmark results](results.md#uc-chped) page summarises each table and
+links the issue comment that holds its rows and run record. This page states
+each one's conditions and what it shows; every number below is from those
+tables.
 
 | Table | cbls | Compared against | Conditions |
 |---|---|---|---|
 | [Equal time and threads](results.md#cbls-against-scip-at-equal-time-and-threads) (#442) | seeds 1, 2 and 42; seed 42 alone on the 4 rows of 48 and 168 periods | `pwl` and `exact` on SCIP 11 preview | demand `=`; 16 threads each; the same wall budget per horizon, 10-600 s; scored by primal integral and final gap |
 | [With the UC hook, equal time and threads](results.md#cbls-with-the-uc-hook-against-scip-at-equal-time-and-threads) (#473) | #452's UC hook on, at `037743a9`; seeds and rows as #442 | #442's `pwl` and `exact` runs, and #442's cbls | as #442: its pwl and exact runs and its scoring rule, with both cbls columns sharing one per-row reference; also against #443's bounds; flags tuned on these rows (#445), not held out |
 | [Best known bounds](results.md#best-known-bounds) (#443) | - | - | the best upper and lower bound known per row, from methods an agent wrote around stock SCIP 10 for the purpose; not a timed comparison |
-| [cbls against the best known bounds](results.md#cbls-against-the-best-known-bounds) | #442's medians over seeds 1, 2 and 42; seed 42 alone on the 4 long rows | #443's bounds | computed for that page from the posted numbers |
+| [cbls against the best known bounds](results.md#cbls-against-the-best-known-bounds) | #442's medians over seeds 1, 2 and 42; seed 42 alone on the 4 long rows | #443's bounds | computed from the posted numbers, not by a scorer |
 | [SCIP at one hour](results.md#scip-references-at-one-hour-cbls-on) (#441) | #257's three seeds on `>=`, 10-600 s on 16 threads | `pwl` and `exact` on SCIP 10 | SCIP at 3600 s on one thread; not equal time |
 | [Pedroso's published bounds](results.md#cbls-against-pedroso-s-published-bounds-cbls-on) (#257) | seeds 1, 2 and 3 on `>=`, 16 threads, 10-600 s | Pedroso et al.'s Table 2 | `ucp13` and `ucp40` only; superseded for the `=` model by #442 |
 
