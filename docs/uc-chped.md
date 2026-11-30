@@ -97,7 +97,8 @@ an `if_then_else` over a `max` of the past commitments. The model is
 ## How to run it
 
 The runner is the `cbls_uc_chped` target. Build it from the repository root,
-with the build directory configured as in the README:
+with the build directory configured as in
+[Building from source](https://github.com/spoorendonk/cbls/blob/main/docs/development.md#building-from-source):
 
 ```bash
 cmake --build build --target cbls_uc_chped

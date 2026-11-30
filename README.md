@@ -1,9 +1,10 @@
 # CBLS
 
-A constraint-based local search engine for mixed discrete-continuous models whose
-terms an exact MIP or CP solver cannot take as written: non-convex, transcendental
-or discontinuous ones. It implements ViolationLS (Davies et al., CPAIOR 2024) over
-an expression DAG, as a C++17 library, a command-line solver and a Python module.
+A constraint-based local search engine for small-to-medium mixed
+discrete-continuous models whose terms an exact MIP or CP solver cannot take as
+written: non-convex, transcendental or discontinuous ones. It implements
+ViolationLS (Davies et al., CPAIOR 2024) over an expression DAG, as a C++17
+library, a command-line solver and a Python module.
 
 <!-- method-figure:start (docs/index.md draws its own) -->
 <picture>
@@ -22,15 +23,15 @@ an expression DAG, as a C++17 library, a command-line solver and a Python module
    sequence of feasibility problems.
 3. **Batches search:** Feasibility Jump moves one variable at a time, Novelty
    Jump makes compound moves, and Structural batches move List and Set
-   variables. Each row has a guided-local-search weight, which grows while the
-   row stays violated.
+   variables. Each row has a guided-local-search weight, raised on the rows
+   still violated when the search is stuck in a local minimum.
 4. **An inner solver polishes the continuous variables** at each feasible point,
    with Newton steps and line search, if asked for (`intensify=True`).
 5. **On stagnation** the search kicks: it perturbs, runs large neighbourhood
    search if asked for (`lns=`), or, with several threads, adopts a state from
    the pool the workers share.
 
-There is no temperature and no acceptance rule, and no bound or proof of
+There is no temperature and no Metropolis acceptance, and no bound or proof of
 optimality. [docs/architecture.md](https://github.com/spoorendonk/cbls/blob/main/docs/architecture.md)
 has the detail.
 
@@ -71,7 +72,8 @@ result = cbls.solve(m, time_limit=1)
 print(result.objective, [result.value(a) for a in n])
 ```
 
-A permutation as one `List` variable, the shortest closed tour of 12 points:
+A permutation as one `List` variable, the shortest closed tour of 12 points (it
+needs NumPy, which cbls does not install: `pip install numpy`):
 
 ```python
 import cbls
@@ -110,7 +112,8 @@ Build from source, options, the tests and macOS notes:
 per core), `lns=None`, `intensify=False`, a `SolveCallback`, a `StopToken` and a
 `SearchConfig`, and leaves the model at the best point found. `result.objective`
 is in the model's own sense. Models also load from files: `load_model` (`.cbls`),
-`mps_to_model(read_mps(path))` and `nl_to_model(read_nl(path))`.
+`mps_to_model(read_mps(path))` and `nl_to_model(read_nl(path))`, whose results
+carry the model as `.model`.
 
 ### Command line
 
@@ -145,21 +148,35 @@ an unset one compiles cbls unoptimised.
 ## Results
 
 Three benchmarks carry a comparison. Each comparison solver ran at its own
-defaults. The tables, with their engine commits and caveats, are in
+defaults, unless a table says otherwise (UC-CHPED's SCIP ran on 16 threads). The
+tables, with their engine commits and caveats, are in
 [docs/results.md](docs/results.md); what each benchmark may claim is in
 [docs/benchmarks/README.md](https://github.com/spoorendonk/cbls/blob/main/docs/benchmarks/README.md).
 
-- **MIPfeas** (211 held-out MIPLIB instances, 60 s): CP-SAT is ahead, with a
-  feasible point on 175 against cbls's 140.
-- **MINLPLib** (Mittelmann's nontrivial instances, 60 s): SCIP is ahead, with
-  187 of 195 solved against cbls's 169 at `02c78ad`'s defaults. With #453's
-  opt-in flags, on the 78 instances held out from tuning them, cbls's GM(gap+1)
-  is 0.88 times SCIP's (one seed), with wins and losses still 14 and 20.
-- **UC-CHPED** (Pedroso et al. 2014), at equal time and threads: cbls has the
-  lowest primal integral on 23 of 24 rows, but Pedroso et al.'s method ported to
-  SCIP ends with the best or tied final gap on 21, and cbls alone on the 3
-  largest, where the reference is cbls's own result. #452's UC hook, with flags
-  tuned on these rows, is [a separate table](docs/uc-chped.md#results).
+- **MIPfeas:** CP-SAT is ahead. On 211 held-out MIPLIB instances at 60 s, it
+  finds a feasible point on 175 against cbls's 140, at a primal integral of 0.168
+  against 0.390 (engine `8246efd`, since moved on).
+- **MINLPLib:** SCIP, single-threaded, is ahead overall of cbls on 16 threads, at
+  60 s and one seed. Over all 195 of Mittelmann's nontrivial instances counted,
+  cbls's GM(gap+1) is 1.68 times SCIP's and it solves 169 against 187 (engine
+  `02c78ad`, defaults); with #453's opt-in flags (`a4aa557`), tuning
+  instances included, the ratio is 1.68 and it solves 176. On the 78 held out from tuning those flags the ratio is
+  0.88 (below 1, cbls ahead), against 1.14 at the defaults, but the two are not a
+  same-instance comparison: each ratio is over the instances both solve, and the
+  flags' pool is larger. Instance by instance cbls still trails there: it wins 14
+  and loses 20, and finds a feasible point on 70 against 73. On MINLPLib's open
+  instances cbls improves the best known on 3 by more than a tolerance can buy
+  (engine `02c78ad`).
+- **UC-CHPED** (Pedroso et al. 2014): at equal time and threads, cbls has the
+  lowest primal integral on 23 of 24 rows. Pedroso et al.'s method ported to SCIP
+  has the best or tied final gap on 21, and cbls alone on the 3 largest, where
+  the reference is cbls's own result. cbls ends 0-6.5 % above the best known
+  bounds on the 20 short rows and 6.4-7.8 % on the 4 long ones (engine
+  `2eb27278`). With #452's UC hook, whose flags were tuned on these rows (not
+  held out), it has the lowest primal integral on all 24 and ends best alone on
+  6; on the 3 largest it ends 1.1-1.4 % above the best known bounds (engine
+  `037743a9`; [docs/uc-chped.md](docs/uc-chped.md#results)). In both, the long
+  rows are one cbls seed, the rest three.
 - **CVRP** is an example only: **no benchmark run**, and no `List` result.
 
 ## Known limitations

@@ -332,7 +332,7 @@ not run it. The committed files were drawn at engine commit `a4aa557a` on Linux
 x86-64. Redraw them after an engine change that moves that schedule, after the
 build fence, and update that commit here:
 `.venv/bin/python docs/figures/make_schedule.py`. It prints the cost and
-Pedroso et al.'s bounds; the captions in `docs/index.md` state neither. The
+Pedroso et al.'s bounds; the caption in `docs/uc-chped.md` states neither. The
 script reads the accent colours from `docs/conf.py`.
 
 ## LSP

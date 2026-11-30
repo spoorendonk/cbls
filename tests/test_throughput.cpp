@@ -111,7 +111,7 @@ constexpr double kBudgetSeconds = 1.0;
 
 // THE FLOORS ARE RELEASE-ONLY. The table was measured at -O3; an unoptimized
 // build runs 5-8x slower (a Debug `ctest -j12` puts UC at ~2000 it/s against a
-// floor of 2500). Debug is a supported override (README's build section), so
+// floor of 2500). Debug is a supported override (docs/development.md), so
 // these skip there, reported via the SKIP_RETURN_CODE 4 set on all three in
 // tests/CMakeLists.txt; pre-push builds Release. A regression only seen
 // unoptimized is deliberately out of scope: the published configuration is the

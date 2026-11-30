@@ -68,10 +68,11 @@ EDGES = (
 )
 NODE_HALF_HEIGHT = 14.0
 
-# The loop's steps: a title and a note. Two are options a solve has off unless asked.
+# The loop's steps: a title and a note. The polish, dashed, is off unless asked for;
+# the kick's note says the same of its LNS.
 STEPS = (
     ("Pick a batch", "Feasibility Jump, Novelty Jump, or Structural (List/Set)"),
-    ("Run it under GLS weights", "rows that stay violated gain weight"),
+    ("Run it under GLS weights", "violated rows gain weight at a local minimum"),
     ("Really feasible? Record the best", "tighten the soft row obj ≤ bound"),
     ("Polish the continuous variables", "inner solver, with intensify=True"),
     ("No progress for long? Kick", "perturb; LNS if on; pool state if multi-threaded"),
@@ -119,12 +120,11 @@ def dag_panel(pal: Palette, muted: str) -> list[str]:
         )
     for node in NODES.values():
         color = pal.accent if node.cone else muted
-        dash = ""
         radius = 3 if node.row else NODE_HALF_HEIGHT
         body.append(
             f'<rect x="{node.x - node.half_width:.1f}" y="{node.y - NODE_HALF_HEIGHT:.1f}" '
             f'width="{2 * node.half_width:.1f}" height="{2 * NODE_HALF_HEIGHT:.1f}" '
-            f'rx="{radius}" fill="{pal.background}" stroke="{color}" stroke-width="1.8"{dash}/>'
+            f'rx="{radius}" fill="{pal.background}" stroke="{color}" stroke-width="1.8"/>'
         )
         body.append(text(node.x, node.y + 4.5, node.label, 13, pal.ink, "middle", 500))
     body.append(
