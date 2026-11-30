@@ -149,7 +149,7 @@ an unset one compiles cbls unoptimised.
 
 Three benchmarks carry a comparison. Each comparison solver ran at its own
 defaults, unless a table says otherwise (UC-CHPED's SCIP ran on 16 threads). The
-tables, with their engine commits and caveats, are in
+summary tables, with their engine commits and caveats, are in
 [docs/results.md](docs/results.md); what each benchmark may claim is in
 [docs/benchmarks/README.md](https://github.com/spoorendonk/cbls/blob/main/docs/benchmarks/README.md).
 

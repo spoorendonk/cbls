@@ -1,8 +1,11 @@
 # Benchmark results
 
 What the four sets in [docs/benchmarks/README.md](https://github.com/spoorendonk/cbls/blob/main/docs/benchmarks/README.md)
-showed: MIPfeas, MINLPLib, UC-CHPED and CVRP. The per-row tables and run
-records are on the linked issue comments, not here.
+showed: MIPfeas, MINLPLib, UC-CHPED and CVRP. The run records,
+and the per-row tables that were posted, are on the linked issue comments. The
+per-row files are not in the repository: they stay with each run's results
+directory, and the rows of MIPfeas and of the two SCIP comparisons on MINLPLib
+(#256, #306) are only there.
 
 **Read each table at its engine commit.** A search-trajectory change
 invalidates every table ([measuring.md](https://github.com/spoorendonk/cbls/blob/main/docs/measuring.md)),
@@ -20,8 +23,10 @@ ran at its own defaults, unless a table says otherwise (Simon, 2026-11-01,
 ## MIPfeas
 
 CP-SAT is ahead; parity is not reached. Engine `8246efd`, 60 s per instance
-and engine, seed 1, cbls on 16 threads, CP-SAT at its defaults (presolve on, full
-portfolio), the 211 instances of `roster.csv` outside the 22 tuning ones.
+and engine, seed 1, cbls on 16 threads pinned to cores 0-15, CP-SAT at its
+defaults (presolve on, full portfolio, unpinned, 32 workers started), the 211
+instances of `roster.csv` outside the 22 tuning ones. One CP-SAT row counted as
+feasible, eilA101-2, ran 191.6 s, 131.6 s past the budget.
 
 | 211 held-out instances, 60 s | cbls | CP-SAT (defaults) |
 |---|---|---|
@@ -40,7 +45,8 @@ portfolio), the 211 instances of `roster.csv` outside the 22 tuning ones.
 - **Record and defects:** [#255, comment 6566503731](https://github.com/spoorendonk/cbls/issues/255#issuecomment-6566503731)
   (2026-11-02), with the full report. 13 defects, none a solution defect: 9
   CP-SAT MODEL_INVALID, 1 CP-SAT kill, 3 CP-SAT traces that collapsed to their
-  final objective. 9 cbls rows are `verification_marginal`, not counted.
+  final objective. 9 cbls rows are `verification_marginal`,
+  which the scorer does not count as a defect.
   `comparison.csv` (211 x 2 rows, not committed) has sha256
   `f2e75b74e8878175bc87f242d6a25c7739d4f142e25890319236f6e10a760193`.
 
@@ -123,9 +129,10 @@ here, not claim-excluded. SCIP rechecked every claimed improvement at 1e-6.
   and sfacloc1_2_95 improve by at most 0.005 %, which a tolerance can buy. The
   other four, heatexch_gen1, heatexch_gen2, routingdelay_proj and ex8_4_7, were
   withdrawn after a rerun at `--feas-tol 1e-8` (`db51e38a`, 4 threads, seeds 1-3):
-  ex8_4_7 and routingdelay_proj are tolerance artefacts, and the heatexch points
-  that beat the best known ride a pole of the formulation and are infeasible in
-  exact arithmetic. On heatexch_gen2, seeds 1 and 3 match the best known
+  ex8_4_7 and routingdelay_proj are tolerance artefacts, and the rerun's
+  heatexch points that beat the best known ride a pole of the formulation and are
+  infeasible in exact arithmetic (#440's own two are very likely the same points,
+  not checked). On heatexch_gen2, seeds 1 and 3 match the best known
   ([#458, comment 7237439852](https://github.com/spoorendonk/cbls/issues/458#issuecomment-7237439852)).
 - **Record:** [#440, comment 7222891355](https://github.com/spoorendonk/cbls/issues/440#issuecomment-7222891355)
   (2026-11-27; its reading of the improvements is [withdrawn](https://github.com/spoorendonk/cbls/issues/440#issuecomment-7237440626)),
@@ -164,7 +171,7 @@ cbls has the lowest primal integral on all but ucp40 T=3, where pwl's 0.0210 is
 below cbls's median 0.0214 and inside its seed range. By final gap pwl is best or
 tied on 21 rows, and cbls alone on the 3 largest (ucp100 T=168, ucp200 T=48 and
 T=168). There the reference is cbls's own final result, so both its primal integral and its gap are measured
-against itself; against the best known bounds it ends 7.3-7.8 % above.
+against itself; against the best known UBs it ends 7.3-7.8 % above.
 On the two ucp200 long rows cbls alone has an in-budget incumbent. pwl's LB is 0
 on the 3 long rows with a record, and it is not a bound. Both counts pool
 one-seed long rows with three-seed short rows.
@@ -186,9 +193,9 @@ The hook build has the lowest primal integral on all 24 rows. By final gap it
 is best alone on 6 (`ucp13` T=6/12/24 and the 3 largest; on the 3 largest the
 reference is the hook build's own result), and pwl is best or tied on 18.
 On the 15 rows where pwl alone ends best, the hook's median final gap is
-0.09-0.87 %, against 0.96-6.04 % for #442's cbls. The reference moved on those
-6 rows, so #442's cbls, pwl and exact cells there are re-scored and differ from
-#442's table. Against the best known bounds the hook ends 1.07-1.39 % above on
+0.09-0.87 %, against 0.96-6.04 % for #442's cbls. The reference moved on the
+6 rows where the hook is best alone, so #442's cbls, pwl and exact cells there are re-scored and differ from
+#442's table. Against the best known UBs the hook ends 1.07-1.39 % above on
 the 3 largest. The 4 long rows are again one seed, 42.
 
 Record: [#473, comment 7257162734](https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734)
@@ -207,8 +214,8 @@ its list of weaker-than-`pwl` LBs.
 
 ### cbls against the best known bounds
 
-Gap = 100 · (cbls − bound) / bound. #442's medians are the posted one-decimal
-ones, so a gap below 0.005 % is not resolved; the hook's are from the run CSVs at
+Gap = 100 · (cbls − bound) / bound. #442's short-row medians are the posted
+one-decimal ones, so a gap below 0.005 % is not resolved; the hook's are from the run CSVs at
 full precision. cbls's median is over seeds 1,
 2 and 42 for the short rows; the 4 long rows are seed 42 alone. #442's cbls is 0.00 % above the best known UB on ucp13 T=1 and T=3 and
 ucp40 T=1, 0.36-0.69 % on ucp13 T=6 to T=24, 1.05-2.60 % on ucp40 T=3 to T=24,
@@ -223,7 +230,7 @@ the hook's on [#473, comment 7257162734](https://github.com/spoorendonk/cbls/iss
 
 ### SCIP references at one hour (cbls on `>=`)
 
-#441: SCIP at Pedroso's one-hour budget, run on 3600 s and one thread. The
+#441: SCIP at Pedroso's one-hour budget, run for 3600 s on one thread. The
 cbls column is #257's seeds 1, 2 and 3 (`02c78ad`, 16 threads, 10-600 s) on
 `demand >=`, and SCIP 10.0 ran at `87eb3390`, so this is not an
 equal-time comparison. cbls matches the three proven optima. Its medians are
