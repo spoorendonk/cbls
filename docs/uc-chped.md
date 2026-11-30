@@ -9,6 +9,32 @@ published formulation and instances of Pedroso, Kubo and Viana,
 [*Unit commitment with valve-point loading effect*](https://arxiv.org/abs/1404.4944)
 (2014), and compares cbls with SCIP on them.
 
+% Drawn by figures/make_schedule.py from a cbls solve; one copy per colour mode.
+
+```{figure} figures/schedule-light.svg
+:figclass: only-light
+:align: center
+:width: 560px
+:alt: Bands of generator output stacked hour by hour, rising to a midday peak and falling again, under a dashed step line of committed capacity.
+
+The unit commitment cbls finds for Pedroso et al.'s `ucp13` over 24 hours.
+Each band is one generator's output, stacked to meet the hourly demand
+exactly. The dashed line is the committed capacity, which must also cover a
+spinning reserve.
+```
+
+```{figure} figures/schedule-dark.svg
+:figclass: only-dark
+:align: center
+:width: 560px
+:alt: Bands of generator output stacked hour by hour, rising to a midday peak and falling again, under a dashed step line of committed capacity.
+
+The unit commitment cbls finds for Pedroso et al.'s `ucp13` over 24 hours.
+Each band is one generator's output, stacked to meet the hourly demand
+exactly. The dashed line is the committed capacity, which must also cover a
+spinning reserve.
+```
+
 ## The problem
 
 Units $u \in \mathcal{U}$, periods $t \in \{1, \ldots, T\}$. The commitment

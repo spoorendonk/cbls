@@ -1,4 +1,4 @@
-"""Draw the docs site's problem figure, logo and favicon from a real cbls solve.
+"""Draw the UC-CHPED page's figure, the logo and the link card from a real cbls solve.
 
 Run it from the repository root after the gate's build fence, which builds the
 `cbls_uc_chped` runner:
@@ -9,13 +9,12 @@ It solves INSTANCE over PERIODS hours with the runner, the model of
 benchmarks/uc-chped/uc_model.h with the source's equality demand, has
 benchmarks/uc-chped/check_solutions.py check the solution against Pedroso et
 al.'s model, and writes, next to itself, `schedule-light.svg` and
-`schedule-dark.svg` (the landing page's figure, one per Furo colour mode: each
+`schedule-dark.svg` (the UC-CHPED page's figure, one per Furo colour mode: each
 unit's hourly dispatch stacked, and the committed capacity), `logo-light.svg`
 and `logo-dark.svg` (the sidebar logo: the valve-point term of the instance's
-largest unit, the term CP-SAT cannot state), `favicon.svg` (fewer of its
-arches, heavier), and `schedule-card.png` (the light figure on a white card:
-conf.py's Open Graph image). The docs build uses the committed files and never
-runs this script.
+largest unit, the term CP-SAT cannot state), and `schedule-card.png` (the light
+figure on a white card: conf.py's Open Graph image). The docs build uses the
+committed files and never runs this script.
 """
 
 import json
@@ -79,8 +78,6 @@ def conf_colour(name: str) -> str:
 
 LIGHT = Palette(accent=conf_colour("ACCENT_LIGHT"), ink="#111827", background="#ffffff")
 DARK = Palette(accent=conf_colour("ACCENT_DARK"), ink="#f3f4f6", background="#131416")
-# A browser tab may be light or dark: an amber between the two modes'.
-FAVICON_ACCENT = "#d97706"
 
 Point = tuple[float, float]
 
@@ -289,10 +286,9 @@ def dashed_segment(
 
 
 SAMPLES_PER_ARCH = 32
-# The curve's height over its width: the sidebar logo's four arches, the
-# favicon's three, each arch about as tall as it is wide or less.
+# The logo's height over its width: four arches, each about as tall as it is
+# wide or less.
 LOGO_ASPECT = 0.3
-ICON_ASPECT = 0.5
 
 
 def valve_point(inst: dict[str, Any], unit: int, arches: int) -> list[Point]:
@@ -307,18 +303,13 @@ def valve_point(inst: dict[str, Any], unit: int, arches: int) -> list[Point]:
     ]
 
 
-def draw_logo(curve: list[Point], color: str, size: float, icon: bool) -> str:
-    """The valve-point term as a line: wide for the sidebar, square for a tab.
-
-    The arches are squat, so that they read as a rectified sine rather than
-    letters. An `icon` is square, the curve centred in it, with strokes heavy
-    enough to read at 16 pixels.
-    """
-    line = size / 8 if icon else size / 40
+def draw_logo(curve: list[Point], color: str, width: float) -> str:
+    """The valve-point term as a line, its arches squat so that they read as a
+    rectified sine rather than letters."""
+    line = width / 40
     pad = line
-    width = size
-    curve_height = (width - 2 * pad) * (ICON_ASPECT if icon else LOGO_ASPECT)
-    height = size if icon else curve_height + 2 * pad
+    curve_height = (width - 2 * pad) * LOGO_ASPECT
+    height = curve_height + 2 * pad
     base = (height + curve_height) / 2
     xs = [p[0] for p in curve]
     top = max(p[1] for p in curve)
@@ -346,11 +337,8 @@ def main() -> None:
     unit = largest_unit(inst)
     for mode, pal in (("light", LIGHT), ("dark", DARK)):
         (HERE / f"logo-{mode}.svg").write_text(
-            draw_logo(valve_point(inst, unit, 4), pal.accent, 128.0, icon=False)
+            draw_logo(valve_point(inst, unit, 4), pal.accent, 128.0)
         )
-    (HERE / "favicon.svg").write_text(
-        draw_logo(valve_point(inst, unit, 3), FAVICON_ACCENT, 64.0, icon=True)
-    )
     draw_card(sched, LIGHT).save(HERE / "schedule-card.png", optimize=True)
     known = inst["known_bounds"].get(str(PERIODS))
     vs_known = f" (Pedroso et al.'s bounds {known[0]:.0f}-{known[1]:.0f})" if known else ""

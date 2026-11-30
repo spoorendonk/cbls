@@ -2,6 +2,73 @@
 
 What CLAUDE.md points at for building, testing and working in this repository: the reasoning behind the gated fences, the test roster and where its counts are pinned, git workflow and agent-team runs.
 
+## Building from source
+
+```bash
+cmake -B build
+cmake --build build
+ctest --test-dir build    # 920 C++ tests with -DCBLS_BUILD_PYTHON=ON, 919 without (add -LE slow for the fast 908, ~12s); one fewer without doxygen and the docs group (docs_build)
+```
+
+CMake 3.15 or newer (3.20 for `ctest --test-dir`), a C++17 compiler and zlib are
+required; bzip2 is optional (`-DCBLS_USE_BZIP2=ON` reads `.mps.bz2`). The build
+fetches nlohmann/json, and Catch2 for the tests, so the first configure needs
+network.
+
+On macOS (arm64, Apple clang): the Xcode Command Line Tools
+(`xcode-select --install`) give the compiler, libc++, zlib and bzip2, and
+`brew install cmake uv coreutils` the rest (`coreutils` for the `nproc` the
+gate's `-j$(nproc)` calls; add `doxygen` for the `docs_build` test). The build
+and tests pass there, with the tests that cannot hold off Linux skipped
+([Off Linux](#off-linux-macos)).
+
+The build type defaults to `Release`; pass `-DCMAKE_BUILD_TYPE=Debug` to override
+it. Install `ccache` and CMake uses it as a compiler launcher automatically.
+
+Two off-by-default measurement builds, each into its own directory:
+`-DCBLS_PROFILE=ON` adds symbols and frame pointers on top of Release, and
+`-DCBLS_SANITIZE=address,undefined,float-cast-overflow` builds under ASan/UBSan
+([profiling.md](profiling.md)).
+
+With Python bindings (the venv first: it holds the tools and dependencies, not
+cbls, and the tests import the module the build puts in `build/python/cbls`):
+
+```bash
+uv sync --extra dev
+cmake -B build -DCBLS_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
+cmake --build build
+.venv/bin/pytest          # 1902 tests, 362 of them for the bindings
+```
+
+Tests of the benchmark baselines skip themselves when `ortools` or `pyscipopt` is
+absent, so install the extra before treating a green run as complete:
+
+```bash
+uv sync --extra dev --extra benchmarks   # names both: uv sync drops an unnamed extra
+CBLS_REQUIRE_BENCHMARKS=1 .venv/bin/pytest   # turns that skip into an error
+```
+
+To install the C++ library, headers and `cbls` binary, for `find_package(cbls)`:
+
+```bash
+cmake -B build -DCBLS_BUILD_TESTS=OFF -DCBLS_BUILD_BENCHMARKS=OFF
+cmake --build build
+cmake --install build --prefix /opt/cbls   # then -DCMAKE_PREFIX_PATH=/opt/cbls
+```
+
+`cbls::cbls` carries the include path, C++17 and the static library's link
+dependencies (zlib, threads, bzip2 when built with it). The library is static
+only (`BUILD_SHARED_LIBS` does not apply), and the version check accepts 0.1.x
+for `0.1`. As a subproject cbls builds the library and the CLI only: tests,
+examples, benchmarks and install rules default to OFF (`-DCBLS_INSTALL=ON` if
+the parent exports an installed target that links cbls), and it neither sets the
+build type nor touches the parent's git config. Headers outside `<cbls/cbls.h>`
+and `<cbls/io_nl.h>`, such as `structural_batch.h` and `arg_parse.h`, are
+installed for this repository's own runners and tests and can change without
+notice. `tests/consumer/` builds both ways in the test suite
+(`ctest -R consumer_`). `ctest -R wheel_smoke` builds a wheel, installs it into a
+fresh venv and solves a model there, through both CLI entry points too.
+
 ## Build & Test, in detail
 
 The fences themselves stay in CLAUDE.md's `## Build & Test`, because `.githooks/pre-push` reads them from there. This is why they look the way they do.
@@ -40,7 +107,7 @@ evaluates each fence under `set -e`. Keep the fences runnable in both places.
 **The gated build turns the Python bindings on, and the gated test run requires
 them.** `CBLS_BUILD_PYTHON` defaults to `OFF` and `tests/python/conftest.py`
 skips every test that imports `cbls` when its compiled `cbls._cbls_core` is missing, so a build
-without the flag would leave 358 binding tests silently unrun.
+without the flag would leave 362 binding tests silently unrun.
 `CBLS_REQUIRE_BINDINGS=1` turns that skip into a hard error, and does the same
 for a test whose build target is missing (`build/cbls`, a benchmark runner): it
 asks through `require_built` in `tests/python/support.py`, never a bare skip
@@ -148,15 +215,15 @@ agree:
 
 1. this section,
 2. the comment above `catch_discover_tests` in `tests/CMakeLists.txt`,
-3. the build section of `README.md`,
-4. the `.venv/bin/pytest` line in `README.md` for the Python side (1898 tests, 358
+3. **Building from source** above, the `ctest` line,
+4. the `.venv/bin/pytest` line there for the Python side (1902 tests, 362
    of them binding tests, echoed in prose by `pyproject.toml`),
 5. the `-LE slow` guidance and the ~25s/~490s figures in `docs/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
    named commit**, not a current count — it says so inline. Leave it alone
    apart from the parenthetical restating the current fast-set size.
 6. the binding count in **Build & Test, in detail** above, in the paragraph explaining
-   why the gated build turns `CBLS_BUILD_PYTHON` on ("358 binding tests silently
+   why the gated build turns `CBLS_BUILD_PYTHON` on ("362 binding tests silently
    unrun"). It is in this file, but not in this section, so a search that stops
    at this enumeration misses it.
 
@@ -247,16 +314,19 @@ GitHub refuses the deploy. The sidebar and `llms.txt`
 name the version from `git describe` over the release tags: the tag, or
 `main (after v0.1.0, abc1234)`, or `main (abc1234)` before the first tag.
 
-The landing page's figure, the sidebar logo and the favicon are committed SVGs
-in `docs/figures/`, beside `schedule-card.png`, the 1200×627 image of the Open
-Graph tags (`sphinxext-opengraph`) that gives a link to the site its preview
-card on LinkedIn and elsewhere, which render no SVG. They follow the site's
-leading example, unit commitment (`docs/uc-chped.md`, #475).
+The site's figures are committed files in `docs/figures/`, each drawn by a script
+there that the docs build does not run. `make_method.py` draws the README's and
+landing page's method figure (the expression DAG and the search loop, checked
+against **Main Loop** in `docs/architecture.md`) and the favicon, from no solve:
+redraw them after a change to that loop's default path. `make_schedule.py` draws
+the UC-CHPED page's figure, the sidebar logo, and `schedule-card.png`, the
+1200×627 image of the Open Graph tags (`sphinxext-opengraph`) that gives a link
+to the site its preview card on LinkedIn and elsewhere, which render no SVG.
 `docs/figures/make_schedule.py` solves `ucp13` over 24 periods with the
 `cbls_uc_chped` runner (equality demand, single-threaded under an iteration
 cap, so one build on one platform redraws the same schedule), has
 `benchmarks/uc-chped/check_solutions.py` check it, and draws the stacked
-dispatch for the figure and the card; the logo and favicon are the valve-point
+dispatch for the figure and the card; the logo is the valve-point
 term of the instance's largest unit, from its data alone. The docs build does
 not run it. The committed files were drawn at engine commit `a4aa557a` on Linux
 x86-64. Redraw them after an engine change that moves that schedule, after the

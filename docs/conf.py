@@ -128,10 +128,10 @@ html_title = f"cbls {release}"
 html_baseurl = "https://spoorendonk.dk/cbls/"
 
 # The site's identity: an accent colour (Furo's brand variables; no custom
-# CSS), and a logo and favicon drawn from the landing page's unit-commitment
-# example: a valve-point cost term. An amber, apart from cptp's teal; the light
-# one keeps link contrast on white. figures/make_schedule.py reads these
-# colours; redraw its files after a change.
+# CSS), a logo drawn from the unit-commitment application, a valve-point cost
+# term, and a DAG favicon. An amber, apart from cptp's teal; the light one keeps
+# link contrast on white. figures/make_schedule.py and make_method.py read these
+# colours; redraw their files after a change.
 ACCENT_LIGHT = "#b45309"
 ACCENT_DARK = "#f59e0b"
 html_theme_options = {
