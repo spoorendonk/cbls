@@ -41,12 +41,13 @@ Right: the search loop, with the steps a solve runs only when asked.
 ```{toctree}
 :hidden:
 
+Quick reference <quickref>
+Results <results>
 uc-chped
-results
-cpp
-autoapi/cbls/index
 examples/modelling
 examples/minlplib
 examples/mip
 examples/cvrp
+C++ reference <cpp>
+Python reference <autoapi/cbls/index>
 ```
