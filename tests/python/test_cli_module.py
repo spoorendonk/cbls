@@ -19,11 +19,15 @@ import signal
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import cbls
 import pytest
 from cbls import __main__ as cli
 from support import require_built
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 CBLS_BINARY = ROOT / "build" / "cbls"
@@ -104,7 +108,7 @@ def test_help_lists_the_cpp_clis_options() -> None:
 
     assert py.returncode == cpp.returncode == 0
     assert _options_block(py.stdout) == _options_block(cpp.stdout)
-    assert "(default: 0 = one per core)" in cpp.stdout
+    assert re.search(r"--threads N .*\(default: 0 = one per core\)", cpp.stdout)
     assert inspect.signature(cbls.solve).parameters["threads"].default == 0
     # The one difference, the inputs it reads, is said.
     assert ".mps.gz" in py.stdout and ".nl" in py.stdout
@@ -172,11 +176,22 @@ def test_a_zero_budget_prints_what_the_cpp_cli_does(fmt: str, threads: str) -> N
 def test_lost_portfolio_workers_are_reported_as_the_cpp_cli_does() -> None:
     py = _assert_same_run([str(SIMPLE), "--quiet", "--threads", "3", "--time-limit", "0.000001"])
     assert "Warning: 0 of 3 portfolio workers completed" in py.stderr
-    # One default everywhere (#489): no --threads is --threads 0, one worker per core.
-    # Each entry point against itself, so a pinned CPU set cannot skew the count.
-    for run in (_run_cpp, _run_python):
-        args = [str(SIMPLE), "--quiet", "--time-limit", "0.000001"]
-        assert run(*args).stderr == run(*args, "--threads", "0").stderr
+    # One default everywhere (#489): no --threads is one worker per core. Under a
+    # CPU pin hardware_concurrency() may count the pinned set or every core.
+    cores = os.cpu_count() or 1
+    usable = cores
+    if sys.platform == "linux":
+        usable = len(os.sched_getaffinity(0))
+    assert usable <= _default_workers(_run_cpp) <= cores
+    assert _default_workers(_run_python) == cores
+
+
+def _default_workers(run: Callable[..., subprocess.CompletedProcess[str]]) -> int:
+    """The workers a run without --threads starts; one is not a portfolio, so prints no count."""
+    result = run(str(SIMPLE), "--quiet", "--time-limit", "0.000001")
+    assert result.returncode == 1 and "Error" not in result.stderr, result.stderr
+    lost = re.search(r"Warning: 0 of (\d+) portfolio workers completed", result.stderr)
+    return int(lost.group(1)) if lost else 1
 
 
 def test_a_timed_solve_reports_as_the_cpp_cli_does() -> None:
