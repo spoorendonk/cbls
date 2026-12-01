@@ -513,7 +513,7 @@ def _uc_row(
         )
     if len(cells) != sum(len(v) for v in by_method.values()):
         raise RefusedError(f"{where} names an unknown method")
-    budgets = {c["budget_s"] for c in cells}
+    budgets = {float(c["budget_s"]) for c in cells}
     if len(budgets) != 1:
         raise RefusedError(f"{where} at budgets {sorted(budgets)}")
 
@@ -802,7 +802,7 @@ def render(r: Results) -> str:
         "cbls wins/losses/ties "
         f"{ml.wins}/{ml.losses}/{ml.ties} over the {ml.gm_pool} in the pool |",
         f"| UC-CHPED: {len(uc.rows)} unit-commitment rows, "
-        f"{budgets[0]:g}-{budgets[-1]:g} s "
+        f"{budgets[0]:g}{'' if budgets[0] == budgets[-1] else f'-{budgets[-1]:g}'} s "
         f"| Pedroso et al. 2014's method on SCIP {uc.scip_version}; {UC_NAMES['exact']} "
         f"| {uc_cbls} | {uc_comparator} | {uc_reading(uc)} |",
     ]
@@ -856,8 +856,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"rewrote the {BLOCK} block in {args.write}")
             return 0
     # The scorers' loaders refuse a malformed cell or a missing column with ValueError
-    # (gm_ratio's RefusedError among them) or KeyError: every refusal exits EXIT_REFUSED.
-    except (ValueError, KeyError, OSError) as err:
+    # (gm_ratio's RefusedError among them) or KeyError, and a short row (a None cell)
+    # raises TypeError or AttributeError: every refusal exits EXIT_REFUSED.
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as err:
         print(f"refused: {err}", file=sys.stderr)
         return EXIT_REFUSED
     print(body)

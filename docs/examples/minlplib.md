@@ -50,7 +50,7 @@ build/cbls_example_minlplib benchmarks/instances/minlplib/st_e38.nl
 Both solve for 2 s on one thread with seed 42. The solve stops on wall-clock
 time, so the digits can differ on a slower machine.
 
-Or with no script, from the [command line](https://github.com/spoorendonk/cbls#command-line),
+Or with no script, from the [command line](../quickref.md#terminal),
 for people or as one JSON line:
 
 ```bash

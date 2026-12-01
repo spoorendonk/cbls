@@ -45,7 +45,7 @@ build/cbls_example_mip benchmarks/instances/miplib-fj/neos5.mps.gz
 Both solve for 2 s on one thread with seed 42. The solve stops on wall-clock
 time, so the point can differ from run to run, or on a slower machine.
 
-Or with no script, from the [command line](https://github.com/spoorendonk/cbls#command-line),
+Or with no script, from the [command line](../quickref.md#terminal),
 for people or as one JSON line:
 
 ```bash
