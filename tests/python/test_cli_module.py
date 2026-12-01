@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import gzip
+import inspect
 import io
 import json
 import os
@@ -103,6 +104,8 @@ def test_help_lists_the_cpp_clis_options() -> None:
 
     assert py.returncode == cpp.returncode == 0
     assert _options_block(py.stdout) == _options_block(cpp.stdout)
+    assert "(default: 0 = one per core)" in cpp.stdout
+    assert inspect.signature(cbls.solve).parameters["threads"].default == 0
     # The one difference, the inputs it reads, is said.
     assert ".mps.gz" in py.stdout and ".nl" in py.stdout
 
@@ -169,6 +172,11 @@ def test_a_zero_budget_prints_what_the_cpp_cli_does(fmt: str, threads: str) -> N
 def test_lost_portfolio_workers_are_reported_as_the_cpp_cli_does() -> None:
     py = _assert_same_run([str(SIMPLE), "--quiet", "--threads", "3", "--time-limit", "0.000001"])
     assert "Warning: 0 of 3 portfolio workers completed" in py.stderr
+    # One default everywhere (#489): no --threads is --threads 0, one worker per core.
+    # Each entry point against itself, so a pinned CPU set cannot skew the count.
+    for run in (_run_cpp, _run_python):
+        args = [str(SIMPLE), "--quiet", "--time-limit", "0.000001"]
+        assert run(*args).stderr == run(*args, "--threads", "0").stderr
 
 
 def test_a_timed_solve_reports_as_the_cpp_cli_does() -> None:
