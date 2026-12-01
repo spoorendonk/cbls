@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use cbls, please cite it as below."
+type: software
+title: cbls
+abstract: >-
+  Constraint-based local search over an expression DAG for mixed
+  discrete-continuous models, following ViolationLS: a C++17 library, a
+  command-line solver and a Python module.
+authors:
+  - family-names: Spoorendonk
+    given-names: Simon
+license: MIT
+repository-code: "https://github.com/spoorendonk/cbls"
+url: "https://spoorendonk.dk/cbls/"
+version: 0.1.0
+references:
+  - type: conference-paper
+    title: "ViolationLS: Constraint-Based Local Search in CP-SAT"
+    authors:
+      - family-names: Davies
+        given-names: Toby O.
+      - family-names: Didier
+        given-names: Frédéric
+      - family-names: Perron
+        given-names: Laurent
+    collection-title: >-
+      Integration of Constraint Programming, Artificial Intelligence, and
+      Operations Research (CPAIOR 2024)
+    collection-type: proceedings
+    publisher:
+      name: Springer
+    volume: 14742
+    start: 243
+    end: 258
+    year: 2024
+    doi: 10.1007/978-3-031-60597-0_16

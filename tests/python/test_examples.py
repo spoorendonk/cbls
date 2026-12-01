@@ -1,7 +1,7 @@
 """The Python and CLI halves of the docs' example pages run as the pages show (#470, #471).
 
-Each case is a page's command line, run from the repository root in a child
-process, as a reader would run it.
+Each case is a page's command line, or a `python` block of modelling.md, run
+from the repository root in a child process, as a reader would run it.
 """
 
 from __future__ import annotations
@@ -61,6 +61,21 @@ def test_an_example_page_command_runs_as_written(command: str, reference: float 
         found = re.search(r"^objective = (\S+)$", result.stdout, re.M)
         assert found, result.stdout
         _assert_near(float(found[1]), reference)
+
+
+MODELLING = ROOT / "docs" / "examples" / "modelling.md"
+N_MODELLING_SNIPPETS = 2
+
+
+@pytest.mark.parametrize("index", range(N_MODELLING_SNIPPETS))
+def test_a_modelling_page_snippet_runs_and_is_feasible(index: int) -> None:
+    blocks = re.findall(r"^```python\n(.*?)^```$", MODELLING.read_text(), re.M | re.S)
+    # A block lost to a fence typo would otherwise drop out of the run unseen.
+    assert len(blocks) == N_MODELLING_SNIPPETS
+    result = _run(["-c", blocks[index] + "\nassert result.feasible\n"])
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip(), "the snippet prints its result"
 
 
 _ST_E38_CLI = "cbls benchmarks/instances/minlplib/st_e38.nl --time-limit 2 --threads 1 --seed 42"

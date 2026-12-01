@@ -59,7 +59,7 @@ if not os.path.isfile(DOXYGEN):
     DOXYGEN = shutil.which("doxygen") or ""
 DOXYGEN_OUT = Path(os.environ.get("CBLS_DOXYGEN_OUT") or ROOT / "build" / "docs" / "doxygen")
 
-# The supported API (README, Use from C++; #447): <cbls/cbls.h>, the headers it
+# The supported API (README, C++; #447): <cbls/cbls.h>, the headers it
 # includes, and <cbls/io_nl.h>. Read from cbls.h, so a header it gains is
 # documented too; the push paths in .github/workflows/docs.yml take
 # include/cbls/** for the same reason.

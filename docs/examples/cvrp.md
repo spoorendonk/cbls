@@ -68,8 +68,8 @@ the solve stops on wall-clock time, so either can differ from run to run.
 This is a worked example of `List` variables, not a benchmark result: **no
 `List` result is published**. CVRP is the model `List` will be measured on, and
 until that campaign reports, there is no evidence on how cbls compares with a
-routing solver here (README,
-[Known limitations](https://github.com/spoorendonk/cbls#known-limitations)).
+routing solver here
+([known issues](../results.md#known-issues)).
 For a CVRP itself, a dedicated routing solver is the tool to reach for. The
 [benchmark runner](https://github.com/spoorendonk/cbls/tree/main/benchmarks/cvrp)
 builds the same model in C++.

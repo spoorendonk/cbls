@@ -2,7 +2,7 @@
 
 The supported part of the C++ library, in namespace `cbls`: what
 `<cbls/cbls.h>` brings in, plus `<cbls/io_nl.h>` for AMPL `.nl` models (README,
-[Use from C++](index.md#use-from-c)). Link `cbls::cbls`. This page has the main
+[C++](index.md#c)). Link `cbls::cbls`. This page has the main
 entry point of each concept and links the headers that declare the rest. What
 else `<cbls/cbls.h>` brings in (the DAG, the violation manager, the moves) is
 documented in its headers. Headers outside that set, such as

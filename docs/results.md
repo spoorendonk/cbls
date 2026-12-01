@@ -20,6 +20,12 @@ ran at its own defaults, unless a table says otherwise (Simon, 2026-11-01,
 | [UC-CHPED](#uc-chped) | Pedroso et al. 2014's method ported to SCIP 11; SCIP's exact MINLP | at equal time and threads, cbls has the lowest primal integral on 23 of 24 rows; Pedroso's method ends with the best or tied final gap on 21, cbls alone on the 3 largest, where the reference is its own result. With #452's UC hook, whose flags were tuned on these rows (#473, not held out), cbls is lowest on all 24 and ends best alone on 6 (Pedroso's method: best or tied on 18). The 4 long rows are one cbls seed |
 | [CVRP](#cvrp) | - | not run: an example only |
 
+## Known issues
+
+- Benchmark models may be simplified from their source papers, so a gap to a best-known value is not always like for like; UC-CHPED's deviations are in [FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md).
+- `Set` variables are expressible, not competitive: on weighted OR-Library set covering the `Set` encoding lands at several times the optimum, the same model in Bools within 4-9 % of it ([evidence](https://github.com/spoorendonk/cbls/blob/main/docs/benchmarks/README.md#structured-variables-the-claim-is-currently-unsupported)).
+- `List` variables have no published result: CVRP is an example only ([evidence](https://github.com/spoorendonk/cbls/blob/main/docs/benchmarks/README.md#structured-variables-the-claim-is-currently-unsupported)).
+
 ## MIPfeas
 
 CP-SAT is ahead; parity is not reached. Engine `8246efd`, 60 s per instance

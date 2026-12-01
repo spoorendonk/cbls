@@ -1,16 +1,16 @@
-# CBLS
+# cbls
 
-% The README's title and badges stay out: the docs badge links this site.
+% The README from its badges on: the site has its own logo and title.
 
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
-:start-after: <!-- badges:end (docs/index.md starts here) -->
-:end-before: <!-- method-figure:start
+:start-after: <!-- docs:start -->
+:end-before: <!-- figure:start -->
 ```
 
-% Drawn by figures/make_method.py; one copy per colour mode, beside the README's
-% own, which Sphinx cannot take.
+% Drawn by figures/make_method.py; one copy per colour mode, in place of the
+% README's <picture>, which Sphinx cannot take.
 
 ```{figure} figures/method-light.svg
 :figclass: only-light
@@ -18,7 +18,7 @@
 :width: 100%
 :alt: Left, a small model as an expression DAG, with the cone one variable move re-evaluates highlighted. Right, the search loop of batches, feasibility checks and kicks.
 
-Left: a model's expression DAG. Moving `y` re-evaluates the amber nodes only.
+Left: a model's expression DAG; moving `y` re-evaluates the amber nodes only.
 Right: the search loop, with the steps a solve runs only when asked.
 ```
 
@@ -28,14 +28,14 @@ Right: the search loop, with the steps a solve runs only when asked.
 :width: 100%
 :alt: Left, a small model as an expression DAG, with the cone one variable move re-evaluates highlighted. Right, the search loop of batches, feasibility checks and kicks.
 
-Left: a model's expression DAG. Moving `y` re-evaluates the amber nodes only.
+Left: a model's expression DAG; moving `y` re-evaluates the amber nodes only.
 Right: the search loop, with the steps a solve runs only when asked.
 ```
 
 ```{include} ../README.md
 :relative-docs: docs/
 :relative-images:
-:start-after: <!-- method-figure:end -->
+:start-after: <!-- figure:end -->
 ```
 
 ```{toctree}
@@ -45,6 +45,7 @@ uc-chped
 results
 cpp
 autoapi/cbls/index
+examples/modelling
 examples/minlplib
 examples/mip
 examples/cvrp

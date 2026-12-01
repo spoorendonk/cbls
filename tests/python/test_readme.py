@@ -15,7 +15,7 @@ import cbls
 import pytest
 
 README = Path(__file__).resolve().parents[2] / "README.md"
-N_SNIPPETS = 3
+N_SNIPPETS = 1
 
 
 def _snippets() -> list[str]:
