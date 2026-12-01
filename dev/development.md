@@ -323,7 +323,7 @@ The site's figures are committed files in `docs/figures/`, each drawn by a scrip
 there that the docs build does not run. `make_method.py` draws the README's and
 landing page's method figure (the expression DAG and the search loop, checked
 against **Main Loop** in `dev/architecture.md`), the logo and the favicon (that
-DAG without its labels), from no solve: redraw them after a change to that loop's
+DAG without its labels; the favicon five of its nodes), from no solve: redraw them after a change to that loop's
 default path or that DAG. `make_schedule.py` draws
 the UC-CHPED page's figure and `schedule-card.png`, the
 1200×627 image of the Open Graph tags (`sphinxext-opengraph`) that gives a link
