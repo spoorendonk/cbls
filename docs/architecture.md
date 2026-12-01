@@ -160,7 +160,7 @@ Bool, Int and Float are *scalar* (jumpable by GFJ). List and Set are
 > structured variables" is a claim about modelling reach only. `Set` is
 > measured and negative against one Bool per column
 > ([structure-only models](#structure-only-models),
-> `benchmarks/instances/setcover/README.md`); `List` has no published
+> `benchmarks/instances/setcover/README.md`); `List` has no benchmark
 > evidence, and the CVRP benchmark (`benchmarks/cvrp/`) is its worked example.
 
 ### Handle Encoding
@@ -822,7 +822,7 @@ descends the objective.
 
 The probe is exactly antisymmetric and `LinearJumpScorer` is not: on a plateau
 balanced over fractional coefficients a move and its reverse can both score
-+1 ulp, and FJ can bounce between them (it shows on MINLPLib `alkylation`,
++1 ulp, and FJ can bounce between them (it showed on MINLPLib `alkylation`,
 with no feasibility or objective loss). The batch API bounds such a cycle, but
 `gls()`/`run()` has no progress exit: the LNS repair and Python's
 `fj_nl_initialize` end one only at their iteration or time caps, and a default
@@ -987,9 +987,9 @@ gains nothing from propagation beyond the load-time implied domains
 ([Implied variable bounds](#implied-variable-bounds)). The one place where
 variables are held fixed for a while is the Novelty compound-move stack, and
 propagating each leg there over the linear rows (later legs drawing inside the
-narrowed box) measured worse on both the MIPfeas tuning set (pooled PI ratio
+narrowed box) did not separate from the plain search on the MIPfeas tuning set (pooled PI ratio
 1.142, `benchmarks/instances/mipfeas/README.md`) and the MINLPLib dev sample
-(GM(gap+1) ratio 1.052), inside the noise floor. So neither propagates; the
+(GM(gap+1) ratio 1.052): both inside the noise floor. So neither propagates; the
 propagator serves fix-propagate-repair (the FPR batch and LNS's FPR repair)
 only ([Search-time propagation](#search-time-propagation)).
 
@@ -1074,8 +1074,8 @@ documents.
 
 `apply_novelty_jump()` is one stand-alone ApplyNoveltyJump from a fresh `W'` and
 `Q'`, capped at `kNoveltyWorkBudget = 256` applied moves; the caller must
-`resync()` afterward. Tests and the trajectory fence use it; the
-search runs `novelty_batch`.
+`resync()` afterward. Tests use it; the search and the
+trajectory fence run `novelty_batch`.
 
 > **Default:** Novelty Jump is **on**
 > (`SearchConfig::use_compound_moves = true`): a single-seed smoke favoured it
@@ -1300,7 +1300,7 @@ inert:
 The measured consequence is in `benchmarks/instances/setcover/README.md`: on
 OR-Library set covering, one `Set` variable costs several times the optimum on
 the weighted instances where one Bool per column is within a few percent, and
-the opt-in guided policies show no separation from the default.
+the opt-in guided policies showed no separation from the default.
 A 3-row, 4-column fixture in `tests/test_setcover.cpp` reproduces the stall
 exactly: the Set encoding stops one move away from the optimum because every
 single add/remove/swap from its incumbent is worse.
@@ -2073,7 +2073,7 @@ reduces the pull toward one basin without preventing it: `submit` applies no
 diversity criterion and no per-worker quota, so on an objective model the pool
 tends to fill with one worker's successive refinements of a single point. Three
 structural alternatives (a per-worker reserved slot, a per-worker tabu set, a
-distance-weighted draw) do not separate from this rule in measurement; the
+distance-weighted draw) did not separate from this rule when measured; the
 numbers and protocol are in the comment on `SolutionPool::get_restart_point`.
 
 ### Parallel Search
@@ -2109,7 +2109,7 @@ Callers: `src/cli.cpp` and the `cvrp`, `uc-chped` and `minlplib` runners at
 `--threads > 1` use the master overload; `benchmarks/mipfeas/` uses the
 factory, as above.
 
-Sharing roughly halves a worker's marginal memory on a large model, at no
+Sharing roughly halves a worker's marginal memory on a large model, at no measured
 throughput cost. What remains per worker is
 genuinely per-worker: the variables, the node values, at least three `Model::State` snapshots, FJ's per-variable and
 per-constraint tables, `ViolationManager`'s two per-constraint vectors, FJ's
@@ -2200,7 +2200,7 @@ the single-threaded trajectory bit-identical:
    own earlier solve, which the counters count as the global best.
    `--threads 1` passes no coordination at all.
 
-   On the A/B, sharing is better on MINLPLib and not separable on MIPfeas.
+   On the A/B, sharing measured better on MINLPLib and did not separate on MIPfeas.
    One risk is unmeasured: a large bound step can leave FJ stalled on a tie that
    weight bumps do not break, and sharing makes large steps routine.
 4. **No idle workers.** Each worker is a restart loop over the *shared*
