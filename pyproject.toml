@@ -42,6 +42,8 @@ default-groups = ["docs"]
 
 # The documentation site (docs/conf.py, #466): `uv run --only-group docs
 # sphinx-build -W -b html docs build/docs/html`, and the docs_build test.
+# A group, not an extra: sphinxcontrib-pseudocode's wheel also installs
+# top-level `docs` and `tests` packages, which no wheel of cbls may pull in.
 [dependency-groups]
 docs = [
     "breathe>=5.1.0",
@@ -50,7 +52,10 @@ docs = [
     "sphinx>=8.1.3",
     "sphinx-autoapi>=3.9.0",
     "sphinx-llms-txt>=0.7.1",
+    "sphinxcontrib-pseudocode>=0.8.0",
     "sphinxext-opengraph>=0.13.0",
+    # docs/conf.py's bash lexer subclasses Pygments'; mypy --strict reads these.
+    "types-pygments>=2.19.0",
 ]
 
 [project.optional-dependencies]

@@ -1,0 +1,8 @@
+/* MathJax 3's CommonHTML output lets a tall display (an aligned model, a
+   cases brace) reach a few pixels below its box, and Furo's math wrapper,
+   which scrolls sideways, then also shows a vertical scrollbar. Only the
+   display's empty margin lies below: hide that overflow, keep the sideways
+   scroll. */
+.math-wrapper {
+  overflow-y: hidden;
+}
