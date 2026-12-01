@@ -303,8 +303,8 @@ cache too; a portfolio factory that builds a fresh model per call builds one
 cache per worker.
 
 **Incremental Sum**. A committed FJ move changes one term of each
-row it touches, and re-summing a row costs its whole length (36% of the run on
-MIPLIB `swath3` when every Sum is re-summed). `commit_scalar_move` therefore moves each *incremental* `Sum` by the
+row it touches, and re-summing a row costs its whole length (profiled on
+MIPLIB `swath3` with every Sum re-summed, it took 36% of the run). `commit_scalar_move` therefore moves each *incremental* `Sum` by the
 differences of its changed terms instead of re-summing it.
 
 - *Incremental* (`ExprNode::kIncSum`, set at `close()` by
@@ -369,8 +369,8 @@ decided on the re-sum's value, as a plain Sum's row always is. So "no phantom
 bump" and "every Feasible verdict exact" hold relative to a re-sum, not to
 exact real arithmetic.
 
-The measurements behind the design (the exact re-sum bound, no margin factor,
-the throughput A/B and the MINLPLib no-regression checks) are in
+The design's choices (an exact re-sum bound, no margin factor) and its
+measurements (the throughput A/B, the MINLPLib no-regression checks) are in
 `docs/benchmarks/incremental-sum-drift.md`.
 
 ### Reverse-Mode Automatic Differentiation
@@ -724,8 +724,9 @@ The weights agree with the eager form to rounding (to the bit at `rho = 1`); a
 positive weight is floored at the smallest subnormal, so only `rho = 0` zeroes
 one. Unlike the eager form, a decay leaves every cached score exact, which
 changes trajectories where a cached entry's rows were violated by at most the
-tolerance. On cbs-cta, where the eager decay is the bottleneck, the lazy form
-runs 31% more iterations; elsewhere it moves trajectories within seed noise.
+tolerance. Measured against the eager form inside FJ, on the MIPfeas roster's
+cbs-cta, where the eager decay was the bottleneck, the lazy form ran 31% more
+iterations; elsewhere it moved trajectories within seed noise.
 
 After a new best feasible solution, the search resets all weights to `1.0`
 (`FeasibilityJump::reset_weights`) — a fresh penalty landscape per the paper.
@@ -787,9 +788,10 @@ candidate set, plus its score:
 
 An Int over all-linear columns takes these candidates too, not an exact argmin
 (OR-Tools' `ComputeLinearJump`: `x ± 1` and a convex minimum over the kinks).
-On `x + y == 1e7 − 1`, `|x − y| ≤ 1` as two rows over `[0, 1e7]`, exact jumps
-land on the kinks and the pair oscillates about the midpoint until the GLS
-weights break it, 261k-836k iterations to feasible against 19-72 on the grid.
+Exact jumps were measured on `x + y == 1e7 − 1`, `|x − y| ≤ 1` as two rows over
+`[0, 1e7]`: they landed on the kinks and the pair oscillated about the midpoint
+until the GLS weights broke it, 261k-836k iterations to feasible against 19-72
+on the grid.
 
 Each candidate is scored with one `weighted_violation_delta` probe — or, when
 every weighted row of `G_v` is a comparison (`Leq`/`Geq`/`Lt`/`Gt`/`Eq`) whose
@@ -839,9 +841,9 @@ batches without improvement, or, when the caller set a wall clock, after
 `kEscapeArmFraction` (a quarter) of the budget with no new best,
 whichever comes first** — and disarmed on the next new best. The gate is
 load-bearing: "stationary and nothing improving" is the steady state of local
-search, and an always-on probe with no disarm is ~9x worse on `shiporig`,
-because its drip of tiny improvements keeps stagnation, and so diversification,
-from ever registering.
+search, and an always-on probe with no disarm measured ~9x worse on MINLPLib
+`shiporig`, because its drip of tiny improvements kept stagnation, and so
+diversification, from ever registering.
 
 The wall-clock route exists because `perturbation_period` counts batches, and a
 batch can take seconds on an expensive model, so the count may never reach the
@@ -985,10 +987,11 @@ gains nothing from propagation beyond the load-time implied domains
 ([Implied variable bounds](#implied-variable-bounds)). The one place where
 variables are held fixed for a while is the Novelty compound-move stack, and
 propagating each leg there over the linear rows (later legs drawing inside the
-narrowed box) measured worse on both the MIPfeas dev roster (pooled PI ratio
-1.142) and the MINLPLib dev sample (GM(gap+1) ratio 1.052), inside the noise
-floor. So neither propagates; the propagator serves fix-propagate-repair only
-([Search-time propagation](#search-time-propagation)).
+narrowed box) measured worse on both the MIPfeas tuning set (pooled PI ratio
+1.142, `benchmarks/instances/mipfeas/README.md`) and the MINLPLib dev sample
+(GM(gap+1) ratio 1.052), inside the noise floor. So neither propagates; the
+propagator serves fix-propagate-repair (the FPR batch and LNS's FPR repair)
+only ([Search-time propagation](#search-time-propagation)).
 
 ---
 
@@ -1071,7 +1074,7 @@ documents.
 
 `apply_novelty_jump()` is one stand-alone ApplyNoveltyJump from a fresh `W'` and
 `Q'`, capped at `kNoveltyWorkBudget = 256` applied moves; the caller must
-`resync()` afterward. Tests and the trajectory fence's history use it; the
+`resync()` afterward. Tests and the trajectory fence use it; the
 search runs `novelty_batch`.
 
 > **Default:** Novelty Jump is **on**
@@ -2231,8 +2234,9 @@ finite width)`, clamped into its bounds, so a start at a stationary or
 singular point (`x = 0` under `x²`, `1/|xi − xj|`) is left -- except that a
 start at a bound (FJ's start for `lb >= 0` or `ub <= 0`) stays there on the half of the
 draws that clamp back. `restart_config` zeroes it on even-indexed
-workers, which keep the natural start as a hedge (jitter on every worker loses
-feasibility on MINLPLib `forest` and `gasprod_sarawak16`); a direct
+workers, which keep the natural start as a hedge (measured with jitter on every
+worker, the MINLPLib tuning campaign lost feasibility on `forest` and
+`gasprod_sarawak16`); a direct
 `solve()` applies it, and no restart does (`skip_init`); a one-worker
 portfolio therefore never jitters. Runners:
 `--float-jitter J`, `J` in [0, 1] (scalar family, recorded as `float_jitter`
@@ -2705,12 +2709,13 @@ portfolio attempt (`SearchConfig::fpr_worker` plus the attempt count;
 ### Presolve
 
 There is no load-time presolve beyond the implied bounds above; the model is
-built from the file as written. A linear presolve with postsolve (fixed
-columns, singleton and redundant rows, coefficient tightening, doubleton
-aggregation) does not separate from the plain build: on the MIPfeas dev
-roster its pooled PI ratio is 0.934, inside the 1.30 noise floor, and on the
-MINLPLib dev sample it solves one instance fewer at one seed (23 against 24 of
-25), with a GM(gap+1) ratio of 1.025, inside the noise floor.
+built from the file as written. Measured against the plain build, a linear
+presolve with postsolve (fixed columns, singleton and redundant rows,
+coefficient tightening, doubleton aggregation) did not separate: on the MIPfeas
+tuning set its pooled PI ratio was 0.934, inside the 1.30 noise floor
+(`benchmarks/instances/mipfeas/README.md`), and on the MINLPLib dev sample it
+solved one instance fewer at one seed (23 against 24 of 25), with a GM(gap+1)
+ratio of 1.025, inside the noise floor.
 
 `cbls_mipfeas` checks the point it writes against the
 parsed `MpsProblem` (`benchmarks/mipfeas/original_check.h`: compensated row
