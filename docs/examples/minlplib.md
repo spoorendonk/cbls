@@ -40,7 +40,7 @@ The test suite runs both.
 From a checkout, with the module installed (`pip install .`) or, in C++, with
 the example built:
 
-```sh
+```bash
 python examples/minlplib.py benchmarks/instances/minlplib/st_e38.nl
 cmake -B build
 cmake --build build --target cbls_example_minlplib
@@ -53,7 +53,7 @@ time, so the digits can differ on a slower machine.
 Or with no script, from the [command line](https://github.com/spoorendonk/cbls#command-line),
 for people or as one JSON line:
 
-```sh
+```bash
 cbls benchmarks/instances/minlplib/st_e38.nl --time-limit 2 --threads 1 --seed 42 --quiet
 cbls benchmarks/instances/minlplib/st_e38.nl --time-limit 2 --threads 1 --seed 42 --format jsonl --quiet
 ```
@@ -69,5 +69,4 @@ cbls cannot prove optimality. SCIP 10.0.2 reaches the same objective on
 Over Mittelmann's nontrivial MINLPLib roster cbls is behind SCIP: its GM(gap+1)
 is **1.676 times SCIP's**, and it finds a feasible point on 169 instances,
 against SCIP's 187 of 195. That run gave cbls 16 threads and SCIP one, both for
-60 s (#256). The [MINLPLib tables](../results.md#minlplib) give the caveats and
-link the run records.
+60 s. The [MINLPLib table](../results.md#minlplib) gives the setup.

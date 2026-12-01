@@ -39,7 +39,7 @@ condition (see [Stopping](#stopping)).
   count, since it is the search's target and not a constraint. The point has
   already been offered to the incumbent by then.
 - **With `wants_infeasible()` true, after every other batch too**, with no cap.
-  This is opt-in (#454). It is for a hook that can *repair* a point, where the
+  This is opt-in. It is for a hook that can *repair* a point, where the
   search rarely lands feasible on its own. Because nothing caps the calls, such
   a hook budgets itself (the UC hook caps itself by a share of its wall time,
   below).
@@ -107,18 +107,18 @@ Hooks are C++ only: there is no nanobind trampoline for a Python subclass.
 
 ## Worked example: the unit-commitment hook
 
-UC-CHPED (`docs/benchmarks/uc-chped/README.md`) decides an on/off commitment
+UC-CHPED ([`docs/benchmarks/uc-chped/README.md`](benchmarks/uc-chped/README.md)) decides an on/off commitment
 `y[u][t]` and a dispatch `p[u][t]` per unit and period, with valve-point
 fuel costs. cbls searches both. For a fixed `y` the dispatch is a small
 per-period problem, and for a fixed dispatch rule a commitment local search
-is cheap to score. `UCHook` (#445, #452) adds both:
+is cheap to score. `UCHook` adds both:
 
 1. **Read** the point's `y` and `p` through variable handles kept from model
    construction (`UCModel::y`, `UCModel::p`). Handles stay valid on every
    worker's copy of the model, so each worker's hook reads the same handles.
 2. **Classify** the point with the search's own test,
    `vm.max_real_violation() <= feasibility_tolerance`, not
-   `vm.is_feasible()`, which counts the objective-bound row (#454). Hook and
+   `vm.is_feasible()`, which counts the objective-bound row. Hook and
    engine then agree on what feasible means.
 3. **Budget infeasible calls.** It sets `wants_infeasible()` from
    `--uc-infeasible`. An infeasible call is skipped once the hook's own time
@@ -154,7 +154,7 @@ The hook is off unless `--uc-hook ed|full` is passed. `ed` only re-dispatches;
 the runner refuses `--uc-hook` when `--out` is the published table. Every knob
 is recorded in the row's `search_config`.
 
-```sh
+```bash
 build/cbls_uc_chped benchmarks/instances/uc-chped --instance ucp13 --periods 3 \
   --demand-equality --verify --out /tmp/o.csv --solution-out /tmp/s.jsonl \
   --uc-hook full --uc-infeasible --uc-repair --uc-ils 0.05

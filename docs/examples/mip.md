@@ -35,7 +35,7 @@ The test suite runs both.
 From a checkout, with the module installed (`pip install .`) or, in C++, with
 the example built:
 
-```sh
+```bash
 python examples/mip.py benchmarks/instances/miplib-fj/neos5.mps.gz
 cmake -B build
 cmake --build build --target cbls_example_mip
@@ -48,7 +48,7 @@ time, so the point can differ from run to run, or on a slower machine.
 Or with no script, from the [command line](https://github.com/spoorendonk/cbls#command-line),
 for people or as one JSON line:
 
-```sh
+```bash
 cbls benchmarks/instances/miplib-fj/neos5.mps.gz --time-limit 2 --threads 1 --seed 42 --quiet
 cbls benchmarks/instances/miplib-fj/neos5.mps.gz --time-limit 2 --threads 1 --seed 42 --format jsonl --quiet
 ```
@@ -66,6 +66,5 @@ defaults is ahead of cbls: it finds a feasible point on **175**, against cbls's
 **0.168**, against cbls's **0.390**. CP-SAT's `fj` and `ls` workers run the same
 algorithm as cbls, but at its defaults CP-SAT also brings presolve and its full
 portfolio, so the table compares the tools as shipped. It is no case for cbls on
-MILPs (#255). The [MIPfeas table](../results.md#mipfeas) links the full report
-and run record. cbls's case is the terms a MILP cannot state: see the
-[MINLPLib example](minlplib.md).
+MILPs ([MIPfeas table](../results.md#mipfeas)). cbls's case is the terms a MILP
+cannot state: see the [MINLPLib example](minlplib.md).

@@ -50,7 +50,7 @@ from CVRPLIB's X set (Uchoa et al. 2017), with 114 customers. From a checkout,
 with the module and NumPy installed (`pip install . numpy`) or, in C++, with the
 example built:
 
-```sh
+```bash
 python examples/cvrp.py benchmarks/instances/cvrp/X/X-n115-k10.vrp
 cmake -B build
 cmake --build build --target cbls_example_cvrp
@@ -66,10 +66,8 @@ the solve stops on wall-clock time, so either can differ from run to run.
 ## Where cbls stands
 
 This is a worked example of `List` variables, not a benchmark result: **no
-`List` result is published**. CVRP is the model `List` will be measured on, and
-until that campaign reports, there is no evidence on how cbls compares with a
-routing solver here
-([known issues](../results.md#known-issues)).
+`List` result is published**, so there is no evidence on how cbls compares with
+a routing solver here ([known issues](../results.md#known-issues)).
 For a CVRP itself, a dedicated routing solver is the tool to reach for. The
 [benchmark runner](https://github.com/spoorendonk/cbls/tree/main/benchmarks/cvrp)
 builds the same model in C++.
