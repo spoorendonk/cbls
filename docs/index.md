@@ -42,6 +42,7 @@ Right: the search loop, with the steps a solve runs only when asked.
 :hidden:
 
 Quick reference <quickref>
+Options <options>
 Results <results>
 uc-chped
 examples/modelling

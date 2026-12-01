@@ -34,14 +34,17 @@ Arguments:
 Options:
   --time-limit SECS     Maximum solve time in seconds (default: 10.0)
   --seed INT            Random seed for reproducibility (default: 42)
-  --lns FRACTION        Enable LNS with destroy fraction, e.g. 0.3
+  --lns FRACTION        LNS destroy fraction, e.g. 0.3 (default: off)
   --lns-interval INT    LNS fires every N diversification kicks (default: 3)
-  --intensify           Enable float intensification hook
+  --intensify           Enable float intensification hook (default: off)
   --threads N           Number of search threads (default: 0 = one per core)
   --format human|jsonl  Output format (default: human)
-  --quiet               Suppress progress, print only final result
+  --quiet               Print only the final result, no progress (default: off)
   --help                Show this help message
   --version             Show version number
+
+Exit status:
+  0 when a feasible point is found, else 1 (also on a bad argument or model)
 """
 
 _INT_MIN = -(2**31)

@@ -51,4 +51,4 @@ target_link_libraries(my_app PRIVATE cbls::cbls)
 - **Silent: two `cbls` commands.** The pip-installed one and the CMake-installed one share a name; the first on `PATH` wins, and only the pip one reads MPS and `.nl`.
 - **Silent: a version range.** The library is static and 0.x: no source or ABI compatibility between releases.
 
-[Options](https://spoorendonk.dk/cbls/options.html) · [Results](results.md) · [Method](https://spoorendonk.dk/cbls/method.html) · [C++ reference](cpp.md) · [Python reference](https://spoorendonk.dk/cbls/autoapi/cbls/index.html) · all pages as text: <https://spoorendonk.dk/cbls/llms.txt>, <https://spoorendonk.dk/cbls/llms-full.txt>
+[Options](options.md) · [Results](results.md) · [Method](https://spoorendonk.dk/cbls/method.html) · [C++ reference](cpp.md) · [Python reference](https://spoorendonk.dk/cbls/autoapi/cbls/index.html) · all pages as text: <https://spoorendonk.dk/cbls/llms.txt>, <https://spoorendonk.dk/cbls/llms-full.txt>

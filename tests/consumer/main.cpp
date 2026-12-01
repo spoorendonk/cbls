@@ -1,5 +1,6 @@
-// A downstream program, built against cbls the two ways README's "Use from
-// C++" documents (tests/consumer/run.cmake). Exits nonzero on a wrong result.
+// A downstream program, built against cbls the two ways docs/quickref.md's
+// cmake block documents, find_package and FetchContent
+// (tests/consumer/run.cmake). Exits nonzero on a wrong result.
 #include <cbls/cbls.h>
 #include <cbls/io_nl.h>
 #include <cstdio>
