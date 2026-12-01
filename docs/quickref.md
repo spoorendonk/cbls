@@ -42,10 +42,10 @@ m.close()
 result = cbls.solve(m, time_limit=1, seed=42, threads=1)
 print(result.feasible, result.objective, result.value(x))
 
-# Load a file
+# Load a file, one loader per format
 model = cbls.load_model("examples/simple.cbls")
-model = cbls.mps_to_model(cbls.read_mps("a.mps.gz")).model
-model = cbls.nl_to_model(cbls.read_nl("a.nl")).model
+# model = cbls.mps_to_model(cbls.read_mps("a.mps.gz")).model
+# model = cbls.nl_to_model(cbls.read_nl("a.nl")).model
 ```
 
 ## C++
