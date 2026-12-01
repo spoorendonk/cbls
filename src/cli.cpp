@@ -125,7 +125,7 @@ struct CliOptions {
     // 0 = one worker per hardware thread: the portfolio shares incumbents and
     // restarts stalled workers from them, so the default uses the machine.
     // `--threads 1` gives a single-threaded,
-    // exactly reproducible run (docs/profiling.md).
+    // exactly reproducible run (dev/profiling.md).
     int n_threads = 0;
 };
 

@@ -16,7 +16,7 @@ namespace {
 // Node budget for the `UpConePartials` pass (#207, #249): none. One forward pass over v's
 // up-cone gives every G_v row's and the objective's slope, equal to `compute_partial`'s up to
 // summation order on finite paths (both skip zero edges, `add_chain_term`), at about one probe's
-// cost (cost argument: docs/architecture.md, "Per-variable cost"). Where it loses (a dense
+// cost (cost argument: dev/architecture.md, "Per-variable cost"). Where it loses (a dense
 // objective in few variables) one `compute_all_partials(objective)` per sweep would be n times
 // cheaper but goes stale after each committed move of a nonlinear objective, so there is nothing
 // cheaper to fall back to past a budget.

@@ -402,7 +402,7 @@ cannot make a linear row eligible when that row is not a comparison node.
 
 ## Reproduce
 
-**Patch.** `docs/benchmarks/linear-jump-pingpong.patch` applies to `c09a8ca`
+**Patch.** `dev/linear-jump-pingpong.patch` applies to `c09a8ca`
 with `git apply`. It adds four things, with no change to the search:
 
 - the counters (`pp178::Stats`);

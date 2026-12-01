@@ -11,22 +11,37 @@
 <!-- wcp-declined: a66bab4a00b4 This Document Carries A Provenance Line -->
 <!-- wcp-declined: 527ae62c7a65 Running wcp -->
 <!-- wcp-declined: 2b4541d688e6 Commit Messages -->
+## Quick reference
+
+```bash
+uv sync --extra dev --extra benchmarks
+cmake -B build -DCBLS_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
+cmake --build build -j4                  # build/cbls; package build/python/cbls
+build/cbls examples/simple.cbls --time-limit 1 --quiet  # Objective:  12.500000
+PYTHONPATH=build/python .venv/bin/python -m cbls examples/simple.cbls --time-limit 1 --quiet
+.venv/bin/pytest tests/python/test_readme_results.py -q  # benchmark smoke
+.venv/bin/sphinx-build -W -b html docs build/docs/html  # doxygen on PATH
+```
+
+- Local gate: the fences in **Build & Test**, as pre-push runs them.
+- Results: committed rows in `benchmarks/instances/*/`; README table:
+  `.venv/bin/python benchmarks/readme_results.py --check README.md` (`--write`).
+
 # Project: cbls
 
-CBLS = constraint-based local search: ViolationLS (Davies et al., CPAIOR 2024)
-over an expression DAG. Generalised Feasibility Jump with GLS weights drives
-feasibility, the objective is folded in as `obj <= bound`, an inner solver
-polishes floats, perturbation/LNS diversify. C++17 core, nanobind bindings.
+Constraint-based local search: ViolationLS (Davies et al., CPAIOR 2024) over an
+expression DAG; Feasibility Jump with GLS weights for feasibility, the objective
+as `obj <= bound`, an inner float solver, perturbation/LNS. C++17, nanobind.
 
-What every session needs; the rest is read on demand:
+Read on demand:
 
 | Read | When |
 |---|---|
-| `docs/architecture.md` (its **Source Map** first) | engine internals: pipeline, files, defaults, extension points, build targets |
-| `docs/git-hooks.md` | a hook refuses; editing a hook, `.clang-tidy` or the Python gate; review receipts; wcp's files |
-| `docs/development.md` | why the fences look as they do, venv setup, the six pinned test counts, the docs site, git workflow, agent-team runs, writing issues |
-| `docs/measuring.md` | any timing, A/B, published number or table |
-| `docs/profiling.md` | heap/CPU profiling, sanitizers |
+| `dev/architecture.md` (its **Source Map** first) | engine internals: pipeline, files, defaults, extension points, build targets |
+| `dev/git-hooks.md` | a hook refuses; editing a hook, `.clang-tidy` or the Python gate; review receipts; wcp's files |
+| `dev/development.md` | why the fences look as they do, venv setup, the six pinned test counts, the docs site, git workflow, agent-team runs, writing issues |
+| `dev/measuring.md` | any timing, A/B, published number or table |
+| `dev/profiling.md` | heap/CPU profiling, sanitizers |
 | `docs/benchmarks/README.md` | benchmark layout, priority rationale, structured-variable evidence, benchmark workflow, retiring one |
 | `benchmarks/common/README.md` | shared runner headers and driver package |
 
@@ -47,7 +62,7 @@ whichever tool produces it.
 
 - **C++17.** No `std::expected`, concepts or ranges.
 - Google-based style via `.clang-format` and `.clang-tidy`, both **pinned
-  wheels in `.venv/`** (`clang-format`/`clang-tidy` 22.1.8), not system tools.
+  wheels in `.venv/`** (`pyproject.toml`), not system tools.
 - Naming (encoded in `.clang-tidy`): functions, locals, parameters
   `lower_case`; private members trailing `_`; constants `kCamelCase`; classes
   `CamelCase`; namespaces `lower_case`. Exceptions: `Model::Bool/Int/Float/List/Set/Constant`;
@@ -68,15 +83,14 @@ whichever tool produces it.
 - pre-commit gates the **whole tree**. The only mypy exclusion is `^build/`;
   never widen it. Naming waivers are per file and per rule in
   `[tool.ruff.lint.per-file-ignores]` (published-formulation symbols); a new
-  one needs the same justification. History: `docs/git-hooks.md`.
+  one needs the same justification. History: `dev/git-hooks.md`.
 - Never run `python`/`pytest`/`mypy` outside `.venv/bin/`; change the venv with
   `uv sync`, not `pip`.
 
 ## nanobind Bindings
 
 - One `NB_MODULE(_cbls_core, ...)` in `python/bindings.cpp`, built by
-  `nanobind_add_module` in `python/CMakeLists.txt` under `CBLS_BUILD_PYTHON`.
-  No binding glue in `src/`; a new binding source must join that call.
+  `nanobind_add_module` in `python/CMakeLists.txt`. No binding glue in `src/`; a new binding source must join that call.
 - Python names `snake_case`, `nb::arg("name")`. nanobind owns by default;
   `rv_policy::reference` only when C++ owns and outlives; no raw pointers
   without a lifetime annotation; prefer value or `shared_ptr`, document
@@ -106,7 +120,7 @@ whichever tool produces it.
 - Pass terse flags yourself: `ctest --progress`, pytest `--tb=short -q`.
 - `ctest -LE slow` is the fast loop (run it before committing; no hook does);
   `ctest` runs everything. Tag `[timing]` only for a concrete reason.
-- **Test counts are hard-coded in six places** (`docs/development.md`, **Fast
+- **Test counts are hard-coded in six places** (`dev/development.md`, **Fast
   vs. slow tests**). Any roster change updates all six in the same commit,
   re-derived from `ctest -N` / `pytest --collect-only`.
 
@@ -118,12 +132,10 @@ target (library, CLI, examples, benchmark runners) in the root
 
 ## Git Hooks
 
-`.githooks/` (tracked; `cmake -B build` sets `core.hooksPath`). `pre-commit`
-checks, never rewrites: ruff, mypy, clang-format over the tree; runs no tests.
-`commit-msg`: Conventional Commits, subject ≤72, no `fixup!`/`squash!`.
-`pre-push`: no merge commits on main, review receipt required, then the
-`clean`/`build`/`test` fences below as local CI, the only gate (Actions: docs
-only). Internals: `docs/git-hooks.md`.
+`.githooks/` (tracked; `cmake -B build` sets `core.hooksPath`): `pre-commit`
+checks ruff, mypy, clang-format, runs no tests; `commit-msg` refuses
+`fixup!`/`squash!`; `pre-push` refuses merge commits on main and a missing
+receipt, then runs the fences below, the only gate. Internals: `dev/git-hooks.md`.
 
 **Checked by hand before every push** (no hook does): zero
 clang-tidy warnings (`.venv/bin/clang-tidy -p build <changed files>`) and zero
@@ -133,7 +145,7 @@ first-party compiler warnings in the build log.
   `.clang-tidy`'s disabled list or tune an option to silence it.
 - `NOLINT` only as `NOLINTNEXTLINE(readability-function-cognitive-complexity)`
   with the reason at the site (see **Complexity**), plus one pre-existing
-  `bugprone-float-loop-counter`; all five are listed in `docs/git-hooks.md`.
+  `bugprone-float-loop-counter`; all five are listed in `dev/git-hooks.md`.
 - No `-Werror`, `-w` or `-Wno-*` on first-party targets. Never add `default:`
   to a `NodeOp` switch.
 - **Never `--no-verify`** unless explicitly asked. Fix the cause.
@@ -143,7 +155,7 @@ first-party compiler warnings in the build log.
 
 Trunk-based, linear history: commit to `main`, push when gates pass. A
 feature branch is optional, cut from an up-to-date `main` (never from another
-feature branch, except serialized parallel issues: `docs/development.md`),
+feature branch, except serialized parallel issues: `dev/development.md`),
 short-lived, landed by rebase or squash. After a push, close each issue it resolved
 (`gh issue close N -c "..."`) and delete any branch used.
 
@@ -161,8 +173,8 @@ between them → record the receipt on a clean tree, push, close. A real
 finding left after round two, or out of scope, becomes its own issue. File
 only what has a concrete failure scenario or a missing acceptance
 criterion; fix or drop nits. Agent-team and parallel runs:
-`docs/development.md`; no subagent returns unreviewed work and no
-orchestrator merges it (`docs/git-hooks.md`, **Agent Self-Review**). If `wcp`
+`dev/development.md`; no subagent returns unreviewed work and no
+orchestrator merges it (`dev/git-hooks.md`, **Agent Self-Review**). If `wcp`
 is not on PATH, say so; don't install it unasked.
 
 A hygiene goal (`wcp hygiene`) is worked from its note: findings become issue
@@ -182,7 +194,7 @@ git push --atomic origin HEAD "refs/reviews/$(git rev-parse HEAD)"
 
 A new commit needs its own receipt. The fix after round two is confirmed by
 that round's reviewer (`git show <sha>` against its findings), not reviewed
-again. Meaning and limits: `docs/git-hooks.md`.
+again. Meaning and limits: `dev/git-hooks.md`.
 
 ## Plan Adherence
 
@@ -217,12 +229,10 @@ above it and add `NOLINTNEXTLINE(readability-function-cognitive-complexity)`.
 ## Build & Test
 
 Builds, ctest, clang-tidy and pushes run under the machine lock
-(`xk lock -- CMD`) with at most 4 jobs (group rules). The fences below are
-what pre-push runs; `$(nproc)` counts the CPUs the push inherits. Only on a
-host that does not pin pushes to at most 4 CPUs (`wcp build` does), set
-`git config hooks.localCiCpus 0-3` (`docs/git-hooks.md`). By hand:
-`xk lock -- taskset -c 0-3 sh -c '…'`.
-Why they look this way: `docs/development.md`.
+(`xk lock -- CMD`) with at most 4 jobs (group rules). pre-push runs the fences
+below on the CPUs it inherits; on a host that does not pin pushes to at most 4
+(`wcp build` does), set `hooks.localCiCpus` (`dev/git-hooks.md`). By hand:
+`xk lock -- taskset -c 0-3 sh -c '…'`. Why: `dev/development.md`.
 
 ```clean
 rm -rf build
@@ -236,18 +246,13 @@ py="$PWD/.venv/bin/python"; [ -x "$py" ] || py=$(command -v python); cmake -B bu
 ctest --test-dir build --output-on-failure -j$(nproc) && (py="$PWD/.venv/bin/python"; [ -x "$py" ] || py=$(command -v python); CBLS_REQUIRE_BINDINGS=1 CBLS_REQUIRE_BENCHMARKS=1 "$py" -m pytest --tb=short -q || [ $? -eq 5 ])
 ```
 
-- No `-DCMAKE_BUILD_TYPE`: `CMakeLists.txt` defaults to Release. An existing
-  `build/` keeps its first build type and `CBLS_SANITIZE`/`CBLS_PROFILE`.
-- A full clone makes its own venv, never a symlink to another checkout's:
-  `uv sync --extra dev --extra benchmarks` (the test fence needs
-  `benchmarks`). Only a subagent worktree under this checkout symlinks
-  the checkout's `.venv`, and removes it after.
-- Single tests: `ctest --test-dir build -R "name_substring"`;
-  `.venv/bin/pytest tests/python/test_foo.py::test_bar -x`.
+- No `-DCMAKE_BUILD_TYPE` (Release by default; `dev/development.md`).
+- A full clone makes its own venv (Quick reference); only a subagent worktree
+  under this checkout symlinks the checkout's `.venv`, and removes it after.
 
 ## Measuring and testing engine changes
 
-Full rules: `docs/measuring.md`.
+Full rules: `dev/measuring.md`.
 
 - **A regression test must be shown red before the fix**: revert only the
   production change in a throwaway copy; watch it fail.
@@ -260,8 +265,7 @@ Full rules: `docs/measuring.md`.
   writes a temp path, renames.
 - **A search-trajectory change invalidates every published table**: record the
   engine commit with any regenerated result. Test-checked: the README results
-  table (MIPfeas, MINLPLib, UC-CHPED; `benchmarks/readme_results.py --check`)
-  and MINLPLib's tables.
+  table (Quick reference) and MINLPLib's tables.
 - Reference values (best-known, optimal) are derived once, pinned;
   engine-vs-engine comparisons are regenerated, not defended.
 
@@ -277,7 +281,7 @@ Comparative benchmarks, worked top down:
 
 - **Comparison solvers run at their defaults**, CP-SAT too (not `fj`+`ls`
   only); differences are recorded per row, not evened out (Simon, 2026-11-01,
-  [#87](https://github.com/spoorendonk/cbls/issues/87#issuecomment-6558356494)).
+  #87).
   Never Xpress, Gurobi or CPLEX.
 - A comparative quality claim needs terms CP-SAT cannot express (transcendental
   or non-convex continuous). Nothing outside the table is comparative.
@@ -300,4 +304,4 @@ follow-ups; fix them inline or leave them.
 
 When a better instruction would have prevented a mistake, fix this file in the
 same commit. Keep it under 15 KiB (15360 bytes): reference material goes to
-`docs/`, with a pointer here. Leave the provenance lines at the top in place.
+`dev/`, with a pointer here. Leave the provenance lines at the top in place.

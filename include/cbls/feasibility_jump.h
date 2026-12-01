@@ -115,7 +115,7 @@ void gls_update_weights(ViolationManager& vm, double rho,
 // Equal to the eager form to rounding (bit-identical at rho = 1, s = 1), as in
 // CP-SAT's violation_ls, but trajectories differ: eager left cached scores
 // stale (#175). Cached scores stay exact in the scaled space across a decay
-// (docs/architecture.md).
+// (dev/architecture.md).
 //
 // Scale-free readers: FJ's GLS loop only compares weighted sums with each
 // other or 0, so it reads w' directly. `active()` reads w' > 0 (s > 0).

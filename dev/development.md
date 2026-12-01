@@ -23,7 +23,11 @@ and tests pass there, with the tests that cannot hold off Linux skipped
 ([Off Linux](#off-linux-macos)).
 
 The build type defaults to `Release`; pass `-DCMAKE_BUILD_TYPE=Debug` to override
-it. Install `ccache` and CMake uses it as a compiler launcher automatically.
+it. An existing `build/` keeps its first build type and `CBLS_SANITIZE`/`CBLS_PROFILE`.
+Install `ccache` and CMake uses it as a compiler launcher automatically.
+
+Single tests: `ctest --test-dir build -R "name_substring"`;
+`.venv/bin/pytest tests/python/test_foo.py::test_bar -x`.
 
 Two off-by-default measurement builds, each into its own directory:
 `-DCBLS_PROFILE=ON` adds symbols and frame pointers on top of Release, and
@@ -218,7 +222,7 @@ agree:
 3. **Building from source** above, the `ctest` line,
 4. the `.venv/bin/pytest` line there for the Python side (1980 tests, 362
    of them binding tests, echoed in prose by `pyproject.toml`),
-5. the `-LE slow` guidance and the ~25s/~490s figures in `docs/profiling.md`.
+5. the `-LE slow` guidance and the ~25s/~490s figures in `dev/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
    named commit**, not a current count — it says so inline. Leave it alone
    apart from the parenthetical restating the current fast-set size.
@@ -284,11 +288,10 @@ from `python/cbls/` and the committed `_cbls_core.pyi`, so nothing is
 compiled). It also writes `llms.txt` and `llms-full.txt`. The UC-CHPED
 application page, `docs/uc-chped.md`, summarises and links the results tables
 and says how to run the runner; `tests/python/test_docs_uc_chped.py` runs its
-`bash` blocks as written, but checks the build block rather than run it. The
-other files in
-`docs/` are for working on cbls: `exclude_patterns` keeps them off the site,
-so a site page or the README links them by absolute GitHub URL, as it does any
-other repository file. Build it with `doxygen` on PATH:
+`bash` blocks as written, but checks the build block rather than run it.
+Contributor notes live in `dev/`, off the site (the few left in `docs/` are
+kept off it by `exclude_patterns`), so a site page or the README links them by
+absolute GitHub URL, as it does any other repository file. Build it with `doxygen` on PATH:
 
 ```bash
 uv run --only-group docs sphinx-build -W -b html docs build/docs/html
@@ -312,12 +315,13 @@ tag deploys only because the `github-pages` environment has a `v*` tag rule
 beside its default-branch one (set when Pages was enabled, #466); without it
 GitHub refuses the deploy. The sidebar and `llms.txt`
 name the version from `git describe` over the release tags: the tag, or
-`main (after v0.1.0, abc1234)`, or `main (abc1234)` before the first tag.
+`v0.1.0+ (abc1234)` off it, or `0.1.0+ (abc1234)` (pyproject's version)
+before the first tag.
 
 The site's figures are committed files in `docs/figures/`, each drawn by a script
 there that the docs build does not run. `make_method.py` draws the README's and
 landing page's method figure (the expression DAG and the search loop, checked
-against **Main Loop** in `docs/architecture.md`) and the favicon, from no solve:
+against **Main Loop** in `dev/architecture.md`) and the favicon, from no solve:
 redraw them after a change to that loop's default path. `make_schedule.py` draws
 the UC-CHPED page's figure, the sidebar logo, and `schedule-card.png`, the
 1200×627 image of the Open Graph tags (`sphinxext-opengraph`) that gives a link
@@ -391,7 +395,7 @@ When the user brings multiple gh issues to work on at once:
    `isolation: "worktree"`). Pass each subagent its gh issue number, its
    worktree path, and any plan file path.
 4. **One cold reviewer per issue**, at most two rounds, per the Agent
-   Self-Review rule (`docs/git-hooks.md`) — a different agent from the implementer. Subagents
+   Self-Review rule (`dev/git-hooks.md`) — a different agent from the implementer. Subagents
    commit locally in their worktree and **do not push, merge, or touch another
    branch** — worktrees share `.git`, so the orchestrator sees their commits via
    `git log <branch>` with no network round-trip.
@@ -431,7 +435,7 @@ leaves out.
   only `clang-diagnostic-*`: the directory runs no registered check and
   clang-tidy exits 1 with `Error: no checks enabled.` Verify an edit to either
   `.clang-tidy` with `cd src/io && ../../.venv/bin/clang-tidy --dump-config`.
-  Like the root file's folded-scalar hazard (`docs/git-hooks.md`), it fails
+  Like the root file's folded-scalar hazard (`dev/git-hooks.md`), it fails
   open.
 - **Validate Python-supplied indices where they are handed over.** The hot
   paths index by constraint or variable id without bounds tests, and Python

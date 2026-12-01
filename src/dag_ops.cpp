@@ -172,7 +172,7 @@ struct DirtyFlagGuard {
 // Incremental Sum (#177, #188)
 // ---------------------------------------------------------------------------
 //
-// Rules, exactness and containment: docs/architecture.md, "Incremental Sum". Here:
+// Rules, exactness and containment: dev/architecture.md, "Incremental Sum". Here:
 //
 // `commit_scalar_move` moves each incremental Sum by its terms' changes: a variable term's
 // from the caller's old value, a node term's from its value just before the walk rewrote it.

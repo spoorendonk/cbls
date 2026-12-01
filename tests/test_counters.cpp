@@ -190,7 +190,7 @@ TEST_CASE("the inner solver is counted but not timed without a clock", "[counter
     // run, because that is the regime the tests and the determinism claim live
     // in. The SECONDS have to stay zero there, because filling them would mean
     // the loop reads a clock on a run documented to read none -- see
-    // SearchCounters::inner_solver_seconds and docs/architecture.md.
+    // SearchCounters::inner_solver_seconds and dev/architecture.md.
     SearchConfig config;
     config.max_iterations = 5000;
     config.batch_iterations = 100;

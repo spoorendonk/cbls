@@ -12,7 +12,7 @@
 // The floors sit 5-10x below the measured rate on purpose. The target is an
 // order-of-magnitude collapse (an O(n) scan become O(n^2), a cache that stopped
 // caching); a floor close to the observed rate catches machine variance and
-// gets disabled. If one fires, something structural broke; docs/profiling.md
+// gets disabled. If one fires, something structural broke; dev/profiling.md
 // attributes where the time went.
 //
 // NOT COVERED: they measure the FJ inner loop. A 10x regression confined to
@@ -111,7 +111,7 @@ constexpr double kBudgetSeconds = 1.0;
 
 // THE FLOORS ARE RELEASE-ONLY. The table was measured at -O3; an unoptimized
 // build runs 5-8x slower (a Debug `ctest -j12` puts UC at ~2000 it/s against a
-// floor of 2500). Debug is a supported override (docs/development.md), so
+// floor of 2500). Debug is a supported override (dev/development.md), so
 // these skip there, reported via the SKIP_RETURN_CODE 4 set on all three in
 // tests/CMakeLists.txt; pre-push builds Release. A regression only seen
 // unoptimized is deliberately out of scope: the published configuration is the

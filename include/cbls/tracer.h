@@ -37,7 +37,7 @@ const char* kick_kind_name(KickKind kind);
 ///
 /// Attaching a tracer adds clock reads (one per new best, two per
 /// inner-solver call), even on an iteration-budgeted run (`time_limit <= 0`,
-/// no callback) whose loop otherwise reads none (`docs/architecture.md`); the
+/// no callback) whose loop otherwise reads none (`dev/architecture.md`); the
 /// trajectory is unchanged, but iteration throughput pays for them.
 ///
 /// A throwing method propagates out of `solve()` like a raising

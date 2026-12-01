@@ -17,7 +17,7 @@ class NeighbourList;
 ///
 /// POSITIONS RATHER THAN A WHOLE VECTOR: a whole-vector candidate costs AT
 /// LEAST two heap allocations and three O(n) copies per candidate SCORED for a
-/// move touching two positions (the floor docs/architecture.md and
+/// move touching two positions (the floor dev/architecture.md and
 /// docs/benchmarks/README.md also state; the three must agree). Every kind but
 /// `Replace` edits the existing vector in place. An allocation-count
 /// argument, true on any machine and n, that makes a larger candidate sample

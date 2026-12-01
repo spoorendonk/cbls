@@ -260,7 +260,7 @@ constexpr double kObjStepGrow = 2.0;
 constexpr double kLnsRepairCap = 2.0;
 
 // The ViolationLS outer loop: shared state, and one method per step of
-// docs/architecture.md's "Main Loop".
+// dev/architecture.md's "Main Loop".
 class ViolationLSLoop {
 public:
     ViolationLSLoop(Model& model, ViolationManager& vm, RNG& rng, FeasibilityJump& fj,
@@ -449,7 +449,7 @@ private:
     }
     // `objective` is what share() was given, so both report the #100 witness as
     // +inf. The clock is read only with a tracer attached (determinism note in
-    // docs/architecture.md).
+    // dev/architecture.md).
     void trace_new_best(double objective) {
         if (tracer_ != nullptr) {
             tracer_->new_best(objective, elapsed());
@@ -1209,7 +1209,7 @@ bool ViolationLSLoop::polish_and_record(double batch_violation, bool& resync) {
 void ViolationLSLoop::run_hook() {
     ++counters_.inner_solver_calls;
     // An iteration-budgeted run reads no clock at all (#169, the determinism
-    // note in docs/architecture.md), so inner_solver_seconds reads 0.0 there.
+    // note in dev/architecture.md), so inner_solver_seconds reads 0.0 there.
     // An attached tracer widens the gate: Tracer::hook carries the duration.
     const bool time_the_hook = has_deadline_ || tracer_ != nullptr;
     const auto hook_started =

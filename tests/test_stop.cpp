@@ -133,7 +133,7 @@ TEST_CASE("an attached but unraised stop leaves the run to its own budgets", "[s
 }
 
 TEST_CASE("an attached stop is not a budget", "[stop]") {
-    // Documented on `StopRef::attached()` and in docs/architecture.md, and worth
+    // Documented on `StopRef::attached()` and in dev/architecture.md, and worth
     // pinning because "run until the host cancels me" is the first thing a host
     // tries: with neither a wall clock nor an iteration limit the run returns at
     // once with NoBudget, attached stop or not. Treating an attachment as a budget

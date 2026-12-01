@@ -30,7 +30,7 @@ results/
 # machine that generated it (issue #139).
 !benchmarks/mipfeas/testdata/results/
 
-# Profiling artifacts. docs/profiling.md says to run these in a scratch
+# Profiling artifacts. dev/profiling.md says to run these in a scratch
 # directory; this is the backstop for when one lands here anyway.
 perf.data
 perf.data.old

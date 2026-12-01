@@ -212,7 +212,7 @@ bool apply_random_structural_move(Model& model, int32_t var_id, RNG& rng) {
 // (LinearJumpScorer), else one weighted_violation_delta (two delta_evaluate passes); the JumpTable
 // cache amortises either across the GLS loop. Scoring stays per candidate: a closed-form argmin
 // over a linear column (OR-Tools' ComputeLinearJump) picks from a different candidate set, a
-// different algorithm rather than a cheaper evaluation of this one (docs/architecture.md).
+// different algorithm rather than a cheaper evaluation of this one (dev/architecture.md).
 //
 // Bounds are read as doubles through `domain_window` (#114), so nothing overflows and an unbounded
 // Int gets candidates instead of freezing. A finite integral bound within +/-2^53 passes through
@@ -386,7 +386,7 @@ bool float_jump_candidates(Model& model, int32_t var_id, const Variable& var, do
 //
 // Ceil, Floor, Round and Element are piecewise constant, so neither a Newton step nor the Int grid
 // knows where they change; their breakpoints (integers, half-integers, index values) mapped back
-// through the argument u(v) are v's candidates, as tabled in docs/architecture.md. A candidate is
+// through the argument u(v) are v's candidates, as tabled in dev/architecture.md. A candidate is
 // only a PROPOSAL: `consider` scores each exactly, so the map decides where candidates land,
 // never whether a jump is scored right.
 //
@@ -1814,7 +1814,7 @@ void FeasibilityJump::update_var(int32_t var_id) {
     }
 }
 
-// ---- The inert objective row (#210); overview in docs/architecture.md ----
+// ---- The inert objective row (#210); overview in dev/architecture.md ----
 //
 // The folded `obj <= bound` row spans every objective column, so walking it on each move of an
 // objective variable (an invalidate per column in update_var, a Q' re-queue per column on a
@@ -1920,7 +1920,7 @@ bool FeasibilityJump::objective_row_inert(double before, double after) {
     return clear(before) && clear(after);
 }
 
-// ---- The incremental Sums' drift (#188); the design is in docs/architecture.md ----
+// ---- The incremental Sums' drift (#188); the design is in dev/architecture.md ----
 //
 // An inexact commit (commit_scalar_move) leaves an incremental Sum, and a row reading it directly
 // (classify_incremental_sums), off the real sum of its terms by at most its drift bound. FJ must

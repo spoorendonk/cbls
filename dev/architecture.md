@@ -91,7 +91,7 @@ A one-screen map of the pipeline, its files, the extension points, build targets
 
 ### Key extension points
 
-- **`InnerSolverHook`** — subclass for a problem-specific solver run on the search's points; `FloatIntensifyHook` (`include/cbls/inner_solver.h`) is the generic reference, and the header states the contract. Called after every real-feasible batch, and with `wants_infeasible()` (opt-in) after every other batch too, so a hook may repair; a result is recorded only if real-feasible (`ViolationManager::max_real_violation()`). Its `solve()` gets a `StopRef stop` and **must** poll it if its work can outlast the budget, and return leaving every committed value delta-evaluated: the call cannot be pre-empted. How to write and pass one, with the UC hook as the worked example: [`docs/inner-solver-hooks.md`](inner-solver-hooks.md).
+- **`InnerSolverHook`** — subclass for a problem-specific solver run on the search's points; `FloatIntensifyHook` (`include/cbls/inner_solver.h`) is the generic reference, and the header states the contract. Called after every real-feasible batch, and with `wants_infeasible()` (opt-in) after every other batch too, so a hook may repair; a result is recorded only if real-feasible (`ViolationManager::max_real_violation()`). Its `solve()` gets a `StopRef stop` and **must** poll it if its work can outlast the budget, and return leaving every committed value delta-evaluated: the call cannot be pre-empted. How to write and pass one, with the UC hook as the worked example: [`docs/inner-solver-hooks.md`](../docs/inner-solver-hooks.md).
 - **New operations** — add to `NodeOp` in `dag.h`, implement `evaluate()` in `dag.cpp`, `local_derivative()` for AD, and `delta_evaluate` support in `dag_ops.cpp`.
 
 ### Build targets
@@ -336,7 +336,7 @@ differences of its changed terms instead of re-summing it.
     can grow between re-groundings, not a value shown to be better than the
     alternatives: a pre-registered rule picked it on held-out instances, where
     it cost 0.67% of throughput against never re-summing
-    (`docs/benchmarks/incremental-sum-drift.md`).
+    (`dev/incremental-sum-drift.md`).
   - A walk that does not know the old values (Novelty Jump's legs, the inner
     solver's multi-variable pass, the structural batch) re-sums plainly and leaves the Sum
     untracked. So does `full_evaluate`. The next commit then re-sums it,
@@ -371,7 +371,7 @@ exact real arithmetic.
 
 The design's choices (an exact re-sum bound, no margin factor) and its
 measurements (the throughput A/B, the MINLPLib no-regression checks) are in
-`docs/benchmarks/incremental-sum-drift.md`.
+`dev/incremental-sum-drift.md`.
 
 ### Reverse-Mode Automatic Differentiation
 
@@ -827,7 +827,7 @@ with no feasibility or objective loss). The batch API bounds such a cycle, but
 `gls()`/`run()` has no progress exit: the LNS repair and Python's
 `fj_nl_initialize` end one only at their iteration or time caps, and a default
 `FeasibilityJump::run()` has neither. Measurements:
-`docs/benchmarks/linear-jump-pingpong.md`.
+`dev/linear-jump-pingpong.md`.
 
 **The stagnation-gated escape probe.** Every candidate above is either
 a Newton step, which vanishes with the gradient, or a constant derived from the

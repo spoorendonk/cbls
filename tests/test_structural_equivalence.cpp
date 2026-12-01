@@ -31,7 +31,7 @@
 // with the repository's own build -- **GCC/libstdc++ on x86-64 at Release**,
 // which is what `CMakeLists.txt` defaults to and what every gate builds. So on
 // a different compiler or standard library, or in a `build/` that was first
-// configured `Debug` or with `CBLS_SANITIZE` (CLAUDE.md warns that a build
+// configured `Debug` or with `CBLS_SANITIZE` (dev/development.md warns that a build
 // directory keeps whatever type it was first given), a mismatch is the
 // TOOLCHAIN and not the engine. Check `CMAKE_BUILD_TYPE` in
 // `build/CMakeCache.txt` before believing one.

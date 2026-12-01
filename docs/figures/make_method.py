@@ -6,7 +6,7 @@ Run it from the repository root; it needs no build and no solve:
 
 It writes, next to itself, `method-light.svg` and `method-dark.svg` (the README's
 and the landing page's figure, one per colour mode: README's first model as an
-expression DAG, and the search loop of docs/architecture.md's Main Loop), and
+expression DAG, and the search loop of dev/architecture.md's Main Loop), and
 `favicon.svg` (a DAG of four nodes). The loop shows the default path and marks
 what a solve runs only when asked; update it when that path changes.
 """
@@ -185,15 +185,18 @@ def loop_panel(pal: Palette, muted: str) -> list[str]:
 
 
 def draw_favicon(color: str) -> str:
-    """A diamond DAG: one variable, two nodes that share it, one root."""
-    top, left, right, bottom = (32.0, 10.0), (12.0, 32.0), (52.0, 32.0), (32.0, 54.0)
+    """A diamond DAG: one variable, two nodes that share it, one root.
+
+    Strokes of 2.5 px and nodes of 5 px at 16 px keep the tab icon legible.
+    """
+    top, left, right, bottom = (32.0, 11.0), (11.0, 32.0), (53.0, 32.0), (32.0, 53.0)
     body = [
         f'<line x1="{a[0]:g}" y1="{a[1]:g}" x2="{b[0]:g}" y2="{b[1]:g}" stroke="{color}" '
-        'stroke-width="6" stroke-linecap="round"/>'
+        'stroke-width="10" stroke-linecap="round"/>'
         for a, b in ((bottom, left), (bottom, right), (left, top), (right, top))
     ]
     body += [
-        f'<circle cx="{x:g}" cy="{y:g}" r="9" fill="{color}"/>'
+        f'<circle cx="{x:g}" cy="{y:g}" r="10.5" fill="{color}"/>'
         for x, y in (top, left, right, bottom)
     ]
     return svg(64, 64, "cbls", body)

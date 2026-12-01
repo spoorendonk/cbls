@@ -1,6 +1,6 @@
 """Sphinx configuration for the cbls documentation site (#466).
 
-Build it from the repository root (docs/development.md, Documentation site):
+Build it from the repository root (dev/development.md, Documentation site):
 
     uv run --only-group docs sphinx-build -W -b html docs build/docs/html
 
@@ -16,6 +16,7 @@ import re
 import shutil
 import struct
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -27,14 +28,14 @@ ROOT = Path(__file__).resolve().parent.parent
 def _describe() -> str:
     """The version the site is built from, for the sidebar and llms.txt.
 
-    A tag deploy names its tag (v0.2.0); a build from main names the tag it
-    follows and its commit: main (after v0.1.0, abc1234), or main (abc1234)
-    before the first tag. The docs workflow checks out the full history, without
-    which git knows no tags. With no git, CMakeLists.txt's project(VERSION).
+    On a tag the tag (v0.2.0); off one the last tag, `+` and the 7-character
+    short hash (v0.2.0+ (ef3532a)); before the first tag pyproject.toml's version in its
+    place (0.1.0+ (ef3532a)), and that version alone without git. The docs
+    workflow checks out the full history, without which git knows no tags.
     """
     try:
         described = subprocess.run(
-            ["git", "describe", "--tags", "--match", "v[0-9]*", "--always"],
+            ["git", "describe", "--tags", "--match", "v[0-9]*", "--always", "--abbrev=7"],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -43,14 +44,11 @@ def _describe() -> str:
     except (OSError, subprocess.CalledProcessError):
         described = ""
     if after := re.fullmatch(r"(.+)-\d+-g([0-9a-f]+)", described):
-        return f"main (after {after[1]}, {after[2]})"
+        return f"{after[1]}+ ({after[2]})"
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     if re.fullmatch(r"[0-9a-f]+", described):  # no tag in the history
-        return f"main ({described})"
-    if described:
-        return described
-    cmake = (ROOT / "CMakeLists.txt").read_text()
-    found = re.search(r"project\(cbls VERSION ([0-9.]+)", cmake)
-    return f"v{found[1]}" if found else "unknown version"
+        return f"{project}+ ({described})"
+    return described or project
 
 
 # The one configure found, unless it has gone since: then PATH's.
@@ -113,13 +111,8 @@ extensions = [
 # The other files under docs/ are for working on cbls and are read on GitHub;
 # the pages link them by absolute URL.
 exclude_patterns = [
-    "architecture.md",
     "benchmarks/**",
-    "development.md",
-    "git-hooks.md",
     "inner-solver-hooks.md",
-    "measuring.md",
-    "profiling.md",
 ]
 
 html_theme = "furo"

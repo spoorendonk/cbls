@@ -1,5 +1,5 @@
 # Check contract for clang-tidy over the changed files, run by hand before a
-# push (CLAUDE.md, Git Hooks): no hook runs it now (docs/git-hooks.md).
+# push (CLAUDE.md, Git Hooks): no hook runs it now (dev/git-hooks.md).
 #
 # Owned by this repository, like its sibling .clang-format.
 #

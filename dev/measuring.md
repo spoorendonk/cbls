@@ -1,11 +1,11 @@
 # Measuring and testing engine changes
 
-The full rules; CLAUDE.md's `## Measuring and testing engine changes` is the short list. Profiling, heap attribution and sanitizer recipes are in `docs/profiling.md`.
+The full rules; CLAUDE.md's `## Measuring and testing engine changes` is the short list. Profiling, heap attribution and sanitizer recipes are in `dev/profiling.md`.
 
 ## Performance and measurement
 
 **Performance matters.** Most of our code is solvers — don't sacrifice perf
-for "clean code". `docs/profiling.md` is how to measure: heap attribution, CPU
+for "clean code". `dev/profiling.md` is how to measure: heap attribution, CPU
 profiling and the sanitizer build, with a dated tool-availability table naming
 the machine it was checked on. Numbers reached by subtracting two whole-program
 timings are not measurements.
@@ -47,12 +47,12 @@ cache entries too: a `build/` once configured with a sanitizer stays that way
 through every later flag-less `cmake -B build`. So
 for a timing comparison either check `CMAKE_BUILD_TYPE` and `CBLS_SANITIZE` in
 `build/CMakeCache.txt` or configure a fresh directory. The measurement recipes —
-heap attribution, CPU profiling, sanitizers — are in `docs/profiling.md`.
+heap attribution, CPU profiling, sanitizers — are in `dev/profiling.md`.
 
 **Read sub-second runs on CPU time, not wall time.** #188's MINLPLib timing
 check saw short runs land on a ~0.1 s wall-clock grid, attributed on one
 reproduction to the `timeout` wrapper. The grid turns small differences into
-whole steps (gear4 read as 1.50x) (`docs/benchmarks/incremental-sum-drift.md`).
+whole steps (gear4 read as 1.50x) (`dev/incremental-sum-drift.md`).
 Take CPU time (`/usr/bin/time`) alongside wall, or drop the wrapper for short
 runs. And a per-iteration regression with unchanged work can be code shape, not
 cost: #188's walk lost 14% on eg_all_s with the same per-walk cycle counts, and

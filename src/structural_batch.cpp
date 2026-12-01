@@ -356,7 +356,7 @@ bool StructuralBatch::take_best(Model& model, ViolationManager& vm, MoveGenerato
 // `baseline_` holds the per-row violations of the last ACCEPTED assignment, and a move is
 // judged by `weighted_delta_from` against it, not by differencing two `total_violation()`
 // readings: a kInfPenalty-clamped row swallows every real row (#118), and the incremental
-// total drifts by a last ulp that `- 1e-12` cannot filter above 2^14 (docs/architecture.md,
+// total drifts by a last ulp that `- 1e-12` cannot filter above 2^14 (dev/architecture.md,
 // "Structural Batch"). Per-row differencing cancels a clamped row exactly and gives an
 // unchanged row an exact 0.
 //

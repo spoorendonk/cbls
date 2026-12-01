@@ -144,7 +144,7 @@ CVRP data, not ahead of it; #201-#203 cite smoke runs and qualify. Don't reopen
 Adding a benchmark follows CLAUDE.md's **Working Through Issues** for the issue
 loop, review and pushing. The steps specific to a benchmark:
 
-0. **Plan first.** Read the benchmark's issue and `docs/architecture.md` (solver
+0. **Plan first.** Read the benchmark's issue and `dev/architecture.md` (solver
    internals), and check what already exists (data, reference solver, model
    code). Put the plan on the issue and wait for approval before implementing.
 
@@ -159,7 +159,7 @@ loop, review and pushing. The steps specific to a benchmark:
    formulation. Follow `benchmarks/minlplib/reference_solve.py`.
 
 3. **Collect best-known results** from papers and competitions, and pin them per
-   `docs/measuring.md`.
+   `dev/measuring.md`.
 
 4. **Implement the CBLS model.** `benchmarks/{name}/data.h` (structs and loaders),
    `benchmarks/{name}/{name}_model.h` (model builder, following
@@ -169,7 +169,7 @@ loop, review and pushing. The steps specific to a benchmark:
    benefits, never as benchmark-specific hacks.
 
 5. **Run the comparison** of CBLS against the reference solver and the best-known
-   results, per `docs/measuring.md`: objective, gap % and solve time.
+   results, per `dev/measuring.md`: objective, gap % and solve time.
 
 6. **Verify correctness** against the instance: every constraint satisfied,
    recomputed independently of the engine, and the objective compared with the
@@ -177,11 +177,11 @@ loop, review and pushing. The steps specific to a benchmark:
 
 ## Experiment records
 
-Engine experiments, not benchmarks, kept beside them:
+Engine experiments, not benchmarks, kept in `dev/`:
 
-- `incremental-sum-drift.md`: bounded-drift incremental `Sum`, pre-registration
+- `dev/incremental-sum-drift.md`: bounded-drift incremental `Sum`, pre-registration
   and record (#188).
-- `linear-jump-pingpong.md` and `linear-jump-pingpong.patch`: whether the
+- `dev/linear-jump-pingpong.md` and `.patch`: whether the
   closed-form jump scorer ping-pongs on Float plateaus (#178).
 - the `xk tune` study files (#261-#266), formerly `benchmarks/tune/`: in git
   history at `047f2d4c`.

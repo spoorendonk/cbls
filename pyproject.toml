@@ -72,7 +72,7 @@ dev = [
     #
     # Pinned exactly, for the same reason as the clang tools below and stated
     # once there: both are a HARD BLOCK at commit over the whole tree
-    # (docs/git-hooks.md), and both change their finding set and their
+    # (dev/git-hooks.md), and both change their finding set and their
     # formatter style between releases. Unpinned, "the gated files are at zero"
     # silently means "at zero on whichever version this checkout resolved", and
     # a fresh clone six months from now goes red with no code change. Bump them

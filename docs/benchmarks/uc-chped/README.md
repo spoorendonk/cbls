@@ -207,7 +207,7 @@ objective row `obj <= bound`, whose fuel-cost body is nonlinear and always
 weighted in `solve()`. So the batch API scores every uc-chped candidate with the
 DAG probe; only the `run()` path — the runner's 200-iteration warm start and the
 LNS repair — takes the closed form, on a small share of its prepares
-(`docs/benchmarks/linear-jump-pingpong.md`, #190 addendum). The before/after
+(`dev/linear-jump-pingpong.md`, #190 addendum). The before/after
 measurement, on the pre-#193 instances, is on #190.
 
 ## Reference Solver

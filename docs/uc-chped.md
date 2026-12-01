@@ -98,7 +98,7 @@ an `if_then_else` over a `max` of the past commitments. The model is
 
 The runner is the `cbls_uc_chped` target. Build it from the repository root,
 with the build directory configured as in
-[Building from source](https://github.com/spoorendonk/cbls/blob/main/docs/development.md#building-from-source):
+[Building from source](https://github.com/spoorendonk/cbls/blob/main/dev/development.md#building-from-source):
 
 ```bash
 cmake --build build --target cbls_uc_chped
@@ -193,7 +193,7 @@ $c_u \leq d_u e_u^2 / 2$.
   its 0.00 gap there is measured against itself; the best known bounds table
   places it 7.3-7.8 % above, and 1.1-1.4 % above with the UC hook (#473).
 - Read each table at its engine commit: a search-trajectory change invalidates
-  every table ([docs/measuring.md](https://github.com/spoorendonk/cbls/blob/main/docs/measuring.md)).
+  every table ([dev/measuring.md](https://github.com/spoorendonk/cbls/blob/main/dev/measuring.md)).
   #442's cbls runs are at `2eb27278`, #257's at `02c78ad`, with the same `src/`
   and `include/`. Later commits have touched those directories, among them an
   opt-in hook call in the search (`ba131fa8`). #473's runs are at `037743a9`,

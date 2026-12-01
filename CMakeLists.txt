@@ -57,7 +57,7 @@ endif()
 # `cmake -B build`. pre-push builds in its own worktree, so it is unaffected,
 # but every by-hand `ctest` and clang-tidy run reads `build/`. Each therefore
 # wants its OWN build directory -- `build-asan/`, `build-profile/` -- and never
-# `build/`. `.gitignore` covers `build*/`. Recipes: docs/profiling.md.
+# `build/`. `.gitignore` covers `build*/`. Recipes: dev/profiling.md.
 #
 # Declared here rather than beside the CBLS_BUILD_* options at the bottom of
 # this file because add_compile_options()/add_link_options() reach only targets
@@ -216,7 +216,7 @@ FetchContent_MakeAvailable(json)
 # these flags) and a read of the build's own output (GCC's view -- at #171 GCC
 # reported two -Wrange-loop-construct that clang does not, so clang-tidy alone
 # is not enough). Since 2026-10-14 no hook runs either: both are checked by
-# hand before a push (docs/git-hooks.md). A compiler upgrade can add warnings
+# hand before a push (dev/git-hooks.md). A compiler upgrade can add warnings
 # to fix before a push -- never break a user's build.
 #
 # Only flags both compilers know belong here: clang-tidy parses this command

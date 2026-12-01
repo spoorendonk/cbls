@@ -8,7 +8,7 @@ directory, and the rows of MIPfeas and of the two SCIP comparisons on MINLPLib
 (#256, #306) are only there.
 
 **Read each table at its engine commit.** A search-trajectory change
-invalidates every table ([measuring.md](https://github.com/spoorendonk/cbls/blob/main/docs/measuring.md)),
+invalidates every table ([measuring.md](https://github.com/spoorendonk/cbls/blob/main/dev/measuring.md)),
 and the engine has moved on since every commit below. Every comparison solver
 ran at its own defaults, unless a table says otherwise (Simon, 2026-11-01,
 [#87](https://github.com/spoorendonk/cbls/issues/87#issuecomment-6558356494)).

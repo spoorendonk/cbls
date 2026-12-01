@@ -43,7 +43,7 @@ double delta_evaluate(Model& model, const int32_t* changed_var_ids, size_t count
 /// integral data) do not count. A safety cap on drift between re-groundings,
 /// not a tuned optimum: picked by a pre-registered rule on held-out instances,
 /// costing <1% throughput vs never re-summing
-/// (`docs/benchmarks/incremental-sum-drift.md`). 0 means never: drift is then
+/// (`dev/incremental-sum-drift.md`). 0 means never: drift is then
 /// bounded only by the batch-end re-grounding and the gate.
 constexpr uint32_t kIncSumPeriod = 64;
 

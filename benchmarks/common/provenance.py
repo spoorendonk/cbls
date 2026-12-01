@@ -163,7 +163,7 @@ def build_dir_problems(
         )
     # Both are sticky cache entries that survive a flag-less `cmake -B build`
     # while CMAKE_BUILD_TYPE still reads Release; a sanitizer binary runs
-    # several-fold slower and frame pointers cost throughput (docs/profiling.md).
+    # several-fold slower and frame pointers cost throughput (dev/profiling.md).
     if cmake_true(cache.get("CBLS_SANITIZE", "")):
         problems.append(
             f"{build_dir} is configured with CBLS_SANITIZE={cache['CBLS_SANITIZE']}; "
@@ -173,7 +173,7 @@ def build_dir_problems(
     if cmake_true(cache.get("CBLS_PROFILE", "")):
         problems.append(
             f"{build_dir} is configured with CBLS_PROFILE={cache['CBLS_PROFILE']}; "
-            "frame pointers cost throughput and docs/profiling.md says a build-profile "
+            "frame pointers cost throughput and dev/profiling.md says a build-profile "
             "wall-clock is not a benchmark number. Use a separate build directory."
         )
     # Every configured cache records it; without one the checkout cannot be checked.
