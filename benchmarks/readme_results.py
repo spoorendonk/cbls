@@ -1,0 +1,824 @@
+"""Render the README's results table from the committed per-row CSVs.
+
+The README's `## Results` table and the bullets below it (setup, metrics, claim)
+are generator-owned: they sit between `<!-- results:begin -->` and
+`<!-- results:end -->`, and every number in them is derived here from the rows
+committed beside each benchmark, through that benchmark's own scorer:
+
+* MIPfeas: `instances/mipfeas/comparison.csv`, `primal_integral.py`'s scored
+  table (cbls against CP-SAT at its defaults), one row per engine on each
+  instance of `roster.csv` less `tuned.txt`;
+* MINLPLib: `instances/minlplib/nontrivial/` (`bounds.csv` the roster, the cbls
+  rows `comparison.csv`, the SCIP rows `scip.csv`, and the run's cbls staging
+  and SCIP shard stamps), scored by `gm_ratio.score` as `gm_ratio.run` does;
+* UC-CHPED: `instances/uc-chped/equal-time/primal_integral.csv`, one row per
+  (row, method, seed) as `score.py` computes it, on `score.py`'s roster.
+
+Each set's `readme_run.json` names its run date, engine commit and the sha256 of
+every file read here, plus what the rows omit (MINLPLib's SCIP run date and
+threads, UC-CHPED's full SCIP version), each field validated; a record that no
+longer matches, or does not list, a file is refused, as is a roster the rows do
+not cover exactly. Tables name the run date, not the commit.
+
+Usage, from any directory:
+
+    .venv/bin/python benchmarks/readme_results.py [--write README.md | --check README.md]
+
+With neither flag the block is printed. `--check` exits 1 naming the stale block;
+any refusal exits 2. `--write` writes a temporary file and renames it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import importlib.util
+import json
+import math
+import re
+import statistics
+import sys
+import textwrap
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from benchmarks.common.primal_integral import (  # noqa: E402
+    GEOMETRIC_MEAN_SHIFT,
+    shifted_geometric_mean,
+)
+from benchmarks.common.records import atomic_write  # noqa: E402
+from benchmarks.minlplib.campaign_report import load_scip  # noqa: E402
+from benchmarks.minlplib.gm_ratio import (  # noqa: E402
+    WIN_FACTOR,
+    CblsSide,
+    ScipSide,
+    Score,
+    load_cbls_table,
+    load_roster,
+    names_list,
+    reconcile_budget,
+    reconcile_shard_seed,
+    scip_budget,
+    score,
+    staging_budget,
+)
+from benchmarks.minlplib.gm_ratio import RefusedError as GmRatioRefusedError  # noqa: E402
+from benchmarks.minlplib.run_benchmark import STAMP_NAME, roster_fingerprint  # noqa: E402
+from benchmarks.mipfeas.primal_integral import (  # noqa: E402
+    COMPARISON_COLUMNS,
+    ENGINES,
+    Verification,
+    held_out_problems,
+    read_held_out,
+    read_roster,
+    withholds,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+BENCHMARKS = Path(__file__).resolve().parent
+REPO_ROOT = BENCHMARKS.parent
+MIPFEAS_DIR = BENCHMARKS / "instances" / "mipfeas"
+MINLPLIB_DIR = BENCHMARKS / "instances" / "minlplib" / "nontrivial"
+UC_CHPED_DIR = BENCHMARKS / "instances" / "uc-chped" / "equal-time"
+RUN_RECORD = "readme_run.json"
+README = REPO_ROOT / "README.md"
+
+BEGIN = "<!-- results:begin -->"
+END = "<!-- results:end -->"
+BLOCK = "results"
+
+EXIT_STALE = 1
+EXIT_REFUSED = 2
+
+#: The UC-CHPED arms, cbls first, as `score.py` names them.
+UC_METHODS = ("cbls", "pwl", "exact")
+
+#: UC-CHPED's scorer, whose `ROSTER` the rows must cover; its directory is no package.
+UC_SCORE = BENCHMARKS / "uc-chped" / "score.py"
+
+#: The MINLPLib run's stamps, beside its rows as each driver wrote them.
+CBLS_STAMP = f"cbls/{STAMP_NAME}"
+SCIP_STAMP = f"scip/{STAMP_NAME}"
+
+
+class RefusedError(ValueError):
+    """The committed rows cannot give the table; the message says why."""
+
+
+# --------------------------------------------------------------------------
+# Run records.
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class RunRecord:
+    run_date: str
+    engine_commit: str
+    #: The whole record, for a set's own fields (UC-CHPED's `cbls_seeds`).
+    fields: dict[str, object] = field(default_factory=dict, compare=False)
+
+
+def load_run_record(directory: Path, files: Sequence[str]) -> RunRecord:
+    """`readme_run.json`, refused unless it lists every one of `files`, each with its sha256."""
+    path = directory / RUN_RECORD
+    try:
+        record = json.loads(path.read_text())
+    except (OSError, ValueError) as err:
+        raise RefusedError(f"{path}: {err}") from err
+    rows = record.get("rows") if isinstance(record, dict) else None
+    if not isinstance(rows, dict) or not rows:
+        raise RefusedError(f"{path}: no rows files named")
+    unlisted = [name for name in files if name not in rows]
+    if unlisted:
+        verb = "is" if len(unlisted) == 1 else "are"
+        raise RefusedError(f"{path}: {', '.join(unlisted)} {verb} not in the run record")
+    for name, digest in rows.items():
+        try:
+            actual = hashlib.sha256((directory / name).read_bytes()).hexdigest()
+        except OSError as err:
+            raise RefusedError(f"{path}: {name}: {err.strerror}") from err
+        if actual != digest:
+            raise RefusedError(f"{path}: {name} has sha256 {actual}, the record {digest}")
+    run_date, commit = record.get("run_date"), record.get("engine_commit")
+    if not isinstance(run_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", run_date):
+        raise RefusedError(f"{path}: run_date {run_date!r} is not YYYY-MM-DD")
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise RefusedError(f"{path}: engine_commit {commit!r} is not a full sha")
+    return RunRecord(run_date=run_date, engine_commit=commit, fields=record)
+
+
+def record_date(record: RunRecord, key: str, where: Path) -> str:
+    """A `YYYY-MM-DD` field of the run record, refused otherwise."""
+    value = record.fields.get(key)
+    if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise RefusedError(f"{where}: {key} {value!r} is not YYYY-MM-DD")
+    return value
+
+
+def record_count(record: RunRecord, key: str, where: Path) -> int:
+    """A positive integer field of the run record, refused otherwise."""
+    value = record.fields.get(key)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise RefusedError(f"{where}: {key} {value!r} is not a positive integer")
+    return value
+
+
+def _same_commit(short: str, record: RunRecord, where: str) -> None:
+    if not short or not record.engine_commit.startswith(short):
+        raise RefusedError(f"{where}: rows at commit {short!r}, record {record.engine_commit}")
+
+
+# --------------------------------------------------------------------------
+# MIPfeas: comparison.csv, primal_integral.py's scored table.
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Mipfeas:
+    instances: int
+    budget_seconds: float
+    feasible: dict[str, int]
+    #: Shifted geometric mean of the primal integral over the rows that published one.
+    sgm: dict[str, float]
+    cpsat_version: str
+    #: The `threads=` of the cbls rows' `config` cell.
+    cbls_threads: int
+    #: CP-SAT's `threads_used`: the workers it started, on every row that records one.
+    cpsat_workers: int
+    record: RunRecord
+
+
+def _comparison_rows(path: Path) -> list[dict[str, str]]:
+    lines = [line for line in path.read_text().splitlines() if not line.startswith("#")]
+    reader = csv.DictReader(lines)
+    if tuple(reader.fieldnames or ()) != COMPARISON_COLUMNS:
+        raise RefusedError(f"{path}: columns are not primal_integral.py's COMPARISON_COLUMNS")
+    return list(reader)
+
+
+def _header_budget(path: Path) -> float:
+    match = re.search(r"^# Budget:\s+([0-9.]+)s per instance", path.read_text(), re.MULTILINE)
+    if match is None:
+        raise RefusedError(f"{path}: no '# Budget:' line")
+    return float(match.group(1))
+
+
+def _held_out_roster(directory: Path) -> list[str]:
+    """`roster.csv` less `tuned.txt`, as `primal_integral.py --held-out` derives it."""
+    try:
+        full = [name for name, _, _ in read_roster(directory / "roster.csv")]
+        held_out = read_held_out(directory / "tuned.txt")
+    except ValueError as err:
+        raise RefusedError(str(err)) from err
+    problems = held_out_problems(full, held_out)
+    if problems:
+        raise RefusedError("; ".join(problems))
+    return [name for name in full if name not in set(held_out.names)]
+
+
+def _check_one_row_each(path: Path, rows: list[dict[str, str]], roster: list[str]) -> None:
+    """Refuse rows that are not exactly one per (roster instance, engine)."""
+    counts = Counter((r["instance"], r["engine"]) for r in rows)
+    outside = sorted({i for i, _ in counts} - set(roster))
+    if outside:
+        raise RefusedError(f"{path}: instances outside the held-out roster: {names_list(outside)}")
+    missing = [f"{i} ({e})" for i in roster for e in ENGINES if counts[(i, e)] == 0]
+    if missing:
+        raise RefusedError(f"{path}: {len(missing)} missing from the rows: {names_list(missing)}")
+    repeated = [f"{i} ({e}): {n} rows, not one" for (i, e), n in counts.items() if n > 1]
+    if repeated:
+        raise RefusedError(f"{path}: {names_list(repeated)}")
+
+
+def _withheld(row: dict[str, str]) -> bool:
+    """`primal_integral.withholds` on the row's own cells, verification required as published."""
+    verdict = Verification(
+        verdict=row["verification"],
+        reason=row["verification_reason"],
+        marginal=row["verification_marginal"] == "1",
+        tolerances="",
+    )
+    return withholds(row["status"], verdict, require_verification=True)
+
+
+def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
+    """Feasible counts and the primal integral's shifted GM, as `primal_integral.summarize`.
+
+    A row publishes a score when it ran (`status` not `not_run`) and
+    `primal_integral.withholds` keeps it (a failed, errored or missing verdict
+    withholds a feasible row).
+    """
+    record = load_run_record(directory, ["comparison.csv"])
+    path = directory / "comparison.csv"
+    rows = _comparison_rows(path)
+    engines = sorted({r["engine"] for r in rows})
+    if engines != sorted(ENGINES):
+        raise RefusedError(f"{path}: engines {engines}, expected {sorted(ENGINES)}")
+    _check_one_row_each(path, rows, _held_out_roster(directory))
+    workers = {_config_value(r["config"], "workers") for r in rows if r["engine"] == "cpsat"}
+    if workers - {None} != {"0"}:
+        shown = sorted(str(w) for w in workers)
+        raise RefusedError(f"{path}: CP-SAT rows not at its defaults (workers {shown})")
+    published = [r for r in rows if r["status"] != "not_run" and not _withheld(r)]
+    feasible = {
+        e: sum(r["engine"] == e and r["status"] == "feasible" for r in published) for e in engines
+    }
+    sgm = {
+        e: shifted_geometric_mean(
+            [float(r["primal_integral"]) for r in published if r["engine"] == e]
+        )
+        for e in engines
+    }
+    # A killed job records no version: `unknown`, read as no evidence either way.
+    commits = {r["provenance"] for r in rows if r["engine"] == "cbls"} - {"unknown"}
+    versions = {r["provenance"] for r in rows if r["engine"] == "cpsat"} - {"unknown"}
+    if len(commits) != 1 or len(versions) != 1:
+        raise RefusedError(f"{path}: mixed provenance {sorted(commits)} / {sorted(versions)}")
+    _same_commit(commits.pop(), record, str(path))
+    threads = {_config_value(r["config"], "threads") for r in rows if r["engine"] == "cbls"}
+    cbls_threads = threads.pop() if len(threads) == 1 else None
+    if cbls_threads is None or not cbls_threads.isdigit():
+        raise RefusedError(f"{path}: cbls config cells do not name one thread count")
+    # A row that never started CP-SAT (invalid model, killed) records none.
+    workers_used = {r["threads_used"] for r in rows if r["engine"] == "cpsat"} - {""}
+    cpsat_workers = workers_used.pop() if len(workers_used) == 1 else ""
+    if not cpsat_workers.isdigit():
+        raise RefusedError(f"{path}: CP-SAT rows do not record one worker count")
+    return Mipfeas(
+        instances=len({r["instance"] for r in rows}),
+        budget_seconds=_header_budget(path),
+        feasible=feasible,
+        sgm=sgm,
+        cpsat_version=versions.pop(),
+        cbls_threads=int(cbls_threads),
+        cpsat_workers=int(cpsat_workers),
+        record=record,
+    )
+
+
+def _config_value(config: str, key: str) -> str | None:
+    """`key`'s value in a `k=v;k=v` config cell, or None when the cell has none."""
+    for part in config.split(";"):
+        name, sep, value = part.partition("=")
+        if sep and name == key:
+            return value
+    return None
+
+
+# --------------------------------------------------------------------------
+# MINLPLib: the nontrivial roster, scored by gm_ratio.
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ScipRun:
+    """How SCIP's MINLPLib rows were run: not in the rows or stamp, so the run record's fields."""
+
+    run_date: str
+    threads: int
+    concurrent_solves: int
+
+
+@dataclass(frozen=True)
+class Minlplib:
+    score: Score
+    scip: ScipRun
+    record: RunRecord
+
+
+def _stamp(path: Path) -> dict[str, str]:
+    """A driver stamp's `key=value` lines."""
+    pairs = (line.partition("=") for line in path.read_text().splitlines())
+    return {key.strip(): value.strip() for key, sep, value in pairs if sep}
+
+
+def minlplib_summary(directory: Path = MINLPLIB_DIR) -> Minlplib:
+    """`gm_ratio.score` over the assembled cbls and SCIP rows, as `gm_ratio.run` scores a run.
+
+    `bounds.csv` is the roster; the cbls stamp names it by fingerprint, and
+    `score` refuses an instance missing from either side. The budget is
+    reconciled across SCIP's rows and both stamps, and refused when none records one.
+    """
+    files = ["bounds.csv", "comparison.csv", "scip.csv", CBLS_STAMP, SCIP_STAMP]
+    record = load_run_record(directory, files)
+    stamp = _stamp(directory / CBLS_STAMP)
+    if stamp.get("roster") != roster_fingerprint(directory):
+        raise RefusedError(
+            f"{directory / CBLS_STAMP}: roster {stamp.get('roster')!r}, but bounds.csv is "
+            f"{roster_fingerprint(directory)}"
+        )
+    _same_commit(stamp.get("commit", ""), record, str(directory / CBLS_STAMP))
+    bounds = load_roster(directory / "bounds.csv")
+    roster = {b.instance: b for b in bounds}
+    cbls = CblsSide(rows=load_cbls_table(directory / "comparison.csv", roster))
+    scip_rows = load_scip(directory / "scip.csv")
+    unknown = sorted(set(scip_rows) - set(roster))
+    if unknown:
+        raise RefusedError(f"{directory / 'scip.csv'}: instances outside bounds.csv: {unknown}")
+    scip = ScipSide(rows=scip_rows, failures={})
+    budget = reconcile_budget(
+        {
+            "SCIP scip_version": scip_budget(scip),
+            "SCIP shard stamp": staging_budget(directory / "scip"),
+            "cbls staging stamp": staging_budget(directory / "cbls"),
+        },
+        None,
+    )
+    if budget.seconds is None:
+        raise RefusedError(f"{directory}: no budget in SCIP's rows or either stamp")
+    reconcile_shard_seed(scip, directory / "scip")
+    result = score(bounds, cbls, scip, budget=budget)
+    _same_commit(result.provenance.commit_sha, record, str(directory / "comparison.csv"))
+    where = directory / RUN_RECORD
+    scip_run = ScipRun(
+        run_date=record_date(record, "scip_run_date", where),
+        threads=record_count(record, "scip_threads", where),
+        concurrent_solves=record_count(record, "scip_concurrent_solves", where),
+    )
+    return Minlplib(score=result, scip=scip_run, record=record)
+
+
+# --------------------------------------------------------------------------
+# UC-CHPED: the equal-time primal integrals.
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class UcRow:
+    instance: str
+    periods: int
+    budget_seconds: float
+    #: cbls: the median over its seeds; pwl and exact: their one run.
+    primal_integral: dict[str, float]
+    #: The same, of the final primal gap in percent; None with no incumbent.
+    final_gap: dict[str, float | None]
+    seeds: int
+
+
+@dataclass(frozen=True)
+class UcChped:
+    rows: list[UcRow]
+    scip_version: str
+    #: The `threads` column: cbls's from its search_config, SCIP's from its driver records.
+    cbls_threads: int
+    scip_threads: int
+    record: RunRecord
+
+    def lowest_integral(self, method: str) -> int:
+        """Rows where `method`'s primal integral is strictly below every other's."""
+        return sum(
+            all(r.primal_integral[method] < r.primal_integral[m] for m in UC_METHODS if m != method)
+            for r in self.rows
+        )
+
+    def best_final_gap(self, method: str) -> int:
+        """Rows where `method` ends with the best final gap or ties it, at `score.py`'s
+        printed 0.01 % resolution; an arm with no incumbent is never best."""
+
+        def shown(gap: float | None) -> float:
+            return float("inf") if gap is None else round(gap, 2)
+
+        return sum(
+            r.final_gap[method] is not None
+            and all(shown(r.final_gap[method]) <= shown(r.final_gap[m]) for m in UC_METHODS)
+            for r in self.rows
+        )
+
+
+def uc_roster() -> dict[str, tuple[int, ...]]:
+    """`score.py`'s published `ROSTER`, loaded by path; registered first, as dataclasses need."""
+    name = "benchmarks_uc_chped_score"
+    module = sys.modules.get(name)
+    if module is None:
+        spec = importlib.util.spec_from_file_location(name, UC_SCORE)
+        if spec is None or spec.loader is None:  # pragma: no cover - a broken checkout
+            raise RefusedError(f"{UC_SCORE}: cannot be loaded")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    roster: dict[str, tuple[int, ...]] = module.ROSTER
+    return roster
+
+
+def _cbls_seeds(record: RunRecord, where: Path) -> dict[int, list[str]]:
+    """The run record's `cbls_seeds`: horizon -> the seeds cbls ran each row of it at."""
+    raw = record.fields.get("cbls_seeds")
+    if not isinstance(raw, dict) or not raw:
+        raise RefusedError(f"{where}: no cbls_seeds by horizon")
+    seeds: dict[int, list[str]] = {}
+    for periods, values in raw.items():
+        if not (
+            isinstance(periods, str)
+            and periods.isdigit()
+            and isinstance(values, list)
+            and values
+            and all(isinstance(v, int) and not isinstance(v, bool) for v in values)
+        ):
+            raise RefusedError(f"{where}: cbls_seeds {periods!r}: {values!r} is not T: [seeds]")
+        seeds[int(periods)] = sorted(str(v) for v in values)
+    return seeds
+
+
+def _check_uc_roster(path: Path, pairs: set[tuple[str, int]]) -> None:
+    """Refuse rows that do not cover `score.py`'s roster exactly."""
+    wanted = [(name, t) for name, horizons in uc_roster().items() for t in horizons]
+    outside = sorted(f"{i} T={t}" for i, t in pairs - set(wanted))
+    if outside:
+        raise RefusedError(f"{path}: rows outside score.py's roster: {names_list(outside)}")
+    missing = [f"{i} T={t}" for i, t in wanted if (i, t) not in pairs]
+    if missing:
+        raise RefusedError(f"{path}: {len(missing)} missing from the rows: {names_list(missing)}")
+
+
+def _uc_row(
+    where: str,
+    instance: str,
+    periods: int,
+    cells: list[dict[str, str]],
+    expected_seeds: dict[int, list[str]],
+) -> UcRow:
+    """One (row, T): cbls at the recorded seeds, each SCIP method once, one budget."""
+    by_method = {m: [c for c in cells if c["method"] == m] for m in UC_METHODS}
+    if any(not v for v in by_method.values()) or any(
+        len(by_method[m]) != 1 for m in ("pwl", "exact")
+    ):
+        raise RefusedError(f"{where} lacks one run per SCIP method")
+    seeds = sorted(c["seed"] for c in by_method["cbls"])
+    if seeds != expected_seeds.get(periods):
+        raise RefusedError(
+            f"{where} has cbls seeds {seeds}, the run record {expected_seeds.get(periods)}"
+        )
+    if len(cells) != sum(len(v) for v in by_method.values()):
+        raise RefusedError(f"{where} names an unknown method")
+    budgets = {c["budget_s"] for c in cells}
+    if len(budgets) != 1:
+        raise RefusedError(f"{where} at budgets {sorted(budgets)}")
+
+    def median_gap(group: list[dict[str, str]]) -> float | None:
+        gaps = [float(c["final_gap_pct"]) for c in group if c["final_gap_pct"]]
+        return statistics.median(gaps) if gaps else None
+
+    return UcRow(
+        instance=instance,
+        periods=periods,
+        budget_seconds=float(budgets.pop()),
+        primal_integral={
+            m: statistics.median(float(c["primal_integral"]) for c in by_method[m])
+            for m in UC_METHODS
+        },
+        final_gap={m: median_gap(by_method[m]) for m in UC_METHODS},
+        seeds=len(by_method["cbls"]),
+    )
+
+
+def uc_chped_summary(directory: Path = UC_CHPED_DIR) -> UcChped:
+    """Per row, cbls's median primal integral and final gap over its seeds, and SCIP's arms'.
+
+    The rows cover `score.py`'s roster exactly, cbls at the run record's seeds on
+    each row and each SCIP method once.
+    """
+    record = load_run_record(directory, ["primal_integral.csv"])
+    path = directory / "primal_integral.csv"
+    expected_seeds = _cbls_seeds(record, directory / RUN_RECORD)
+    with path.open(newline="") as fh:
+        raw = list(csv.DictReader(fh))
+    grouped: dict[tuple[str, int], list[dict[str, str]]] = {}
+    for r in raw:
+        grouped.setdefault((r["instance"], int(r["periods"])), []).append(r)
+    _check_uc_roster(path, set(grouped))
+    rows = [
+        _uc_row(f"{path}: {instance} T={periods}", instance, periods, cells, expected_seeds)
+        for (instance, periods), cells in grouped.items()
+    ]
+    solvers = {r["solver"] for r in raw}
+    cbls = sorted(s for s in solvers if s.startswith("cbls "))
+    scip = sorted(s for s in solvers if s.startswith("SCIP "))
+    if len(cbls) != 1 or len(scip) != 1 or len(solvers) != 2:
+        raise RefusedError(f"{path}: mixed solvers {sorted(solvers)}")
+    _same_commit(cbls[0].removeprefix("cbls "), record, str(path))
+
+    def one_thread_count(scip_arm: bool) -> int:
+        counts = {r.get("threads") or "" for r in raw if (r["method"] != "cbls") == scip_arm}
+        if len(counts) != 1 or not next(iter(counts)).isdigit():
+            raise RefusedError(f"{path}: threads {sorted(counts)} where one count was expected")
+        return int(counts.pop())
+
+    # The rows carry SCIP's numeric version; the record adds what it omits ("preview").
+    rows_version = scip[0].removeprefix("SCIP ")
+    scip_version = record.fields.get("scip_version")
+    if not isinstance(scip_version, str) or scip_version.split(" ")[0] != rows_version:
+        raise RefusedError(
+            f"{directory / RUN_RECORD}: scip_version {scip_version!r}, the rows SCIP {rows_version}"
+        )
+    return UcChped(
+        rows=rows,
+        scip_version=scip_version,
+        cbls_threads=one_thread_count(scip_arm=False),
+        scip_threads=one_thread_count(scip_arm=True),
+        record=record,
+    )
+
+
+# --------------------------------------------------------------------------
+# The block.
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Results:
+    mipfeas: Mipfeas
+    minlplib: Minlplib
+    uc_chped: UcChped
+
+
+def load_results() -> Results:
+    return Results(mipfeas_summary(), minlplib_summary(), uc_chped_summary())
+
+
+#: How the block names each UC-CHPED arm.
+UC_NAMES = {"cbls": "cbls", "pwl": "Pedroso's method", "exact": "SCIP's MINLP"}
+
+
+def standing(cbls: float, other: float) -> str:
+    """cbls against a comparator on a lower-is-better summary; NaN compares with nothing."""
+    if math.isnan(cbls) or math.isnan(other):
+        return "not comparable with"
+    if cbls == other:
+        return "level with"
+    return "ahead of" if cbls < other else "behind"
+
+
+def reading(cbls: float, other: float, comparator: str) -> str:
+    """The Reading cell, worded from `standing` so it cannot disagree with the claim line."""
+    words = standing(cbls, other)
+    if words == "ahead of":
+        return "cbls ahead"
+    if words == "behind":
+        return f"{comparator} ahead"
+    return f"cbls {words} {comparator}"
+
+
+def _leaders(count: Callable[[str], int]) -> list[str]:
+    """Every arm with the most rows by `count`: more than one is a tie, not a lead."""
+    best = max(count(m) for m in UC_METHODS)
+    return [m for m in UC_METHODS if count(m) == best]
+
+
+def _arm_names(methods: list[str]) -> str:
+    names = [UC_NAMES[m] for m in methods]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def uc_reading(uc: UcChped) -> str:
+    """Who leads most rows on the primal integral, and who on the final gap; a tie is level."""
+    first = _leaders(uc.lowest_integral)
+    ends = _leaders(uc.best_final_gap)
+    if first == ends:
+        if len(first) == 1:
+            return f"{_arm_names(first)} first to good solutions and ends better"
+        return f"{_arm_names(first)} level on the primal integral and the final gap"
+    head = (
+        f"{_arm_names(first)} first to good solutions"
+        if len(first) == 1
+        else f"{_arm_names(first)} level on the primal integral"
+    )
+    tail = (
+        f"{_arm_names(ends)} ends better"
+        if len(ends) == 1
+        else f"{_arm_names(ends)} level on the final gap"
+    )
+    return f"{head}, {tail}"
+
+
+def _threads(n: int) -> str:
+    return "single-threaded" if n == 1 else f"on {n} threads"
+
+
+def _uc_seed_words(uc: UcChped) -> str:
+    """cbls's runs per UC-CHPED row: the median over its seeds, grouped by seed count."""
+    per_count = sorted(Counter(row.seeds for row in uc.rows).items(), reverse=True)
+    return "cbls " + ", ".join(
+        f"{'one seed' if seeds == 1 else f'the median of {seeds} seeds'} on {rows} rows"
+        for seeds, rows in per_count
+    )
+
+
+def _setup(r: Results) -> list[str]:
+    """Each side's threads and run date, per benchmark.
+
+    MIPfeas and MINLPLib are one cbls run per instance by refusal: the summaries
+    refuse a second row per (instance, engine), and MINLPLib's stamp one seed.
+    """
+    mf, ml, uc = r.mipfeas, r.minlplib, r.uc_chped
+    cbls_threads = ml.score.provenance.cbls_threads
+    if cbls_threads is None:
+        raise RefusedError("MINLPLib: the cbls rows record no search_config threads")
+    uc_threads = (
+        f"every arm {_threads(uc.cbls_threads)}"
+        if uc.cbls_threads == uc.scip_threads
+        else f"cbls {_threads(uc.cbls_threads)}, SCIP {_threads(uc.scip_threads)}"
+    )
+    return [
+        f"MIPfeas, run {mf.record.run_date}: cbls {_threads(mf.cbls_threads)}, one run per "
+        f"instance; CP-SAT started {mf.cpsat_workers} workers.",
+        f"MINLPLib: cbls run {ml.record.run_date}, {_threads(cbls_threads)}, one run per "
+        f"instance; SCIP's rows run {ml.scip.run_date}, {_threads(ml.scip.threads)}, "
+        f"{ml.scip.concurrent_solves} solves at once.",
+        f"UC-CHPED, run {uc.record.run_date}: {uc_threads}; {_uc_seed_words(uc)}.",
+    ]
+
+
+def _claim(r: Results) -> str:
+    mf, ml, uc = r.mipfeas, r.minlplib.score, r.uc_chped
+    mip = standing(mf.sgm["cbls"], mf.sgm["cpsat"])
+    # MINLPLib compares on the ratio against 1, NaN with an empty pool, cell and claim alike.
+    minlp = standing(ml.ratio, 1.0)
+    if mip == minlp:
+        exact = f"{mip} the exact solvers on MIPLIB and MINLPLib"
+    else:
+        exact = f"{mip} CP-SAT on MIPLIB and {minlp} SCIP on MINLPLib"
+    budgets = {mf.budget_seconds, ml.provenance.budget.seconds}
+    at = f" at {budgets.pop():g} s" if len(budgets) == 1 else ""
+    return (
+        f"Claim: cbls is {exact}{at}; on the non-convex unit-commitment rows it has the "
+        f"lowest primal integral on {uc.lowest_integral('cbls')} of {len(uc.rows)}."
+    )
+
+
+def _metrics() -> list[str]:
+    """Each metric defined once, GM(gap+1) as `gm_ratio`'s MEASURE_RULE scores it."""
+    win_pct = round((WIN_FACTOR - 1) * 100, 6)
+    return [
+        "Primal integral: the gap to the best solution known, integrated over the time limit "
+        "and divided by it; 0 (found at once) to 2 (never feasible), lower is better. MIPfeas "
+        f"gives its geometric mean, shifted by {GEOMETRIC_MEAN_SHIFT:g}.",
+        "GM(gap+1): the geometric mean of 1 + the percent gap to MINLPLib's best known, a "
+        "negative gap counting as 0, over the pool: the instances both solve that have a "
+        "finite best known. The ratio cbls/SCIP is below 1 when cbls is ahead. A win or loss "
+        f"is a gap+1 more than {win_pct:g} % smaller than the other's; otherwise a tie.",
+    ]
+
+
+def _uc_cells(uc: UcChped) -> tuple[str, str]:
+    """The cbls and comparator cells, each arm's two counts in the same order."""
+    of = f"of {len(uc.rows)}"
+    cbls = (
+        f"lowest primal integral on {uc.lowest_integral('cbls')} {of}, "
+        f"best or tied final gap on {uc.best_final_gap('cbls')} {of}"
+    )
+    comparator = (
+        f"{UC_NAMES['pwl']}: lowest primal integral on {uc.lowest_integral('pwl')} {of}, "
+        f"best or tied final gap on {uc.best_final_gap('pwl')} {of}; {UC_NAMES['exact']}: "
+        f"{uc.lowest_integral('exact')} and {uc.best_final_gap('exact')} {of}"
+    )
+    return cbls, comparator
+
+
+#: Bullets wrap here, so the block's source lines stay short.
+BULLET_WIDTH = 100
+
+
+def _bullet(text: str) -> str:
+    return textwrap.fill(
+        text,
+        width=BULLET_WIDTH,
+        initial_indent="- ",
+        subsequent_indent="  ",
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+
+
+def render(r: Results) -> str:
+    """The block's body: the table, then bullets for the setup, the metrics and the claim."""
+    mf, ml, uc = r.mipfeas, r.minlplib.score, r.uc_chped
+    if ml.provenance.budget.seconds is None:
+        raise RefusedError("MINLPLib: no budget recorded")
+    budgets = sorted({row.budget_seconds for row in uc.rows})
+    uc_cbls, uc_comparator = _uc_cells(uc)
+    table = [
+        "| Benchmark | Compared against | cbls | Comparator | Reading |",
+        "|---|---|---|---|---|",
+        f"| MIPfeas: {mf.instances} MIPLIB instances, {mf.budget_seconds:g} s "
+        f"| CP-SAT (OR-Tools {mf.cpsat_version}) at its defaults "
+        f"| {mf.feasible['cbls']} feasible, primal integral {mf.sgm['cbls']:.3f} "
+        f"| {mf.feasible['cpsat']} feasible, primal integral {mf.sgm['cpsat']:.3f} "
+        f"| {reading(mf.sgm['cbls'], mf.sgm['cpsat'], 'CP-SAT')} |",
+        f"| MINLPLib: {ml.n_scored} nontrivial instances, {ml.provenance.budget.seconds:g} s "
+        f"| SCIP {ml.provenance.scip_version.split(' / ')[0].removeprefix('SCIP ')} "
+        "at its defaults "
+        f"| {ml.cbls_feasible} feasible, GM(gap+1) {ml.gm_cbls:.2f} "
+        f"| {ml.scip_feasible} feasible, GM(gap+1) {ml.gm_scip:.2f} "
+        f"| {reading(ml.ratio, 1.0, 'SCIP')}: ratio {ml.ratio:.2f}, cbls wins/losses/ties "
+        f"{ml.wins}/{ml.losses}/{ml.ties} over the {ml.gm_pool} in the pool |",
+        f"| UC-CHPED: {len(uc.rows)} unit-commitment rows, "
+        f"{budgets[0]:g}-{budgets[-1]:g} s "
+        f"| Pedroso et al. 2014's method on SCIP {uc.scip_version}; {UC_NAMES['exact']} "
+        f"| {uc_cbls} | {uc_comparator} | {uc_reading(uc)} |",
+    ]
+    bullets = [*_setup(r), *_metrics(), _claim(r)]
+    return "\n".join([*table, "", *(_bullet(b) for b in bullets)])
+
+
+# --------------------------------------------------------------------------
+# README.
+# --------------------------------------------------------------------------
+
+_BLOCK = re.compile(re.escape(BEGIN) + r"\n(?P<body>.*?)" + re.escape(END), re.DOTALL)
+
+
+def apply_block(text: str, body: str) -> str:
+    """`text` with the block's body replaced; refuses a README without exactly one block."""
+    if text.count(BEGIN) != 1 or text.count(END) != 1 or _BLOCK.search(text) is None:
+        raise RefusedError(f"README: needs exactly one {BEGIN} ... {END} block")
+    return _BLOCK.sub(lambda _: f"{BEGIN}\n{body}\n{END}", text)
+
+
+def stale_blocks(text: str, body: str) -> list[str]:
+    """`["results"]` when the committed block differs from the rendering, else `[]`."""
+    return [] if apply_block(text, body) == text else [BLOCK]
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--write", type=Path, metavar="README", help="rewrite the block")
+    action.add_argument("--check", type=Path, metavar="README", help="exit 1 if it is stale")
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        body = render(load_results())
+        if args.check is not None:
+            stale = stale_blocks(args.check.read_text(), body)
+            if stale:
+                print(
+                    f"{args.check}: block {stale[0]!r} is stale; regenerate it with "
+                    f"benchmarks/readme_results.py --write {args.check}",
+                    file=sys.stderr,
+                )
+                return EXIT_STALE
+            return 0
+        if args.write is not None:
+            atomic_write(args.write, apply_block(args.write.read_text(), body))
+            print(f"rewrote the {BLOCK} block in {args.write}")
+            return 0
+    except (RefusedError, GmRatioRefusedError, OSError) as err:
+        print(f"refused: {err}", file=sys.stderr)
+        return EXIT_REFUSED
+    print(body)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

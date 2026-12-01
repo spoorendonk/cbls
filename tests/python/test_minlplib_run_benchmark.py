@@ -1838,6 +1838,34 @@ def test_a_coverage_gap_is_not_an_error_and_the_runner_still_exits_zero(
     assert notes["absent"] == "not-found"
 
 
+def test_the_driver_solves_stages_and_publishes_through_the_real_runner(tmp_path: Path) -> None:
+    """End to end over one instance at 1 s: the driver's smoke (#485).
+
+    Every other driver test stands a fake runner in; this one runs the built
+    `cbls_minlplib`, so the command the driver builds and the row it stages,
+    assembles and publishes are the real ones. SCIP's check stays stubbed.
+    """
+    minlplib_binary()
+    inst = make_inst_dir(tmp_path, ["ok"])
+    (inst / "ok.nl").write_text(SOLVABLE_NL)
+    (inst / "bounds.csv").write_text(
+        "instance,structure,nvars,ncons,objsense,primal_bks,dual_bound,n_disc_vars_bks\n"
+        "ok,linear,1,1,min,0.0,0.0,0\n"
+    )
+    args = make_args(
+        tmp_path, build_dir=REPO_ROOT / "build", time_limit=1.0, build=False, merge=False
+    )
+    assert execute(args, "abc1234", ["ok"], resolve_paths(args, "abc1234")) == 0
+    with (inst / "comparison.csv").open(newline="") as fh:
+        rows = list(csv.DictReader(fh))
+    assert [(r["instance"], r["feasible"], r["commit_sha"]) for r in rows] == [
+        ("ok", "true", "abc1234")
+    ]
+    assert rows[0]["note"] in COMPLETED_VERDICTS
+    run = json.loads((inst / "comparison.run.json").read_text())
+    assert (run["budget_seconds"], run["seed"]) == (1.0, 1)
+
+
 # --- the held-out roster (#144) ------------------------------------------------
 
 HELDOUT_DIR = REPO_ROOT / "benchmarks" / "instances" / "minlplib" / "heldout"

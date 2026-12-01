@@ -256,3 +256,10 @@ CVRP is an example only. The full CVRPLIB campaign
 there is no CVRP table, no benchmark run and no `List` result. A 5-instance
 pipeline smoke at `3e54d34` ([#204, comment 6506019842](https://github.com/spoorendonk/cbls/issues/204#issuecomment-6506019842))
 is a check, not a result.
+
+## Reproduce
+
+```bash
+# README results table
+.venv/bin/python benchmarks/readme_results.py --write README.md
+```

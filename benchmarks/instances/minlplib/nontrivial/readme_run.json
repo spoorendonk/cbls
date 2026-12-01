@@ -1,0 +1,19 @@
+{
+  "benchmark": "MINLPLib",
+  "rows": {
+    "bounds.csv": "2a06e488678f93f0c5dfab9d103d344951f3b2f5e3291dcf985fbdb3d8e1fdda",
+    "cbls/stamp.txt": "e06d0e4b7a5cacf83efd2fee0ada62a10cd49fd36149ce026bcb50c81de204fc",
+    "comparison.csv": "b024757193cbf8963d82146ded24806643ecc4226ce291f4d13d7400174fad80",
+    "scip.csv": "d69073825bcd3020f3e63c79257a6f47c0d6b42fa753af6f48520707190e559e",
+    "scip/stamp.txt": "1e6524dffc83f1754b1e9720106c912223dd5dc75d25bce2ac42395452bd660a"
+  },
+  "run_date": "2026-11-26",
+  "engine_commit": "02c78adeb5bda90d90f0b3daa77497d64810a3c1",
+  "scip_run_date": "2026-11-01",
+  "scip_threads": 1,
+  "scip_concurrent_solves": 16,
+  "run": "cbls 2026-11-25 23:40Z to 2026-11-26 02:58Z, 60 s per instance, seed 1, 16 threads on cores 0-15, the engine's defaults; SCIP 10.0.2 / PySCIPOpt 6.3.0 at its defaults, 60 s wall, seed 0, single-threaded, 16 solves at once, run 2026-11-01 on the same host and reused",
+  "roster": "Mittelmann's nontrivial.txt against the 2026-11-01 MINLPLib archive: 196 modelled (bounds.csv), elec50 claim-excluded, 195 counted",
+  "scored_with": "benchmarks/minlplib/gm_ratio.py; comparison.csv and scip.csv are the run's per-instance staged cbls rows and SCIP shards, concatenated in bounds.csv order by run_benchmark.assemble; cbls/stamp.txt and scip/stamp.txt are the run's cbls staging stamp and SCIP shard stamp, copied unchanged",
+  "record": "https://github.com/spoorendonk/cbls/issues/256#issuecomment-7181284914"
+}

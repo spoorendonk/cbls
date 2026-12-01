@@ -1,0 +1,6 @@
+commit=02c78ad
+time-limit=60
+seed=1
+threads=16
+host=simon-workstation
+roster=2a06e488678f93f0

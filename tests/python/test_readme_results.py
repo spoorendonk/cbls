@@ -1,0 +1,545 @@
+"""The README's results block: pinned to the committed rows, and the README to it.
+
+The literals below pin the generator to the numbers its three records posted
+(#255, #256, #442); `test_the_readme_block_is_the_generators_rendering` pins
+the README to the generator, so together they pin the README.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import math
+import shutil
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+import pytest
+
+from benchmarks import readme_results as rr
+from benchmarks.minlplib import gm_ratio
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+
+@pytest.fixture(scope="module")
+def results() -> rr.Results:
+    return rr.load_results()
+
+
+def test_the_mipfeas_rows_give_the_posted_feasible_counts_and_integrals() -> None:
+    mf = rr.mipfeas_summary()
+    assert (mf.instances, mf.budget_seconds) == (211, 60.0)
+    assert mf.feasible == {"cbls": 140, "cpsat": 175}
+    assert mf.sgm["cbls"] == pytest.approx(0.390, abs=5e-4)
+    assert mf.sgm["cpsat"] == pytest.approx(0.168, abs=5e-4)
+    assert (mf.cpsat_version, mf.cbls_threads, mf.cpsat_workers) == ("9.15.6755", 16, 32)
+    assert mf.record.run_date == "2026-11-02"
+
+
+def test_the_minlplib_rows_give_the_posted_gm_ratio() -> None:
+    ml = rr.minlplib_summary()
+    s = ml.score
+    assert (s.n_roster, s.n_counted, s.n_scored) == (196, 195, 195)
+    assert (s.cbls_feasible, s.scip_feasible, s.both_feasible, s.gm_pool) == (169, 187, 165, 165)
+    assert s.gm_cbls == pytest.approx(3.6021, abs=5e-5)
+    assert s.gm_scip == pytest.approx(2.1490, abs=5e-5)
+    assert s.ratio == pytest.approx(1.6762, abs=5e-5)
+    assert (s.wins, s.losses, s.ties) == (27, 62, 76)
+    assert s.provenance.cbls_threads == 16
+    assert s.provenance.budget.seconds == 60.0
+    assert ml.record.run_date == "2026-11-26"
+    assert ml.scip == rr.ScipRun(run_date="2026-11-01", threads=1, concurrent_solves=16)
+
+
+def test_the_uc_chped_rows_give_the_posted_equal_time_counts() -> None:
+    uc = rr.uc_chped_summary()
+    assert len(uc.rows) == 24
+    assert uc.lowest_integral("cbls") == 23
+    not_lowest = [
+        (r.instance, r.periods)
+        for r in uc.rows
+        if any(r.primal_integral["cbls"] >= r.primal_integral[m] for m in ("pwl", "exact"))
+    ]
+    assert not_lowest == [("ucp40", 3)]
+    assert [uc.lowest_integral(m) for m in rr.UC_METHODS] == [23, 1, 0]
+    assert [uc.best_final_gap(m) for m in rr.UC_METHODS] == [6, 21, 3]
+    assert sorted({r.seeds for r in uc.rows}) == [1, 3]
+    assert (uc.cbls_threads, uc.scip_threads, uc.scip_version) == (16, 16, "11.0.0 preview")
+    assert uc.record.run_date == "2026-11-28"
+
+
+def test_the_readme_block_is_the_generators_rendering() -> None:
+    """A stale or hand-edited README block fails here; regenerate it, never edit it."""
+    assert rr.main(["--check", str(rr.README)]) == 0
+
+
+def _line(body: str, prefix: str) -> str:
+    return next(line for line in body.splitlines() if line.startswith(prefix))
+
+
+def _bullet(body: str, prefix: str) -> str:
+    """The bullet starting `- {prefix}`, its wrapped lines joined back into one."""
+    lines = body.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith(f"- {prefix}"))
+    parts = [lines[start].removeprefix("- ")]
+    for line in lines[start + 1 :]:
+        if not line.startswith("  "):
+            break
+        parts.append(line.strip())
+    return " ".join(parts)
+
+
+def test_the_block_states_the_headline_numbers(results: rr.Results) -> None:
+    body = rr.render(results)
+    for text in (
+        "| Benchmark | Compared against | cbls | Comparator | Reading |",
+        "| CP-SAT (OR-Tools 9.15.6755) at its defaults |",
+        "| SCIP 10.0.2 at its defaults |",
+        "| 140 feasible, primal integral 0.390 | 175 feasible, primal integral 0.168 |",
+        "| 169 feasible, GM(gap+1) 3.60 | 187 feasible, GM(gap+1) 2.15 |",
+        "cbls first to good solutions, Pedroso's method ends better",
+    ):
+        assert text in body, text
+    assert _bullet(body, "Claim:").startswith(
+        "Claim: cbls is behind the exact solvers on MIPLIB and MINLPLib at 60 s"
+    )
+    uc_line = _line(body, "| UC-CHPED")
+    assert "at its defaults" not in uc_line
+
+
+def test_the_minlplib_reading_gives_the_paired_counts(results: rr.Results) -> None:
+    row = _line(rr.render(results), "| MINLPLib")
+    assert row.endswith(
+        "| SCIP ahead: ratio 1.68, cbls wins/losses/ties 27/62/76 over the 165 in the pool |"
+    )
+
+
+def test_the_uc_chped_cells_read_across_with_each_arms_counts(results: rr.Results) -> None:
+    """cbls's and the comparators' cells give the same two counts, in the same order."""
+    cells = [c.strip() for c in _line(rr.render(results), "| UC-CHPED").split("|")[1:-1]]
+    assert cells[1] == "Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP"
+    assert cells[2] == "lowest primal integral on 23 of 24, best or tied final gap on 6 of 24"
+    assert cells[3] == (
+        "Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; "
+        "SCIP's MINLP: 0 and 3 of 24"
+    )
+
+
+def test_the_setup_gives_each_sides_threads_and_run_date(results: rr.Results) -> None:
+    """MINLPLib's SCIP rows were run 2026-11-01 and reused: its date is SCIP's own, not cbls's."""
+    body = rr.render(results)
+    assert _bullet(body, "MIPfeas") == (
+        "MIPfeas, run 2026-11-02: cbls on 16 threads, one run per instance; "
+        "CP-SAT started 32 workers."
+    )
+    assert _bullet(body, "MINLPLib") == (
+        "MINLPLib: cbls run 2026-11-26, on 16 threads, one run per instance; "
+        "SCIP's rows run 2026-11-01, single-threaded, 16 solves at once."
+    )
+    assert _bullet(body, "UC-CHPED") == (
+        "UC-CHPED, run 2026-11-28: every arm on 16 threads; "
+        "cbls the median of 3 seeds on 20 rows, one seed on 4 rows."
+    )
+
+
+def test_the_gm_definition_is_gm_ratios_measure(results: rr.Results) -> None:
+    """A negative gap scores as 0 and only both-solved instances with a finite best known pool."""
+    gm = _bullet(rr.render(results), "GM(gap+1):")
+    assert "a negative gap counting as 0" in gm
+    assert "the instances both solve that have a finite best known" in gm
+    assert gm_ratio.gap_plus_one(-3.0) == 1.0
+    assert "more than 1 % smaller than the other's; otherwise a tie" in gm
+
+
+def test_below_the_table_the_block_is_short_bullets(results: rr.Results) -> None:
+    lines = rr.render(results).splitlines()
+    prose = [line for line in lines if line and not line.startswith("|")]
+    assert prose, "no bullets below the table"
+    for line in prose:
+        assert line.startswith(("- ", "  ")), line
+        assert len(line) <= rr.BULLET_WIDTH, line
+
+
+def test_results_md_reproduce_is_one_bash_block_naming_each_table() -> None:
+    text = (rr.REPO_ROOT / "docs" / "results.md").read_text()
+    section = text[text.index("\n## Reproduce\n") :]
+    assert section == (
+        "\n## Reproduce\n\n```bash\n# README results table\n"
+        ".venv/bin/python benchmarks/readme_results.py --write README.md\n```\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("140 feasible", "141 feasible"),
+        ("GM(gap+1) 2.15", "GM(gap+1) 2.14"),
+        # The comma keeps it to the table cell: the claim and the prose below repeat the phrase.
+        ("primal integral on 23 of 24,", "primal integral on 24 of 24,"),
+    ],
+)
+def test_a_hand_edited_number_makes_check_fail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], old: str, new: str
+) -> None:
+    text = rr.README.read_text()
+    assert text.count(old) == 1, old
+    readme = tmp_path / "README.md"
+    readme.write_text(text.replace(old, new))
+    assert rr.main(["--check", str(readme)]) == rr.EXIT_STALE
+    assert "block 'results' is stale" in capsys.readouterr().err
+
+
+def test_write_then_check_round_trips_and_keeps_the_rest(tmp_path: Path) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(f"intro\n{rr.BEGIN}\nold\n{rr.END}\noutro\n")
+    assert rr.main(["--check", str(readme)]) == rr.EXIT_STALE
+    assert rr.main(["--write", str(readme)]) == 0
+    assert rr.main(["--check", str(readme)]) == 0
+    text = readme.read_text()
+    assert text.startswith(f"intro\n{rr.BEGIN}\n| Benchmark |")
+    assert text.endswith(f"{rr.END}\noutro\n")
+    assert [p.name for p in tmp_path.iterdir()] == ["README.md"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["no block\n", f"{rr.BEGIN}\n{rr.END}\n{rr.BEGIN}\n{rr.END}\n", f"{rr.END}\n{rr.BEGIN}\n"],
+)
+def test_a_readme_without_exactly_one_block_is_refused(tmp_path: Path, text: str) -> None:
+    readme = tmp_path / "README.md"
+    readme.write_text(text)
+    assert rr.main(["--check", str(readme)]) == rr.EXIT_REFUSED
+
+
+def test_a_missing_readme_exits_refused_not_with_a_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert rr.main(["--check", str(tmp_path / "README.md")]) == rr.EXIT_REFUSED
+    assert "refused:" in capsys.readouterr().err
+
+
+def test_a_minlplib_refusal_exits_refused_not_with_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`gm_ratio` refuses with its own `RefusedError`, a different class from this module's."""
+
+    def refuse() -> rr.Results:
+        raise gm_ratio.RefusedError("mixed engine commits")
+
+    monkeypatch.setattr(rr, "load_results", refuse)
+    assert rr.main(["--check", str(rr.README)]) == rr.EXIT_REFUSED
+    assert "refused: mixed engine commits" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# Edited copies of the committed rows.
+# --------------------------------------------------------------------------
+
+
+def _copy(source: Path, tmp_path: Path) -> Path:
+    directory = tmp_path / source.name
+    shutil.copytree(source, directory, ignore=shutil.ignore_patterns("__pycache__"))
+    return directory
+
+
+def _rerecord(directory: Path, name: str) -> None:
+    """Re-pin `name`'s sha256 in the run record, so only the edit under test is refused."""
+    path = directory / rr.RUN_RECORD
+    record = json.loads(path.read_text())
+    record["rows"][name] = hashlib.sha256((directory / name).read_bytes()).hexdigest()
+    path.write_text(json.dumps(record))
+
+
+Rows = list[dict[str, str]]
+
+
+def _edit_rows(directory: Path, name: str, edit: Callable[[Rows], Rows]) -> None:
+    """Rewrite a rows file through `edit`, keeping its `#` header block, and re-record it."""
+    path = directory / name
+    lines = path.read_text().splitlines()
+    comments = [line for line in lines if line.startswith("#")]
+    reader = csv.DictReader(line for line in lines if not line.startswith("#"))
+    fields = list(reader.fieldnames or [])
+    rows = edit(list(reader))
+    with path.open("w", newline="") as fh:
+        fh.writelines(f"{line}\n" for line in comments)
+        writer = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    _rerecord(directory, name)
+
+
+def test_rows_changed_after_their_record_are_refused(tmp_path: Path) -> None:
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    rows = directory / "primal_integral.csv"
+    rows.write_text(rows.read_text().replace("ucp40,3,30", "ucp40,3,31", 1))
+    with pytest.raises(rr.RefusedError, match="primal_integral.csv has sha256"):
+        rr.uc_chped_summary(directory)
+
+
+def test_a_rows_file_the_record_does_not_list_is_refused(tmp_path: Path) -> None:
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    (directory / "other.csv").write_text("x\n")
+    path = directory / rr.RUN_RECORD
+    record = json.loads(path.read_text())
+    record["rows"] = {"other.csv": hashlib.sha256(b"x\n").hexdigest()}
+    path.write_text(json.dumps(record))
+    with pytest.raises(rr.RefusedError, match=r"primal_integral.csv is not in the run record"):
+        rr.uc_chped_summary(directory)
+
+
+def test_a_missing_rows_file_is_refused(tmp_path: Path) -> None:
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    (directory / "primal_integral.csv").unlink()
+    with pytest.raises(rr.RefusedError, match="primal_integral.csv"):
+        rr.uc_chped_summary(directory)
+
+
+def test_an_unreadable_run_record_is_refused(tmp_path: Path) -> None:
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    (directory / rr.RUN_RECORD).write_text("{ not json")
+    with pytest.raises(rr.RefusedError, match=rr.RUN_RECORD):
+        rr.uc_chped_summary(directory)
+
+
+def _fail_verification(rows: Rows) -> Rows:
+    """The first feasible cbls row, as the scorer writes one the verifier rejected."""
+    row = next(r for r in rows if r["engine"] == "cbls" and r["status"] == "feasible")
+    row.update(
+        verification="fail",
+        verification_reason="row_violation",
+        failure_reason="verification fail: row_violation",
+        objective="",
+        final_gap="nan",
+        primal_integral="nan",
+    )
+    return rows
+
+
+def test_a_row_that_failed_verification_publishes_no_score(tmp_path: Path) -> None:
+    """`primal_integral.summarize` leaves a withheld row out of every aggregate."""
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    _edit_rows(directory, "comparison.csv", _fail_verification)
+    mf = rr.mipfeas_summary(directory)
+    assert mf.feasible == {"cbls": 139, "cpsat": 175}
+    assert math.isfinite(mf.sgm["cbls"])
+
+
+def _drop_instance(rows: Rows) -> Rows:
+    return [r for r in rows if r["instance"] != rows[0]["instance"]]
+
+
+def _repeat_cbls_row(rows: Rows) -> Rows:
+    return [*rows, next(r for r in rows if r["engine"] == "cbls")]
+
+
+@pytest.mark.parametrize(
+    ("edit", "refusal"),
+    [(_drop_instance, "missing from the rows"), (_repeat_cbls_row, "rows, not one")],
+)
+def test_mipfeas_rows_that_are_not_one_per_held_out_instance_and_engine_are_refused(
+    tmp_path: Path, edit: Callable[[Rows], Rows], refusal: str
+) -> None:
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    _edit_rows(directory, "comparison.csv", edit)
+    with pytest.raises(rr.RefusedError, match=refusal):
+        rr.mipfeas_summary(directory)
+
+
+def test_cpsat_rows_not_at_its_defaults_are_refused(tmp_path: Path) -> None:
+    def tuned(rows: Rows) -> Rows:
+        for r in rows:
+            r["config"] = r["config"].replace("workers=0", "workers=8")
+        return rows
+
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    _edit_rows(directory, "comparison.csv", tuned)
+    with pytest.raises(rr.RefusedError, match="not at its defaults"):
+        rr.mipfeas_summary(directory)
+
+
+def _drop_pair(rows: Rows) -> Rows:
+    return [r for r in rows if (r["instance"], r["periods"]) != ("ucp40", "3")]
+
+
+def _drop_seed(rows: Rows) -> Rows:
+    return [r for r in rows if (r["instance"], r["periods"], r["seed"]) != ("ucp40", "3", "2")]
+
+
+@pytest.mark.parametrize(
+    ("edit", "refusal"),
+    [(_drop_pair, "missing from the rows"), (_drop_seed, "cbls seeds")],
+)
+def test_uc_chped_rows_short_of_the_roster_or_its_seeds_are_refused(
+    tmp_path: Path, edit: Callable[[Rows], Rows], refusal: str
+) -> None:
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    _edit_rows(directory, "primal_integral.csv", edit)
+    with pytest.raises(rr.RefusedError, match=refusal):
+        rr.uc_chped_summary(directory)
+
+
+def _restamp(directory: Path, stamp: str, key: str, value: str) -> None:
+    path = directory / stamp
+    lines = [
+        f"{key}={value}" if line.partition("=")[0] == key else line
+        for line in path.read_text().splitlines()
+    ]
+    path.write_text("\n".join(lines) + "\n")
+    _rerecord(directory, stamp)
+
+
+def test_a_cbls_budget_other_than_scips_is_refused(tmp_path: Path) -> None:
+    directory = _copy(rr.MINLPLIB_DIR, tmp_path)
+    _restamp(directory, "cbls/stamp.txt", "time-limit", "30")
+    with pytest.raises(gm_ratio.RefusedError, match="budgets differ"):
+        rr.minlplib_summary(directory)
+
+
+def test_a_minlplib_run_with_no_recorded_budget_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rr, "scip_budget", lambda _scip: None)
+    monkeypatch.setattr(rr, "staging_budget", lambda _stage: None, raising=False)
+    with pytest.raises(rr.RefusedError, match="no budget"):
+        rr.minlplib_summary()
+
+
+def test_a_cbls_stamp_for_another_roster_is_refused(tmp_path: Path) -> None:
+    directory = _copy(rr.MINLPLIB_DIR, tmp_path)
+    _restamp(directory, "cbls/stamp.txt", "roster", "0" * 16)
+    with pytest.raises(rr.RefusedError, match="roster"):
+        rr.minlplib_summary(directory)
+
+
+def _set_record_field(directory: Path, key: str, value: object) -> None:
+    path = directory / rr.RUN_RECORD
+    record = json.loads(path.read_text())
+    if value is None:
+        del record[key]
+    else:
+        record[key] = value
+    path.write_text(json.dumps(record))
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("scip_run_date", None),
+        ("scip_run_date", "1 Nov 2026"),
+        ("scip_threads", None),
+        ("scip_threads", 0),
+        ("scip_threads", True),
+        ("scip_concurrent_solves", "16"),
+    ],
+)
+def test_a_minlplib_record_without_how_scip_ran_is_refused(
+    tmp_path: Path, key: str, value: object
+) -> None:
+    directory = _copy(rr.MINLPLIB_DIR, tmp_path)
+    _set_record_field(directory, key, value)
+    with pytest.raises(rr.RefusedError, match=key):
+        rr.minlplib_summary(directory)
+
+
+@pytest.mark.parametrize("value", [None, "11.0.1 preview", "preview"])
+def test_a_uc_chped_scip_version_other_than_the_rows_is_refused(
+    tmp_path: Path, value: object
+) -> None:
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    _set_record_field(directory, "scip_version", value)
+    with pytest.raises(rr.RefusedError, match="scip_version"):
+        rr.uc_chped_summary(directory)
+
+
+def test_cpsat_rows_with_more_than_one_worker_count_are_refused(tmp_path: Path) -> None:
+    def mixed(rows: Rows) -> Rows:
+        next(r for r in rows if r["engine"] == "cpsat" and r["threads_used"])["threads_used"] = "8"
+        return rows
+
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    _edit_rows(directory, "comparison.csv", mixed)
+    with pytest.raises(rr.RefusedError, match="one worker count"):
+        rr.mipfeas_summary(directory)
+
+
+# --------------------------------------------------------------------------
+# Readings.
+# --------------------------------------------------------------------------
+
+
+def _row(cbls: float, pwl: float, cbls_gap: float, pwl_gap: float) -> rr.UcRow:
+    return rr.UcRow(
+        instance="x",
+        periods=1,
+        budget_seconds=10.0,
+        primal_integral={"cbls": cbls, "pwl": pwl, "exact": 1.0},
+        final_gap={"cbls": cbls_gap, "pwl": pwl_gap, "exact": None},
+        seeds=1,
+    )
+
+
+def _uc(*rows: rr.UcRow) -> rr.UcChped:
+    record = rr.RunRecord(run_date="2026-01-01", engine_commit="0" * 40)
+    return rr.UcChped(
+        rows=list(rows), scip_version="v", cbls_threads=1, scip_threads=1, record=record
+    )
+
+
+@pytest.mark.parametrize(
+    ("uc", "reading"),
+    [
+        (
+            _uc(_row(0.1, 0.2, 1.0, 0.5)),
+            "cbls first to good solutions, Pedroso's method ends better",
+        ),
+        (_uc(_row(0.1, 0.2, 0.5, 1.0)), "cbls first to good solutions and ends better"),
+        (
+            _uc(_row(0.3, 0.2, 1.0, 0.5)),
+            "Pedroso's method first to good solutions and ends better",
+        ),
+        (
+            _uc(_row(0.1, 0.2, 0.5, 1.0), _row(0.3, 0.2, 1.0, 0.5)),
+            "cbls and Pedroso's method level on the primal integral and the final gap",
+        ),
+        (
+            _uc(_row(0.1, 0.2, 0.5, 1.0), _row(0.3, 0.2, 0.5, 1.0)),
+            "cbls and Pedroso's method level on the primal integral, cbls ends better",
+        ),
+    ],
+)
+def test_the_uc_reading_follows_the_counts(uc: rr.UcChped, reading: str) -> None:
+    assert rr.uc_reading(uc) == reading
+
+
+@pytest.mark.parametrize(
+    ("cbls", "other", "words"),
+    [
+        (0.1, 0.2, "ahead of"),
+        (0.2, 0.1, "behind"),
+        (0.2, 0.2, "level with"),
+        (math.nan, 0.2, "not comparable with"),
+    ],
+)
+def test_the_claims_direction_follows_the_summary(cbls: float, other: float, words: str) -> None:
+    assert rr.standing(cbls, other) == words
+
+
+def test_a_level_mipfeas_summary_reads_level_in_the_cell_and_the_claim(
+    results: rr.Results,
+) -> None:
+    level = replace(results.mipfeas, sgm={"cbls": 0.2, "cpsat": 0.2})
+    body = rr.render(replace(results, mipfeas=level))
+    assert _line(body, "| MIPfeas").endswith("| cbls level with CP-SAT |")
+    assert "level with CP-SAT on MIPLIB" in _bullet(body, "Claim:")
+
+
+def test_a_minlplib_ratio_with_no_pool_reads_not_comparable(results: rr.Results) -> None:
+    empty = replace(results.minlplib.score, ratio=math.nan, gm_cbls=math.nan, gm_scip=math.nan)
+    body = rr.render(replace(results, minlplib=replace(results.minlplib, score=empty)))
+    assert "| cbls not comparable with SCIP: ratio nan" in _line(body, "| MINLPLib")
+    assert "not comparable with SCIP on MINLPLib" in _bullet(body, "Claim:")

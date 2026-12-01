@@ -1,0 +1,21 @@
+{
+  "benchmark": "UC-CHPED",
+  "rows": {
+    "primal_integral.csv": "e84e6a5869ed56e771684f40fb1eb4ba01693701a364694f1d13f88714b2700f"
+  },
+  "run_date": "2026-11-28",
+  "engine_commit": "2eb272782c8affab23fd8f3bb92b4a4475398064",
+  "scip_version": "11.0.0 preview",
+  "cbls_seeds": {
+    "1": [1, 2, 42],
+    "3": [1, 2, 42],
+    "6": [1, 2, 42],
+    "12": [1, 2, 42],
+    "24": [1, 2, 42],
+    "48": [42],
+    "168": [42]
+  },
+  "run": "24 rows at an equal wall budget per horizon (T=1: 10 s, 3: 30 s, 6: 60 s, 12: 120 s, 24: 300 s, 48 and 168: 600 s), 16 threads for every arm. cbls: uc_chped --demand-equality --trace, generic search, seeds 1, 2 and 42 on the 20 short rows (2026-11-27), seed 42 on the 4 long rows. pwl (Pedroso et al. 2014's Algorithm 1 ported to SCIP) and exact (SCIP's MINLP): SCIP 11.0.0 preview through cbls_scip_traj at 13a793db, one run each, 2026-11-27 to 2026-11-28; exact's short rows re-derived from the f252ac51 runs under 13a793db's in-budget rule. Two long (row, method) pairs have no SCIP record (the driver was killed with no incumbent) and are scored as no incumbent: exact ucp100 T=168, pwl ucp200 T=168",
+  "scored_with": "benchmarks/uc-chped/score.py's primal_integral, primal_gap and reference_value over the run's tables, traces and SCIP records, one row per (row, method, seed), with the threads of cbls's search_config and of the SCIP driver records: the 20 short rows in one --roster call, each long row in its own; the medians equal score.py's printed equal-time tables",
+  "record": "https://github.com/spoorendonk/cbls/issues/442#issuecomment-7237031246"
+}
