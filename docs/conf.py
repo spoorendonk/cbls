@@ -165,8 +165,9 @@ html_baseurl = "https://spoorendonk.dk/cbls/"
 # The site's identity: an accent colour (Furo's brand variables; no style
 # sheet of its own), and a logo and favicon drawn from the landing figure's
 # expression DAG (figures/make_method.py). An amber, apart from cptp's teal; the
-# light one keeps link contrast on white. figures/make_schedule.py and
-# make_method.py read these colours; redraw their files after a change.
+# light one keeps link contrast on white. figures/make_schedule.py,
+# make_method.py and make_card.py read these colours; redraw their files after
+# a change.
 ACCENT_LIGHT = "#b45309"
 ACCENT_DARK = "#f59e0b"
 
@@ -232,7 +233,7 @@ html_static_path = [
     "_static",
     "figures/logo-light.svg",
     "figures/logo-dark.svg",
-    "figures/schedule-card.png",
+    "figures/method-card.png",
 ]
 html_favicon = "figures/favicon.svg"
 html_css_files = ["math.css"]
@@ -247,16 +248,16 @@ SUMMARY = (
 )
 
 # Open Graph tags, so that a link to the site shows a card on LinkedIn and
-# elsewhere. The image is a PNG, as they render no SVG; figures/make_schedule.py
+# elsewhere. The image is a PNG, as they render no SVG; figures/make_card.py
 # draws it, and its size is read from its PNG header.
-CARD = ROOT / "docs" / "figures" / "schedule-card.png"
+CARD = ROOT / "docs" / "figures" / "method-card.png"
 CARD_WIDTH, CARD_HEIGHT = struct.unpack(">II", CARD.read_bytes()[16:24])
 ogp_site_url = html_baseurl
 ogp_site_name = "cbls"
-ogp_image = "_static/schedule-card.png"
+ogp_image = "_static/method-card.png"
 ogp_image_alt = (
-    "A day's unit commitment cbls finds: each generator's hourly output stacked "
-    "to meet demand, under the committed capacity."
+    "cbls: constraint-based local search for mixed discrete-continuous problems, "
+    "beside its expression DAG and search loop."
 )
 ogp_custom_meta_tags = (
     f'<meta property="og:image:width" content="{CARD_WIDTH}" />',

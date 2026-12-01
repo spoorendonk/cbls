@@ -290,6 +290,7 @@ def main() -> None:
         (HERE / f"method-{mode}.svg").write_text(svg(WIDTH, HEIGHT, TITLE, body))
         (HERE / f"logo-{mode}.svg").write_text(draw_mark(LOGO, pal.accent, muted))
     (HERE / "favicon.svg").write_text(draw_mark(FAVICON, FAVICON_ACCENT, FAVICON_MUTED))
+    print("Now run docs/figures/make_card.py: the link cards are drawn from this figure.")
 
 
 if __name__ == "__main__":

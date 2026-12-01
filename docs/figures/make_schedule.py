@@ -1,4 +1,4 @@
-"""Draw the UC-CHPED page's figure and the link card from a real cbls solve.
+"""Draw the UC-CHPED page's figure from a real cbls solve.
 
 Run it from the repository root after the gate's build fence, which builds the
 `cbls_uc_chped` runner:
@@ -10,9 +10,8 @@ benchmarks/uc-chped/uc_model.h with the source's equality demand, has
 benchmarks/uc-chped/check_solutions.py check the solution against Pedroso et
 al.'s model, and writes, next to itself, `schedule-light.svg` and
 `schedule-dark.svg` (the UC-CHPED page's figure, one per Furo colour mode: each
-unit's hourly dispatch stacked, and the committed capacity) and
-`schedule-card.png` (the light figure on a white card: conf.py's Open Graph
-image). The docs build uses the committed files and never runs this script.
+unit's hourly dispatch stacked, and the committed capacity). The docs build
+uses the committed files and never runs this script.
 """
 
 import json
@@ -24,8 +23,6 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-from PIL import Image, ImageColor, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -47,12 +44,6 @@ MARGIN = 16.0
 # Alternate bands are drawn at these opacities of the accent, so that two
 # neighbouring units stay apart without a second hue.
 BAND_OPACITY = (0.95, 0.6)
-# The link-preview card: LinkedIn's 1.91:1 image, drawn SUPERSAMPLE times
-# larger and scaled down, so that its edges are smooth.
-CARD_SIZE = (1200, 627)
-CARD_MARGIN = 48.0
-CARD_BACKGROUND = "#ffffff"
-SUPERSAMPLE = 4
 
 
 @dataclass(frozen=True)
@@ -237,58 +228,11 @@ def draw_figure(sched: Schedule, pal: Palette) -> str:
     return svg(FIGURE_WIDTH, FIGURE_HEIGHT, f"cbls's unit commitment for {INSTANCE}", body)
 
 
-def draw_card(sched: Schedule, pal: Palette) -> Image.Image:
-    """The figure as a CARD_SIZE PNG on CARD_BACKGROUND, for link previews."""
-    width, height = (side * SUPERSAMPLE for side in CARD_SIZE)
-    margin = CARD_MARGIN * SUPERSAMPLE
-    frame = figure_frame(sched, width, height, margin)
-    unit = (height - 2 * margin) / (FIGURE_HEIGHT - 2 * MARGIN)
-    image = Image.new("RGB", (width, height), CARD_BACKGROUND)
-    draw = ImageDraw.Draw(image, "RGBA")
-    accent = ImageColor.getrgb(pal.accent)
-    for u, band in enumerate(bands(sched)):
-        if all(q == 0.0 for q in sched.p[u]):
-            continue
-        alpha = round(255 * BAND_OPACITY[u % 2])
-        draw.polygon(
-            [frame(h, mw) for h, mw in band],
-            fill=(*accent[:3], alpha),
-            outline=CARD_BACKGROUND,
-            width=max(1, round(0.6 * unit)),
-        )
-    steps = [frame(h, mw) for h, mw in capacity_steps(sched)]
-    dash, gap = 5 * unit, 4 * unit
-    for a, b in zip(steps, steps[1:], strict=False):
-        dashed_segment(draw, a, b, dash, gap, pal.ink, round(1.5 * unit))
-    draw.line([frame(0, 0), frame(PERIODS, 0)], fill=pal.ink, width=round(1.5 * unit))
-    return image.resize(CARD_SIZE, Image.Resampling.LANCZOS)
-
-
-def dashed_segment(
-    draw: ImageDraw.ImageDraw, a: Point, b: Point, dash: float, gap: float, color: str, width: int
-) -> None:
-    """A dashed straight line from a to b; PIL draws none of its own."""
-    length = math.dist(a, b)
-    s = 0.0
-    while s < length:
-        e = min(s + dash, length)
-        draw.line(
-            [
-                (a[0] + (b[0] - a[0]) * s / length, a[1] + (b[1] - a[1]) * s / length),
-                (a[0] + (b[0] - a[0]) * e / length, a[1] + (b[1] - a[1]) * e / length),
-            ],
-            fill=color,
-            width=width,
-        )
-        s = e + gap
-
-
 def main() -> None:
     inst = json.loads((INSTANCES / f"{INSTANCE}.jsonl").read_text())
     sched = solve(inst)
     for mode, pal in (("light", LIGHT), ("dark", DARK)):
         (HERE / f"schedule-{mode}.svg").write_text(draw_figure(sched, pal))
-    draw_card(sched, LIGHT).save(HERE / "schedule-card.png", optimize=True)
     known = inst["known_bounds"].get(str(PERIODS))
     vs_known = f" (Pedroso et al.'s bounds {known[0]:.0f}-{known[1]:.0f})" if known else ""
     print(f"{INSTANCE} over {PERIODS} periods: cost {sched.cost:.2f}{vs_known}")
