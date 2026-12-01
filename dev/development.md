@@ -290,7 +290,8 @@ application page, `docs/uc-chped.md`, summarises and links the results tables
 and says how to run the runner; `tests/python/test_docs_uc_chped.py` runs its
 `bash` blocks as written, but checks the build block rather than run it.
 Contributor notes live in `dev/` and next to the code (`benchmarks/README.md`),
-off the site; every file under `docs/` is a site page. So a site page or the README links them by
+off the site; every Markdown file under `docs/` is a site page and must be in
+`docs/index.md`'s toctree. So a site page or the README links them by
 absolute GitHub URL, as it does any other repository file. Build it with `doxygen` on PATH:
 
 ```bash

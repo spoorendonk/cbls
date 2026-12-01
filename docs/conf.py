@@ -155,7 +155,7 @@ PSEUDOCODE_CSS = [
     "pseudocode/colors.css",
 ]
 
-# The site's pages are those in index.md's toctree; every file under docs/ is one.
+# Every Markdown file under docs/ is a site page and must be in index.md's toctree.
 
 html_theme = "furo"
 # Furo shows it in the sidebar, under the logo.

@@ -856,9 +856,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"rewrote the {BLOCK} block in {args.write}")
             return 0
     # The scorers' loaders refuse a malformed cell or a missing column with ValueError
-    # (gm_ratio's RefusedError among them) or KeyError, and a short row (a None cell)
-    # raises TypeError or AttributeError: every refusal exits EXIT_REFUSED.
-    except (ValueError, KeyError, TypeError, AttributeError, OSError) as err:
+    # (gm_ratio's RefusedError among them) or KeyError: every refusal exits EXIT_REFUSED.
+    except (ValueError, KeyError, OSError) as err:
         print(f"refused: {err}", file=sys.stderr)
         return EXIT_REFUSED
     print(body)
