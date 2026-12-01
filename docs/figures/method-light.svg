@@ -34,7 +34,7 @@
 <text x="430.0" y="24.0" font-size="14" fill="#111827" text-anchor="start" font-weight="600" font-family='system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif'>The search: a loop of batches</text>
 <rect x="430.0" y="48.0" width="290.0" height="52.0" rx="6" fill="#ffffff" stroke="#b45309" stroke-width="1.8"/>
 <text x="575.0" y="70.0" font-size="13.5" fill="#111827" text-anchor="middle" font-weight="600" font-family='system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif'>Pick a batch</text>
-<text x="575.0" y="88.0" font-size="11.5" fill="#6b7280" text-anchor="middle" font-weight="400" font-family='system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif'>Feasibility Jump, Novelty Jump, or Structural (List/Set)</text>
+<text x="575.0" y="88.0" font-size="11.5" fill="#6b7280" text-anchor="middle" font-weight="400" font-family='system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif'>Feasibility Jump, Novelty, or Structural (List/Set)</text>
 <polyline points="575.0,100.0 575.0,122.0" fill="none" stroke="#6b7280" stroke-width="1.5"/><polygon points="575.0,122.0 579.0,114.0 571.0,114.0" fill="#6b7280"/>
 <rect x="430.0" y="122.0" width="290.0" height="52.0" rx="6" fill="#ffffff" stroke="#b45309" stroke-width="1.8"/>
 <text x="575.0" y="144.0" font-size="13.5" fill="#111827" text-anchor="middle" font-weight="600" font-family='system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif'>Run it under GLS weights</text>

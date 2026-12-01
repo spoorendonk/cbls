@@ -69,9 +69,10 @@ EDGES = (
 NODE_HALF_HEIGHT = 14.0
 
 # The loop's steps: a title and a note. The polish, dashed, is off unless asked for;
-# the kick's note says the same of its LNS.
+# the kick's note says the same of its LNS. A note stays under ~250 px at 11.5 px
+# Helvetica, so it fits the 290 px box in WebKit's wider system-ui font too.
 STEPS = (
-    ("Pick a batch", "Feasibility Jump, Novelty Jump, or Structural (List/Set)"),
+    ("Pick a batch", "Feasibility Jump, Novelty, or Structural (List/Set)"),
     ("Run it under GLS weights", "violated rows gain weight at a local minimum"),
     ("Really feasible? Record the best", "tighten the soft row obj ≤ bound"),
     ("Polish the continuous variables", "inner solver, with intensify=True"),
