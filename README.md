@@ -1,11 +1,8 @@
-<p align="center"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/logo-dark.svg">
-  <img src="docs/figures/logo-light.svg" alt="" height="72">
-</picture></p>
-
 # cbls
 
 <!-- docs:start -->
+*Constraint-based local search*
+
 [![Docs](https://img.shields.io/badge/docs-spoorendonk.dk%2Fcbls-b45309)](https://spoorendonk.dk/cbls/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/spoorendonk/cbls/blob/main/LICENSE)
 

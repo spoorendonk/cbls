@@ -1,6 +1,6 @@
 # cbls
 
-% The README from its badges on: the site has its own logo and title.
+% The README from its subtitle on: the site has its own logo and title.
 
 ```{include} ../README.md
 :relative-docs: docs/
