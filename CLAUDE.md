@@ -16,10 +16,10 @@
 ```bash
 uv sync --extra dev --extra benchmarks
 cmake -B build -DCBLS_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
-cmake --build build -j4                  # build/cbls; package build/python/cbls
+cmake --build build -j4                  # build/cbls, build/python/cbls
 build/cbls examples/simple.cbls --time-limit 1 --quiet  # Objective:  12.500000
 PYTHONPATH=build/python .venv/bin/python -m cbls examples/simple.cbls --time-limit 1 --quiet
-.venv/bin/pytest tests/python/test_readme_results.py -q  # benchmark smoke
+.venv/bin/pytest tests/python/test_minlplib_run_benchmark.py -q -k real_runner  # benchmark smoke
 .venv/bin/sphinx-build -W -b html docs build/docs/html  # doxygen on PATH
 ```
 
@@ -42,7 +42,7 @@ Read on demand:
 | `dev/development.md` | why the fences look as they do, venv setup, the six pinned test counts, the docs site, git workflow, agent-team runs, writing issues |
 | `dev/measuring.md` | any timing, A/B, published number or table |
 | `dev/profiling.md` | heap/CPU profiling, sanitizers |
-| `docs/benchmarks/README.md` | benchmark layout, priority rationale, structured-variable evidence, benchmark workflow, retiring one |
+| `benchmarks/README.md` | benchmark layout, priority rationale, structured-variable evidence, benchmark workflow, retiring one |
 | `benchmarks/common/README.md` | shared runner headers and driver package |
 
 Issues, reviews, pushing, scratch and runs follow wcp's shared and group rules.

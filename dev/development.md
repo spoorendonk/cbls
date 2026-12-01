@@ -289,8 +289,8 @@ compiled). It also writes `llms.txt` and `llms-full.txt`. The UC-CHPED
 application page, `docs/uc-chped.md`, summarises and links the results tables
 and says how to run the runner; `tests/python/test_docs_uc_chped.py` runs its
 `bash` blocks as written, but checks the build block rather than run it.
-Contributor notes live in `dev/`, off the site (the few left in `docs/` are
-kept off it by `exclude_patterns`), so a site page or the README links them by
+Contributor notes live in `dev/` and next to the code (`benchmarks/README.md`),
+off the site; every file under `docs/` is a site page. So a site page or the README links them by
 absolute GitHub URL, as it does any other repository file. Build it with `doxygen` on PATH:
 
 ```bash

@@ -2,9 +2,9 @@
 
 What each benchmark measures and may claim. Runners, scoring rules and instance
 files: each `benchmarks/instances/<name>/README.md` and
-[`docs/benchmarks/uc-chped/README.md`](uc-chped/README.md); shared runner code:
-[`benchmarks/common/README.md`](../../benchmarks/common/README.md). Results:
-[docs/results.md](../results.md).
+[`benchmarks/uc-chped/README.md`](uc-chped/README.md); shared runner code:
+[`benchmarks/common/README.md`](common/README.md). Results:
+[docs/results.md](../docs/results.md).
 
 ## Layout
 

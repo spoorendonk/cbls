@@ -179,7 +179,7 @@ quote `adc8ee4` or `8dc906b` numbers describe the engine at those commits.
 
 ## Cost-aware structural selection (#165) — measured twice, still not established
 
-`docs/benchmarks/README.md` (formerly in CLAUDE.md) names **cost-aware
+`benchmarks/README.md` (formerly in CLAUDE.md) names **cost-aware
 structural move selection** as the prerequisite for any renewed
 structured-variable claim, and #165 built it:
 registrable move generators, granular neighbour lists, and a

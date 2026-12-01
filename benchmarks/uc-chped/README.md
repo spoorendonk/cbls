@@ -2,9 +2,9 @@
 
 Unit commitment with valve-point fuel costs, on the instances of Pedroso, Kubo
 and Viana (2014). The model, its fidelity and a first run are on the
-[application page](../../uc-chped.md); the audit is
-[FIDELITY.md](../../../benchmarks/uc-chped/FIDELITY.md); results are in
-[docs/results.md](../../results.md#uc-chped). This page is the runner's
+[application page](../../docs/uc-chped.md); the audit is
+[FIDELITY.md](FIDELITY.md); results are in
+[docs/results.md](../../docs/results.md#uc-chped). This page is the runner's
 reference.
 
 ## Sources
@@ -58,7 +58,7 @@ ours field for field; an exact solve reproduces the proven optima.
 
 ## Reference solvers
 
-[`benchmarks/uc-chped/pedroso/`](../../../benchmarks/uc-chped/pedroso/README.md),
+[`benchmarks/uc-chped/pedroso/`](pedroso/README.md),
 GPL-3.0-or-later (the rest of cbls is MIT), solves the source's model (demand
 `=`) with SCIP:
 
@@ -108,7 +108,7 @@ mv benchmarks/instances/uc-chped/comparison.log.tmp benchmarks/instances/uc-chpe
 | `--commit SHA` | the engine commit recorded on every row |
 | `--solution-out FILE` | one JSON line of `(y, p)` per row with an objective; needs `--demand-equality` and `--feas-tol` at most 1e-6 |
 | `--trace FILE` | the anytime trace below |
-| `--uc-hook ed\|full` | the unit-commitment inner solver ([inner-solver-hooks.md](../../inner-solver-hooks.md)); `ed` re-dispatches, `full` adds a commitment search; refuses `--no-time-limit` |
+| `--uc-hook ed\|full` | the unit-commitment inner solver ([inner-solver-hooks.md](../../docs/inner-solver-hooks.md)); `ed` re-dispatches, `full` adds a commitment search; refuses `--no-time-limit` |
 
 `cbls_uc_chped --help` lists every flag, the `--uc-*` hook knobs too; each is
 recorded in the row's `search_config`.
@@ -150,16 +150,16 @@ gap to Pedroso et al.'s bounds as median [min, max] over the seeds.
   same file or each other's.
 
 Committed traces of earlier runs are in
-[`benchmarks/instances/uc-chped/traces/`](../../../benchmarks/instances/uc-chped/traces/).
+[`benchmarks/instances/uc-chped/traces/`](../../benchmarks/instances/uc-chped/traces/).
 
 ## Files
 
 | File | Contents |
 |---|---|
-| [`benchmarks/instances/uc-chped/`](../../../benchmarks/instances/uc-chped/) | `data.py`, `gen_jsonl.py`, the `*.jsonl` instances, `comparison.csv`, the equal-time rows |
-| [`benchmarks/uc-chped/chped_data.py`](../../../benchmarks/uc-chped/chped_data.py) | 13- and 40-unit cost and limit data |
-| [`benchmarks/uc-chped/data.h`](../../../benchmarks/uc-chped/data.h) | C++ data structures and JSONL loader |
-| [`benchmarks/uc-chped/uc_model.h`](../../../benchmarks/uc-chped/uc_model.h) | the cbls model |
-| [`benchmarks/uc-chped/uc_chped.cpp`](../../../benchmarks/uc-chped/uc_chped.cpp) | the runner |
-| [`benchmarks/uc-chped/uc_hook.h`](../../../benchmarks/uc-chped/uc_hook.h) | the unit-commitment inner solver |
-| [`tests/test_uc_chped.cpp`](../../../tests/test_uc_chped.cpp) | Catch2 tests |
+| [`benchmarks/instances/uc-chped/`](../../benchmarks/instances/uc-chped/) | `data.py`, `gen_jsonl.py`, the `*.jsonl` instances, `comparison.csv`, the equal-time rows |
+| [`benchmarks/uc-chped/chped_data.py`](chped_data.py) | 13- and 40-unit cost and limit data |
+| [`benchmarks/uc-chped/data.h`](data.h) | C++ data structures and JSONL loader |
+| [`benchmarks/uc-chped/uc_model.h`](uc_model.h) | the cbls model |
+| [`benchmarks/uc-chped/uc_chped.cpp`](uc_chped.cpp) | the runner |
+| [`benchmarks/uc-chped/uc_hook.h`](uc_hook.h) | the unit-commitment inner solver |
+| [`tests/test_uc_chped.cpp`](../../tests/test_uc_chped.cpp) | Catch2 tests |

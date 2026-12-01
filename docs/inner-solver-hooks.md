@@ -107,7 +107,7 @@ Hooks are C++ only: there is no nanobind trampoline for a Python subclass.
 
 ## Worked example: the unit-commitment hook
 
-UC-CHPED ([`docs/benchmarks/uc-chped/README.md`](benchmarks/uc-chped/README.md)) decides an on/off commitment
+UC-CHPED ([`benchmarks/uc-chped/README.md`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/README.md)) decides an on/off commitment
 `y[u][t]` and a dispatch `p[u][t]` per unit and period, with valve-point
 fuel costs. cbls searches both. For a fixed `y` the dispatch is a small
 per-period problem, and for a fixed dispatch rule a commitment local search

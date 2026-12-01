@@ -66,7 +66,7 @@ There are no ramp rates, in the source or here.
 
 Pedroso et al. publish bounds for `ucp13` and `ucp40` only. The construction,
 the published bounds and the runner's flags are in the
-[benchmark's README](https://github.com/spoorendonk/cbls/blob/main/docs/benchmarks/uc-chped/README.md).
+[benchmark's README](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/README.md).
 
 In cbls, each $y_{u,t}$ is a `Bool` and each $p_{u,t}$ a `Float`; the fuel cost
 is an expression over `sin` and `abs`, the start-up price an `if_then_else`

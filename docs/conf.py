@@ -155,12 +155,7 @@ PSEUDOCODE_CSS = [
     "pseudocode/colors.css",
 ]
 
-# The site's pages are those in index.md's toctree. The benchmark notes and
-# inner-solver-hooks.md are read on GitHub; the pages link them by absolute URL.
-exclude_patterns = [
-    "benchmarks/**",
-    "inner-solver-hooks.md",
-]
+# The site's pages are those in index.md's toctree; every file under docs/ is one.
 
 html_theme = "furo"
 # Furo shows it in the sidebar, under the logo.

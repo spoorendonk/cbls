@@ -3,7 +3,7 @@
 ## Known issues
 
 - Benchmark models can be simplified from their source papers, so a gap to a best-known value is not always like for like; UC-CHPED's deviations are in [FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md).
-- `Set` variables are expressible, not competitive: on weighted OR-Library set covering the `Set` encoding lands at 3.4-5.1 times the optimum, the same model in Bools within 4-9 % of it ([evidence](https://github.com/spoorendonk/cbls/blob/main/docs/benchmarks/README.md#structured-variables)).
+- `Set` variables are expressible, not competitive: on weighted OR-Library set covering the `Set` encoding lands at 3.4-5.1 times the optimum, the same model in Bools within 4-9 % of it ([evidence](https://github.com/spoorendonk/cbls/blob/main/benchmarks/README.md#structured-variables)).
 - `List` variables have no published result: CVRP is an example only.
 
 Every comparison solver runs at its own defaults. The metrics (primal integral,
