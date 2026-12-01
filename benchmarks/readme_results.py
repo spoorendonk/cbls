@@ -32,6 +32,7 @@ any refusal exits 2. `--write` writes a temporary file and renames it.
 from __future__ import annotations
 
 import argparse
+import calendar
 import csv
 import hashlib
 import importlib.util
@@ -671,38 +672,50 @@ def _threads(n: int) -> str:
 
 
 def _uc_seed_words(uc: UcChped) -> str:
-    """cbls's runs per UC-CHPED row: the median over its seeds, grouped by seed count."""
-    per_count = sorted(Counter(row.seeds for row in uc.rows).items(), reverse=True)
-    return "cbls " + ", ".join(
-        f"{'one seed' if seeds == 1 else f'the median of {seeds} seeds'} on {rows} rows"
-        for seeds, rows in per_count
+    """UC-CHPED's rows cbls ran more than one seed on, as the median over them; else empty."""
+    per_count = sorted(
+        ((s, n) for s, n in Counter(row.seeds for row in uc.rows).items() if s > 1), reverse=True
+    )
+    if not per_count:
+        return ""
+    return (
+        " (UC-CHPED: "
+        + ", ".join(f"the median of {seeds} seeds on {rows} rows" for seeds, rows in per_count)
+        + ")"
     )
 
 
-def _setup(r: Results) -> list[str]:
-    """Each side's threads and run date, per benchmark.
+def _run_when(dates: set[str]) -> str:
+    """The month every run shares, else the first and the last run date."""
+    if len({d[:7] for d in dates}) == 1:
+        first = min(dates)
+        return f"{calendar.month_name[int(first[5:7])]} {first[:4]}"
+    return f"{min(dates)} to {max(dates)}"
+
+
+def _setup(r: Results) -> str:
+    """When the runs were, and each side's threads; the budgets are in the table.
 
     MIPfeas and MINLPLib are one cbls run per instance by refusal: MIPfeas's
     summary refuses a second row per (instance, engine), and MINLPLib's
     `gm_ratio.load_cbls_table` a second row per instance.
     """
     mf, ml, uc = r.mipfeas, r.minlplib, r.uc_chped
-    cbls_threads = ml.score.provenance.cbls_threads
-    if cbls_threads is None:
+    minlp_threads = ml.score.provenance.cbls_threads
+    if minlp_threads is None:
         raise RefusedError("MINLPLib: the cbls rows record no search_config threads")
-    uc_threads = (
-        f"every arm {_threads(uc.cbls_threads)}"
-        if uc.cbls_threads == uc.scip_threads
-        else f"cbls {_threads(uc.cbls_threads)}, SCIP {_threads(uc.scip_threads)}"
+    threads = {"MIPfeas": mf.cbls_threads, "MINLPLib": minlp_threads, "UC-CHPED": uc.cbls_threads}
+    if len(set(threads.values())) == 1:
+        cbls = _threads(mf.cbls_threads)
+    else:
+        cbls = ", ".join(f"{_threads(n)} on {name}" for name, n in threads.items())
+    when = _run_when({mf.record.run_date, ml.record.run_date, ml.scip.run_date, uc.record.run_date})
+    return (
+        f"Run {when}: cbls {cbls}, one run{_uc_seed_words(uc)}; "
+        f"CP-SAT {mf.cpsat_workers} workers; SCIP {_threads(ml.scip.threads)}, "
+        f"{ml.scip.concurrent_solves} solves at once (MINLPLib), "
+        f"{_threads(uc.scip_threads)} (UC-CHPED)."
     )
-    return [
-        f"MIPfeas, run {mf.record.run_date}: cbls {_threads(mf.cbls_threads)}, one run per "
-        f"instance; CP-SAT started {mf.cpsat_workers} workers.",
-        f"MINLPLib: cbls run {ml.record.run_date}, {_threads(cbls_threads)}, one run per "
-        f"instance; SCIP's rows run {ml.scip.run_date}, {_threads(ml.scip.threads)}, "
-        f"{ml.scip.concurrent_solves} solves at once.",
-        f"UC-CHPED, run {uc.record.run_date}: {uc_threads}; {_uc_seed_words(uc)}.",
-    ]
 
 
 def _claim(r: Results) -> str:
@@ -726,14 +739,11 @@ def _metrics() -> list[str]:
     """Each metric defined once, GM(gap+1) as `gm_ratio`'s MEASURE_RULE scores it."""
     win_pct = round((WIN_FACTOR - 1) * 100, 6)
     return [
-        "Primal integral: the gap to the best solution known, integrated over the time limit "
-        "and divided by it; 0 (the best known from the start) to 2 (never feasible), lower is "
-        "better. MIPfeas "
-        f"gives its geometric mean, shifted by {GEOMETRIC_MEAN_SHIFT:g}.",
-        "GM(gap+1): the geometric mean of 1 + the percent gap to MINLPLib's best known, a "
-        "negative gap counting as 0, over the pool: the instances both solve that have a "
-        "finite best known. The ratio cbls/SCIP is below 1 when cbls is ahead. A side wins an "
-        f"instance when the other's gap+1 is more than {win_pct:g} % larger; otherwise a tie.",
+        "Primal integral: 0 (best known from the start) to 2 (never feasible); MIPfeas: "
+        f"GM shifted {GEOMETRIC_MEAN_SHIFT:g}.",
+        "GM(gap+1): % gap to the best known, negative as 0, over instances both solve with a "
+        "finite best known; ratio below 1: cbls ahead; a win: the other's gap+1 over "
+        f"{win_pct:g} % larger, else a tie.",
     ]
 
 
@@ -795,7 +805,7 @@ def render(r: Results) -> str:
         f"| Pedroso et al. 2014's method on SCIP {uc.scip_version}; {UC_NAMES['exact']} "
         f"| {uc_cbls} | {uc_comparator} | {uc_reading(uc)} |",
     ]
-    bullets = [*_setup(r), *_metrics(), _claim(r)]
+    bullets = [_setup(r), *_metrics(), _claim(r)]
     return "\n".join([*table, "", *(_bullet(b) for b in bullets)])
 
 

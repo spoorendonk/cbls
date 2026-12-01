@@ -132,30 +132,38 @@ def test_the_uc_chped_cells_read_across_with_each_arms_counts(results: rr.Result
     )
 
 
-def test_the_setup_gives_each_sides_threads_and_run_date(results: rr.Results) -> None:
-    """MINLPLib's SCIP rows were run 2026-11-01 and reused: its date is SCIP's own, not cbls's."""
-    body = rr.render(results)
-    assert _bullet(body, "MIPfeas") == (
-        "MIPfeas, run 2026-11-02: cbls on 16 threads, one run per instance; "
-        "CP-SAT started 32 workers."
+def test_the_setup_gives_each_sides_threads_and_run_month(results: rr.Results) -> None:
+    """MINLPLib's SCIP rows were run 2026-11-01 and reused: the month covers SCIP's date too."""
+    assert _bullet(rr.render(results), "Run") == (
+        "Run November 2026: cbls on 16 threads, one run (UC-CHPED: the median of 3 seeds on "
+        "20 rows); CP-SAT 32 workers; SCIP single-threaded, 16 solves at once (MINLPLib), "
+        "on 16 threads (UC-CHPED)."
     )
-    assert _bullet(body, "MINLPLib") == (
-        "MINLPLib: cbls run 2026-11-26, on 16 threads, one run per instance; "
-        "SCIP's rows run 2026-11-01, single-threaded, 16 solves at once."
-    )
-    assert _bullet(body, "UC-CHPED") == (
-        "UC-CHPED, run 2026-11-28: every arm on 16 threads; "
-        "cbls the median of 3 seeds on 20 rows, one seed on 4 rows."
+
+
+def test_runs_across_months_give_the_first_and_last_date(results: rr.Results) -> None:
+    scip = replace(results.minlplib.scip, run_date="2026-10-30")
+    body = rr.render(replace(results, minlplib=replace(results.minlplib, scip=scip)))
+    assert _bullet(body, "Run").startswith("Run 2026-10-30 to 2026-11-28: cbls on 16 threads,")
+
+
+def test_cbls_threads_that_differ_are_named_per_benchmark(results: rr.Results) -> None:
+    mf = replace(results.mipfeas, cbls_threads=8)
+    body = rr.render(replace(results, mipfeas=mf))
+    assert _bullet(body, "Run").startswith(
+        "Run November 2026: cbls on 8 threads on MIPfeas, on 16 threads on MINLPLib, "
+        "on 16 threads on UC-CHPED, one run"
     )
 
 
 def test_the_gm_definition_is_gm_ratios_measure(results: rr.Results) -> None:
     """A negative gap scores as 0 and only both-solved instances with a finite best known pool."""
     gm = _bullet(rr.render(results), "GM(gap+1):")
-    assert "a negative gap counting as 0" in gm
-    assert "the instances both solve that have a finite best known" in gm
+    assert "negative as 0" in gm
+    assert "over instances both solve with a finite best known" in gm
     assert gm_ratio.gap_plus_one(-3.0) == 1.0
-    assert "when the other's gap+1 is more than 1 % larger; otherwise a tie" in gm
+    assert "a win: the other's gap+1 over 1 % larger, else a tie" in gm
+    assert "ratio below 1: cbls ahead" in gm
 
 
 @pytest.mark.parametrize(
@@ -172,9 +180,9 @@ def test_the_worded_win_rule_is_head_to_heads(
 def test_the_block_states_each_metrics_resolution_and_range(results: rr.Results) -> None:
     """The integral's 0 is the best known from the start; UC's final gap ties at 0.01 % (#485)."""
     body = rr.render(results)
-    assert "0 (the best known from the start) to 2 (never feasible)" in _bullet(
-        body, "Primal integral:"
-    )
+    integral = _bullet(body, "Primal integral:")
+    assert "0 (best known from the start) to 2 (never feasible)" in integral
+    assert "MIPfeas: GM shifted 0.001" in integral
     assert body.count("(to 0.01 %)") == 1
 
 
@@ -182,6 +190,7 @@ def test_below_the_table_the_block_is_short_bullets(results: rr.Results) -> None
     lines = rr.render(results).splitlines()
     prose = [line for line in lines if line and not line.startswith("|")]
     assert prose, "no bullets below the table"
+    assert len(prose) <= 7, "setup in two lines, the metrics in three, the claim in two"
     for line in prose:
         assert line.startswith(("- ", "  ")), line
         assert len(line) <= rr.BULLET_WIDTH, line

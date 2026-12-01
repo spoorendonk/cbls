@@ -35,35 +35,31 @@ $$
 \end{aligned}
 $$
 
-Each $D_k$ is Bool, Int or Float (a range), List (an ordered sequence of distinct
-elements of $\lbrace 0, \dots, n-1 \rbrace$) or Set (a subset of it). $f$, $g_i$
-and $h_j$ are expressions over $x$ that need not be convex, smooth or
-continuous; a row holds within an absolute $10^{-6}$. Moves keep each $x_k$ in
-$D_k$, and the search minimises the weighted violation
+Each $D_k$ is Bool, Int or Float (a range), List (an ordered sequence of distinct elements
+of $\lbrace 0, \dots, n-1 \rbrace$) or Set (a subset of it). $f$, $g_i$ and $h_j$ are expressions
+over $x$, not necessarily convex, smooth or continuous; the model's rows hold within an
+absolute $10^{-6}$. Moves keep each $x_k$ in $D_k$; the search minimises the weighted violation
 
 $$
 V_w(x) = \sum_{i \in I} w_i \max(0, g_i(x)) + \sum_{j \in J} w_j \lvert h_j(x) \rvert + w_0 \max(0, f(x) - F),
 $$
 
-with the weights $w$ and the objective bound $F$ of Method's steps 3 and 2, each
-term capped at $10^{30}$, as is a NaN. $\log$, $\sqrt{\cdot}$ and fractional
-powers add rows $g_i$ that keep their arguments in their domains. A maximised
-$f$ is minimised as $-f$.
+with row weights $w$ and an objective bound $F$, each term capped at $10^{30}$, a NaN too.
+$\log$, $\sqrt{\cdot}$ and fractional powers add rows $g_i$, held exactly, for their domains.
 
 ## Method
 
-The search follows ViolationLS (Davies et al., CPAIOR 2024); new here are Float,
-List and Set variables in a nonlinear expression DAG, and an inner solver.
+The search follows ViolationLS; new here are Float, List and Set variables in a
+nonlinear expression DAG, and an inner solver.
 
 1. **An expression DAG:** a one-variable move re-evaluates only that variable's
    cone, and undoes from a log.
 2. **The objective is a row**, $f(x) \le F$: $F = +\infty$ until a feasible point,
-   then below the best objective $f^*$, at $f^* - 1$ for an integral $f$, else at
-   $f^* - \delta (\lvert f^* \rvert + 1)$ with an adaptive $\delta \in [10^{-6}, 10^{-3}]$.
+   then strictly below the best objective found.
 3. **Batches search:** Feasibility Jump moves one variable, Novelty Jump makes
    compound moves, Structural batches move List and Set variables, each scored by
-   $V_w$. The guided-local-search weights start at 1; at a local minimum all decay
-   by $\rho \in \lbrace 0.95, 1 \rbrace$ and each violated row's grows by 1; a new best resets them.
+   $V_w$. The weights start at 1; at a local minimum they decay by
+   $\rho \in \lbrace 0.95, 1 \rbrace$ and violated rows gain 1; a new best or a kick resets them.
 4. **An inner solver**, if asked for (`intensify=True`), polishes the Floats at
    each feasible point with Newton steps and line search.
 5. **On stagnation the search kicks:** it perturbs, runs large neighbourhood
@@ -81,45 +77,34 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
 | MINLPLib: 195 nontrivial instances, 60 s | SCIP 10.0.2 at its defaults | 169 feasible, GM(gap+1) 3.60 | 187 feasible, GM(gap+1) 2.15 | SCIP ahead: ratio 1.68, cbls wins/losses/ties 27/62/76 over the 165 in the pool |
 | UC-CHPED: 24 unit-commitment rows, 10-600 s | Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP | lowest primal integral on 23 of 24, best or tied final gap (to 0.01 %) on 6 of 24 | Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; SCIP's MINLP: 0 and 3 of 24 | cbls first to good solutions, Pedroso's method ends better |
 
-- MIPfeas, run 2026-11-02: cbls on 16 threads, one run per instance; CP-SAT started 32 workers.
-- MINLPLib: cbls run 2026-11-26, on 16 threads, one run per instance; SCIP's rows run 2026-11-01,
-  single-threaded, 16 solves at once.
-- UC-CHPED, run 2026-11-28: every arm on 16 threads; cbls the median of 3 seeds on 20 rows, one seed
-  on 4 rows.
-- Primal integral: the gap to the best solution known, integrated over the time limit and divided by
-  it; 0 (the best known from the start) to 2 (never feasible), lower is better. MIPfeas gives its
-  geometric mean, shifted by 0.001.
-- GM(gap+1): the geometric mean of 1 + the percent gap to MINLPLib's best known, a negative gap
-  counting as 0, over the pool: the instances both solve that have a finite best known. The ratio
-  cbls/SCIP is below 1 when cbls is ahead. A side wins an instance when the other's gap+1 is more
-  than 1 % larger; otherwise a tie.
+- Run November 2026: cbls on 16 threads, one run (UC-CHPED: the median of 3 seeds on 20 rows);
+  CP-SAT 32 workers; SCIP single-threaded, 16 solves at once (MINLPLib), on 16 threads (UC-CHPED).
+- Primal integral: 0 (best known from the start) to 2 (never feasible); MIPfeas: GM shifted 0.001.
+- GM(gap+1): % gap to the best known, negative as 0, over instances both solve with a finite best
+  known; ratio below 1: cbls ahead; a win: the other's gap+1 over 1 % larger, else a tie.
 - Claim: cbls is behind the exact solvers on MIPLIB and MINLPLib at 60 s; on the non-convex
   unit-commitment rows it has the lowest primal integral on 23 of 24.
 <!-- results:end -->
 
-On UC-CHPED's 3 largest rows the reference is cbls's own final result, so its
-gap and primal integral there are measured against itself.
-
-Per-benchmark tables and known issues: [docs/results.md](docs/results.md).
+On UC-CHPED's 3 largest rows the reference is cbls's own final result, so its gap
+and primal integral there are measured against itself. Per-benchmark tables and
+known issues: [docs/results.md](docs/results.md).
 
 ## Usage
 
 ### Install
 
 ```bash
-pip install git+https://github.com/spoorendonk/cbls  # Python 3.12+, CMake, a C++17 compiler, zlib
+# Python 3.12+, CMake 3.15+, a C++17 compiler and zlib
+pip install git+https://github.com/spoorendonk/cbls  # or, from a checkout: pip install .
 ```
 
 ### Command line
 
-```bash
-cbls examples/simple.cbls --time-limit 1 --quiet
-```
-
-```text
+```console
+$ cbls examples/simple.cbls --time-limit 1 --quiet
 Status:     feasible
 Objective:  12.500000
-Time:       1.00s (3813630 iterations, stopped on time_limit)
 Solution:
   x = 2.50
   y = 2.50
@@ -145,26 +130,23 @@ print(result.feasible, result.objective, result.value(x), result.value(y))
 ```
 
 That is the figure's model. `cbls.solve` also takes a seed, threads, LNS,
-intensification, a callback and a stop token: see [options](https://spoorendonk.dk/cbls/options.html). More models:
-[lot sizing and a tour](docs/examples/modelling.md), [MINLPLib](docs/examples/minlplib.md),
+intensification, a callback and a stop token: [options](https://spoorendonk.dk/cbls/options.html).
+More models: [lot sizing and a tour](docs/examples/modelling.md), [MINLPLib](docs/examples/minlplib.md),
 [MIPLIB](docs/examples/mip.md), [CVRP](docs/examples/cvrp.md), [unit commitment](docs/uc-chped.md).
 
 ### C++
 
 ```cmake
-# Configure with a build type (-DCMAKE_BUILD_TYPE=Release): unset, cbls compiles unoptimised.
 include(FetchContent)
 FetchContent_Declare(cbls
     GIT_REPOSITORY https://github.com/spoorendonk/cbls.git
-    GIT_TAG main)
+    GIT_TAG main)   # pin a commit
 FetchContent_MakeAvailable(cbls)
 target_link_libraries(my_app PRIVATE cbls::cbls)
 ```
 
-The API is `<cbls/cbls.h>` and `<cbls/io_nl.h>`: the [C++ reference](docs/cpp.md).
-
 [Quick reference](https://spoorendonk.dk/cbls/quickref.html) · [options](https://spoorendonk.dk/cbls/options.html) ·
-[results](https://spoorendonk.dk/cbls/results.html) · [method](https://spoorendonk.dk/cbls/method.html)
+[results](https://spoorendonk.dk/cbls/results.html) · [method](https://spoorendonk.dk/cbls/method.html) · [C++ reference](docs/cpp.md)
 
 ## Citing
 
