@@ -250,20 +250,20 @@ ctest --test-dir build --output-on-failure -j$(nproc) && (py="$PWD/.venv/bin/pyt
 Full rules: `docs/measuring.md`.
 
 - **A regression test must be shown red before the fix**: revert only the
-  production change in a throwaway copy and watch it fail.
+  production change in a throwaway copy; watch it fail.
 - **Never run time-limited comparisons concurrently.** Serial A/B, one budget,
-  idle machine (`uptime`), Release, no sanitizer. Sub-second runs: read CPU
-  time, not wall.
-- Measurement is required for any number in a doc or table, for any
-  **parameter choice** (fit on one roster, report on a held-out one), and for
-  any "faster" claim. Subtracted whole-program timings are not measurements.
-- A runner writing a published table loads its roster first, refuses an
-  incomplete one, and writes to a temp path then renames.
+  idle machine (`uptime`), Release, no sanitizer; sub-second runs: CPU time.
+- Measure any number in a doc or table, any **parameter choice** (fit on one
+  roster, report on a held-out one) and any "faster" claim; subtracted
+  whole-program timings are not measurements.
+- A published table's runner loads its roster first, refuses it incomplete,
+  writes a temp path, renames.
 - **A search-trajectory change invalidates every published table**: record the
-  engine commit with any regenerated result. Only MINLPLib's tables are
-  test-checked.
-- Reference values (best-known, optimal) are derived once and pinned; an
-  engine-vs-engine comparison is an output, regenerated, not defended.
+  engine commit with any regenerated result. Test-checked: the README results
+  table (MIPfeas, MINLPLib, UC-CHPED; `benchmarks/readme_results.py --check`)
+  and MINLPLib's tables.
+- Reference values (best-known, optimal) are derived once, pinned;
+  engine-vs-engine comparisons are regenerated, not defended.
 
 ## Benchmarks
 

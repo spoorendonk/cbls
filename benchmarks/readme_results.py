@@ -16,7 +16,8 @@ committed beside each benchmark, through that benchmark's own scorer:
 
 Each set's `readme_run.json` names its run date, engine commit and the sha256 of
 every file read here, plus what the rows omit (MINLPLib's SCIP run date and
-threads, UC-CHPED's full SCIP version), each field validated; a record that no
+threads, UC-CHPED's full SCIP version), format-checked fields whose only source
+is the record; a record that no
 longer matches, or does not list, a file is refused, as is a roster the rows do
 not cover exactly. Tables name the run date, not the commit.
 
@@ -68,7 +69,6 @@ from benchmarks.minlplib.gm_ratio import (  # noqa: E402
     score,
     staging_budget,
 )
-from benchmarks.minlplib.gm_ratio import RefusedError as GmRatioRefusedError  # noqa: E402
 from benchmarks.minlplib.run_benchmark import STAMP_NAME, roster_fingerprint  # noqa: E402
 from benchmarks.mipfeas.primal_integral import (  # noqa: E402
     COMPARISON_COLUMNS,
@@ -103,6 +103,9 @@ UC_METHODS = ("cbls", "pwl", "exact")
 
 #: UC-CHPED's scorer, whose `ROSTER` the rows must cover; its directory is no package.
 UC_SCORE = BENCHMARKS / "uc-chped" / "score.py"
+
+#: A UC-CHPED row's `status` prefix when its (row, method) has no driver record.
+STAND_IN = "STAND-IN:"
 
 #: The MINLPLib run's stamps, beside its rows as each driver wrote them.
 CBLS_STAMP = f"cbls/{STAMP_NAME}"
@@ -252,22 +255,26 @@ def _withheld(row: dict[str, str]) -> bool:
 def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
     """Feasible counts and the primal integral's shifted GM, as `primal_integral.summarize`.
 
-    A row publishes a score when it ran (`status` not `not_run`) and
-    `primal_integral.withholds` keeps it (a failed, errored or missing verdict
-    withholds a feasible row).
+    A row publishes a score when `primal_integral.withholds` keeps it (a failed,
+    errored or missing verdict withholds a feasible row). A `not_run` row is
+    refused: `primal_integral.py` banners such a table INCOMPLETE RUN.
     """
-    record = load_run_record(directory, ["comparison.csv"])
+    record = load_run_record(directory, ["comparison.csv", "roster.csv", "tuned.txt"])
     path = directory / "comparison.csv"
     rows = _comparison_rows(path)
     engines = sorted({r["engine"] for r in rows})
     if engines != sorted(ENGINES):
         raise RefusedError(f"{path}: engines {engines}, expected {sorted(ENGINES)}")
     _check_one_row_each(path, rows, _held_out_roster(directory))
+    not_run = Counter(r["engine"] for r in rows if r["status"] == "not_run")
+    if not_run:
+        short = "; ".join(f"{e}: {n} not run" for e, n in sorted(not_run.items()))
+        raise RefusedError(f"{path}: INCOMPLETE RUN ({short})")
     workers = {_config_value(r["config"], "workers") for r in rows if r["engine"] == "cpsat"}
     if workers - {None} != {"0"}:
         shown = sorted(str(w) for w in workers)
         raise RefusedError(f"{path}: CP-SAT rows not at its defaults (workers {shown})")
-    published = [r for r in rows if r["status"] != "not_run" and not _withheld(r)]
+    published = [r for r in rows if not _withheld(r)]
     feasible = {
         e: sum(r["engine"] == e and r["status"] == "feasible" for r in published) for e in engines
     }
@@ -283,7 +290,9 @@ def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
     if len(commits) != 1 or len(versions) != 1:
         raise RefusedError(f"{path}: mixed provenance {sorted(commits)} / {sorted(versions)}")
     _same_commit(commits.pop(), record, str(path))
+    # A killed row has an empty config cell: no evidence either way, as for `workers`.
     threads = {_config_value(r["config"], "threads") for r in rows if r["engine"] == "cbls"}
+    threads -= {None}
     cbls_threads = threads.pop() if len(threads) == 1 else None
     if cbls_threads is None or not cbls_threads.isdigit():
         raise RefusedError(f"{path}: cbls config cells do not name one thread count")
@@ -443,7 +452,12 @@ def uc_roster() -> dict[str, tuple[int, ...]]:
             raise RefusedError(f"{UC_SCORE}: cannot be loaded")
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
-        spec.loader.exec_module(module)
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            # A half-run module left registered would be served to the next call.
+            sys.modules.pop(name, None)
+            raise
     roster: dict[str, tuple[int, ...]] = module.ROSTER
     return roster
 
@@ -546,7 +560,12 @@ def uc_chped_summary(directory: Path = UC_CHPED_DIR) -> UcChped:
     _same_commit(cbls[0].removeprefix("cbls "), record, str(path))
 
     def one_thread_count(scip_arm: bool) -> int:
-        counts = {r.get("threads") or "" for r in raw if (r["method"] != "cbls") == scip_arm}
+        """The arm's one count over its recorded rows; a stand-in (no driver record) has none."""
+        counts = {
+            r.get("threads") or ""
+            for r in raw
+            if (r["method"] != "cbls") == scip_arm and not r["status"].startswith(STAND_IN)
+        }
         if len(counts) != 1 or not next(iter(counts)).isdigit():
             raise RefusedError(f"{path}: threads {sorted(counts)} where one count was expected")
         return int(counts.pop())
@@ -587,18 +606,27 @@ def load_results() -> Results:
 UC_NAMES = {"cbls": "cbls", "pwl": "Pedroso's method", "exact": "SCIP's MINLP"}
 
 
-def standing(cbls: float, other: float) -> str:
-    """cbls against a comparator on a lower-is-better summary; NaN compares with nothing."""
+#: Decimals the block prints MIPfeas's shifted GM and MINLPLib's GM(gap+1) and ratio at.
+SGM_DIGITS = 3
+GM_DIGITS = 2
+
+
+def standing(cbls: float, other: float, digits: int) -> str:
+    """cbls against a comparator on a lower-is-better summary; NaN compares with nothing.
+
+    Compared as printed at `digits` decimals, so the words never contradict the numbers.
+    """
     if math.isnan(cbls) or math.isnan(other):
         return "not comparable with"
-    if cbls == other:
+    shown_cbls, shown_other = (float(f"{v:.{digits}f}") for v in (cbls, other))
+    if shown_cbls == shown_other:
         return "level with"
-    return "ahead of" if cbls < other else "behind"
+    return "ahead of" if shown_cbls < shown_other else "behind"
 
 
-def reading(cbls: float, other: float, comparator: str) -> str:
+def reading(cbls: float, other: float, comparator: str, digits: int) -> str:
     """The Reading cell, worded from `standing` so it cannot disagree with the claim line."""
-    words = standing(cbls, other)
+    words = standing(cbls, other, digits)
     if words == "ahead of":
         return "cbls ahead"
     if words == "behind":
@@ -654,8 +682,9 @@ def _uc_seed_words(uc: UcChped) -> str:
 def _setup(r: Results) -> list[str]:
     """Each side's threads and run date, per benchmark.
 
-    MIPfeas and MINLPLib are one cbls run per instance by refusal: the summaries
-    refuse a second row per (instance, engine), and MINLPLib's stamp one seed.
+    MIPfeas and MINLPLib are one cbls run per instance by refusal: MIPfeas's
+    summary refuses a second row per (instance, engine), and MINLPLib's
+    `gm_ratio.load_cbls_table` a second row per instance.
     """
     mf, ml, uc = r.mipfeas, r.minlplib, r.uc_chped
     cbls_threads = ml.score.provenance.cbls_threads
@@ -678,9 +707,9 @@ def _setup(r: Results) -> list[str]:
 
 def _claim(r: Results) -> str:
     mf, ml, uc = r.mipfeas, r.minlplib.score, r.uc_chped
-    mip = standing(mf.sgm["cbls"], mf.sgm["cpsat"])
+    mip = standing(mf.sgm["cbls"], mf.sgm["cpsat"], SGM_DIGITS)
     # MINLPLib compares on the ratio against 1, NaN with an empty pool, cell and claim alike.
-    minlp = standing(ml.ratio, 1.0)
+    minlp = standing(ml.ratio, 1.0, GM_DIGITS)
     if mip == minlp:
         exact = f"{mip} the exact solvers on MIPLIB and MINLPLib"
     else:
@@ -698,12 +727,13 @@ def _metrics() -> list[str]:
     win_pct = round((WIN_FACTOR - 1) * 100, 6)
     return [
         "Primal integral: the gap to the best solution known, integrated over the time limit "
-        "and divided by it; 0 (found at once) to 2 (never feasible), lower is better. MIPfeas "
+        "and divided by it; 0 (the best known from the start) to 2 (never feasible), lower is "
+        "better. MIPfeas "
         f"gives its geometric mean, shifted by {GEOMETRIC_MEAN_SHIFT:g}.",
         "GM(gap+1): the geometric mean of 1 + the percent gap to MINLPLib's best known, a "
         "negative gap counting as 0, over the pool: the instances both solve that have a "
-        "finite best known. The ratio cbls/SCIP is below 1 when cbls is ahead. A win or loss "
-        f"is a gap+1 more than {win_pct:g} % smaller than the other's; otherwise a tie.",
+        "finite best known. The ratio cbls/SCIP is below 1 when cbls is ahead. A side wins an "
+        f"instance when the other's gap+1 is more than {win_pct:g} % larger; otherwise a tie.",
     ]
 
 
@@ -712,7 +742,7 @@ def _uc_cells(uc: UcChped) -> tuple[str, str]:
     of = f"of {len(uc.rows)}"
     cbls = (
         f"lowest primal integral on {uc.lowest_integral('cbls')} {of}, "
-        f"best or tied final gap on {uc.best_final_gap('cbls')} {of}"
+        f"best or tied final gap (to 0.01 %) on {uc.best_final_gap('cbls')} {of}"
     )
     comparator = (
         f"{UC_NAMES['pwl']}: lowest primal integral on {uc.lowest_integral('pwl')} {of}, "
@@ -749,15 +779,16 @@ def render(r: Results) -> str:
         "|---|---|---|---|---|",
         f"| MIPfeas: {mf.instances} MIPLIB instances, {mf.budget_seconds:g} s "
         f"| CP-SAT (OR-Tools {mf.cpsat_version}) at its defaults "
-        f"| {mf.feasible['cbls']} feasible, primal integral {mf.sgm['cbls']:.3f} "
-        f"| {mf.feasible['cpsat']} feasible, primal integral {mf.sgm['cpsat']:.3f} "
-        f"| {reading(mf.sgm['cbls'], mf.sgm['cpsat'], 'CP-SAT')} |",
+        f"| {mf.feasible['cbls']} feasible, primal integral {mf.sgm['cbls']:.{SGM_DIGITS}f} "
+        f"| {mf.feasible['cpsat']} feasible, primal integral {mf.sgm['cpsat']:.{SGM_DIGITS}f} "
+        f"| {reading(mf.sgm['cbls'], mf.sgm['cpsat'], 'CP-SAT', SGM_DIGITS)} |",
         f"| MINLPLib: {ml.n_scored} nontrivial instances, {ml.provenance.budget.seconds:g} s "
         f"| SCIP {ml.provenance.scip_version.split(' / ')[0].removeprefix('SCIP ')} "
         "at its defaults "
-        f"| {ml.cbls_feasible} feasible, GM(gap+1) {ml.gm_cbls:.2f} "
-        f"| {ml.scip_feasible} feasible, GM(gap+1) {ml.gm_scip:.2f} "
-        f"| {reading(ml.ratio, 1.0, 'SCIP')}: ratio {ml.ratio:.2f}, cbls wins/losses/ties "
+        f"| {ml.cbls_feasible} feasible, GM(gap+1) {ml.gm_cbls:.{GM_DIGITS}f} "
+        f"| {ml.scip_feasible} feasible, GM(gap+1) {ml.gm_scip:.{GM_DIGITS}f} "
+        f"| {reading(ml.ratio, 1.0, 'SCIP', GM_DIGITS)}: ratio {ml.ratio:.{GM_DIGITS}f}, "
+        "cbls wins/losses/ties "
         f"{ml.wins}/{ml.losses}/{ml.ties} over the {ml.gm_pool} in the pool |",
         f"| UC-CHPED: {len(uc.rows)} unit-commitment rows, "
         f"{budgets[0]:g}-{budgets[-1]:g} s "
@@ -813,7 +844,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             atomic_write(args.write, apply_block(args.write.read_text(), body))
             print(f"rewrote the {BLOCK} block in {args.write}")
             return 0
-    except (RefusedError, GmRatioRefusedError, OSError) as err:
+    # The scorers' loaders refuse a malformed cell or a missing column with ValueError
+    # (gm_ratio's RefusedError among them) or KeyError: every refusal exits EXIT_REFUSED.
+    except (ValueError, KeyError, OSError) as err:
         print(f"refused: {err}", file=sys.stderr)
         return EXIT_REFUSED
     print(body)

@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import shutil
+import sys
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -122,7 +123,9 @@ def test_the_uc_chped_cells_read_across_with_each_arms_counts(results: rr.Result
     """cbls's and the comparators' cells give the same two counts, in the same order."""
     cells = [c.strip() for c in _line(rr.render(results), "| UC-CHPED").split("|")[1:-1]]
     assert cells[1] == "Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP"
-    assert cells[2] == "lowest primal integral on 23 of 24, best or tied final gap on 6 of 24"
+    assert cells[2] == (
+        "lowest primal integral on 23 of 24, best or tied final gap (to 0.01 %) on 6 of 24"
+    )
     assert cells[3] == (
         "Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; "
         "SCIP's MINLP: 0 and 3 of 24"
@@ -152,7 +155,27 @@ def test_the_gm_definition_is_gm_ratios_measure(results: rr.Results) -> None:
     assert "a negative gap counting as 0" in gm
     assert "the instances both solve that have a finite best known" in gm
     assert gm_ratio.gap_plus_one(-3.0) == 1.0
-    assert "more than 1 % smaller than the other's; otherwise a tie" in gm
+    assert "when the other's gap+1 is more than 1 % larger; otherwise a tie" in gm
+
+
+@pytest.mark.parametrize(
+    ("cbls_gap", "scip_gap", "outcome"), [(0.0, 0.02, 1), (0.0, 0.005, 0), (0.02, 0.0, -1)]
+)
+def test_the_worded_win_rule_is_head_to_heads(
+    cbls_gap: float, scip_gap: float, outcome: int
+) -> None:
+    """At gap+1 = 1, the other's gap+1 must exceed 1.01 for a win, as the bullet words it (#485)."""
+    assert gm_ratio.WIN_FACTOR == 1.01
+    assert gm_ratio.head_to_head(cbls_gap, scip_gap) == outcome
+
+
+def test_the_block_states_each_metrics_resolution_and_range(results: rr.Results) -> None:
+    """The integral's 0 is the best known from the start; UC's final gap ties at 0.01 % (#485)."""
+    body = rr.render(results)
+    assert "0 (the best known from the start) to 2 (never feasible)" in _bullet(
+        body, "Primal integral:"
+    )
+    assert body.count("(to 0.01 %)") == 1
 
 
 def test_below_the_table_the_block_is_short_bullets(results: rr.Results) -> None:
@@ -233,6 +256,48 @@ def test_a_minlplib_refusal_exits_refused_not_with_a_traceback(
     monkeypatch.setattr(rr, "load_results", refuse)
     assert rr.main(["--check", str(rr.README)]) == rr.EXIT_REFUSED
     assert "refused: mixed engine commits" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "error", [ValueError("could not convert string to float: 'x'"), KeyError("instance")]
+)
+def test_a_loader_error_exits_refused_not_with_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], error: Exception
+) -> None:
+    """A malformed cell or a missing column in the rows is a refusal too (#485)."""
+
+    def fail() -> rr.Results:
+        raise error
+
+    monkeypatch.setattr(rr, "load_results", fail)
+    assert rr.main(["--check", str(rr.README)]) == rr.EXIT_REFUSED
+    assert "refused:" in capsys.readouterr().err
+
+
+def test_a_rows_file_missing_a_column_exits_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`seed` renamed in the header: the loader's KeyError, refused rather than a traceback."""
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    rows = directory / "primal_integral.csv"
+    rows.write_text(rows.read_text().replace(",method,seed,", ",method,seeds,", 1))
+    _rerecord(directory, "primal_integral.csv")
+    monkeypatch.setattr(rr, "load_results", lambda: rr.uc_chped_summary(directory))
+    assert rr.main([]) == rr.EXIT_REFUSED
+
+
+def test_a_duplicate_scip_row_exits_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """`campaign_report.load_scip` refuses a repeated instance with a plain ValueError."""
+    directory = _copy(rr.MINLPLIB_DIR, tmp_path)
+    scip = directory / "scip.csv"
+    lines = scip.read_text().splitlines()
+    scip.write_text("\n".join([*lines, lines[-1]]) + "\n")
+    _rerecord(directory, "scip.csv")
+    monkeypatch.setattr(rr, "load_results", lambda: rr.minlplib_summary(directory))
+    assert rr.main([]) == rr.EXIT_REFUSED
+    assert "appears twice" in capsys.readouterr().err
 
 
 # --------------------------------------------------------------------------
@@ -362,6 +427,87 @@ def test_cpsat_rows_not_at_its_defaults_are_refused(tmp_path: Path) -> None:
         rr.mipfeas_summary(directory)
 
 
+def _first_cbls_row(rows: Rows) -> dict[str, str]:
+    return next(r for r in rows if r["engine"] == "cbls")
+
+
+def test_a_mipfeas_table_with_a_job_that_never_ran_is_refused(tmp_path: Path) -> None:
+    """`primal_integral.py` banners it INCOMPLETE RUN; its aggregates cover only what ran (#485)."""
+
+    def never_ran(rows: Rows) -> Rows:
+        row = _first_cbls_row(rows)
+        for key in row:
+            if key not in ("instance", "engine", "reference_value", "reference_kind"):
+                row[key] = ""
+        row.update(status="not_run", provenance="n/a", verification_reason="not_run")
+        return rows
+
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    _edit_rows(directory, "comparison.csv", never_ran)
+    with pytest.raises(rr.RefusedError, match=r"INCOMPLETE RUN \(cbls: 1 not run\)"):
+        rr.mipfeas_summary(directory)
+
+
+def test_a_mipfeas_table_with_a_killed_cbls_row_still_renders(
+    tmp_path: Path, results: rr.Results
+) -> None:
+    """A killed row has an empty config cell, no evidence on the thread count (#485)."""
+
+    def killed(rows: Rows) -> Rows:
+        row = _first_cbls_row(rows)
+        for key in row:
+            if key not in ("instance", "engine", "reference_value", "reference_kind"):
+                row[key] = ""
+        row.update(
+            status="killed",
+            final_gap="2",
+            below_reference="0",
+            primal_integral="2",
+            shape_agreement="not_compared",
+            verification="not_applicable",
+            verification_marginal="0",
+            failure_reason="killed: exceeded 960.0s wall clock",
+            provenance="unknown",
+        )
+        return rows
+
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    _edit_rows(directory, "comparison.csv", killed)
+    mf = rr.mipfeas_summary(directory)
+    assert mf.cbls_threads == 16
+    assert "| MIPfeas: 211 MIPLIB instances" in rr.render(replace(results, mipfeas=mf))
+
+
+@pytest.mark.parametrize(
+    ("name", "old", "new"),
+    [
+        ("roster.csv", "30n20b8,302.0,", "30n20b8,303.0,"),
+        ("tuned.txt", "\nenlight_hard", "\n#\nenlight_hard"),
+    ],
+)
+def test_mipfeas_roster_files_changed_after_their_record_are_refused(
+    tmp_path: Path, name: str, old: str, new: str
+) -> None:
+    """Every file the MIPfeas summary reads is pinned, the roster and tuning set too (#485)."""
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    path = directory / name
+    assert path.read_text().count(old) == 1, old
+    path.write_text(path.read_text().replace(old, new))
+    with pytest.raises(rr.RefusedError, match=f"{name} has sha256"):
+        rr.mipfeas_summary(directory)
+
+
+@pytest.mark.parametrize("name", ["roster.csv", "tuned.txt"])
+def test_a_mipfeas_record_not_listing_a_roster_file_is_refused(tmp_path: Path, name: str) -> None:
+    directory = _copy(rr.MIPFEAS_DIR, tmp_path)
+    path = directory / rr.RUN_RECORD
+    record = json.loads(path.read_text())
+    del record["rows"][name]
+    path.write_text(json.dumps(record))
+    with pytest.raises(rr.RefusedError, match=f"{name} is not in the run record"):
+        rr.mipfeas_summary(directory)
+
+
 def _drop_pair(rows: Rows) -> Rows:
     return [r for r in rows if (r["instance"], r["periods"]) != ("ucp40", "3")]
 
@@ -381,6 +527,41 @@ def test_uc_chped_rows_short_of_the_roster_or_its_seeds_are_refused(
     _edit_rows(directory, "primal_integral.csv", edit)
     with pytest.raises(rr.RefusedError, match=refusal):
         rr.uc_chped_summary(directory)
+
+
+def test_uc_chped_stand_in_rows_record_no_threads() -> None:
+    """A stand-in (row, method) has no driver record, so no thread count to state (#485)."""
+    with (rr.UC_CHPED_DIR / "primal_integral.csv").open(newline="") as fh:
+        stand_ins = [r for r in csv.DictReader(fh) if r["status"].startswith(rr.STAND_IN)]
+    assert [(r["instance"], r["method"], r["threads"]) for r in stand_ins] == [
+        ("ucp100-168p", "exact", ""),
+        ("ucp200-168p", "pwl", ""),
+    ]
+
+
+def test_a_recorded_scip_row_with_no_threads_is_refused(tmp_path: Path) -> None:
+    def unthreaded(rows: Rows) -> Rows:
+        next(r for r in rows if r["method"] == "pwl" and r["threads"])["threads"] = ""
+        return rows
+
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    _edit_rows(directory, "primal_integral.csv", unthreaded)
+    with pytest.raises(rr.RefusedError, match="where one count was expected"):
+        rr.uc_chped_summary(directory)
+
+
+def test_a_uc_scorer_that_fails_to_load_is_not_left_registered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A half-run module left in sys.modules would be served to the next call (#485)."""
+    broken = tmp_path / "score.py"
+    broken.write_text("raise RuntimeError('broken scorer')\n")
+    monkeypatch.setattr(rr, "UC_SCORE", broken)
+    monkeypatch.delitem(sys.modules, "benchmarks_uc_chped_score", raising=False)
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="broken scorer"):
+            rr.uc_roster()
+        assert "benchmarks_uc_chped_score" not in sys.modules
 
 
 def _restamp(directory: Path, stamp: str, key: str, value: str) -> None:
@@ -517,25 +698,40 @@ def test_the_uc_reading_follows_the_counts(uc: rr.UcChped, reading: str) -> None
 
 
 @pytest.mark.parametrize(
-    ("cbls", "other", "words"),
+    ("cbls", "other", "digits", "words"),
     [
-        (0.1, 0.2, "ahead of"),
-        (0.2, 0.1, "behind"),
-        (0.2, 0.2, "level with"),
-        (math.nan, 0.2, "not comparable with"),
+        (0.1, 0.2, 3, "ahead of"),
+        (0.2, 0.1, 3, "behind"),
+        (0.2, 0.2, 3, "level with"),
+        (math.nan, 0.2, 3, "not comparable with"),
+        # Compared as printed (#485): both shown 0.390, and 1.004 shown 1.00.
+        (0.3901, 0.3904, 3, "level with"),
+        (1.004, 1.0, 2, "level with"),
+        (1.006, 1.0, 2, "behind"),
+        (0.3894, 0.3904, 3, "ahead of"),
     ],
 )
-def test_the_claims_direction_follows_the_summary(cbls: float, other: float, words: str) -> None:
-    assert rr.standing(cbls, other) == words
-
-
-def test_a_level_mipfeas_summary_reads_level_in_the_cell_and_the_claim(
-    results: rr.Results,
+def test_the_claims_direction_follows_the_summary_as_printed(
+    cbls: float, other: float, digits: int, words: str
 ) -> None:
-    level = replace(results.mipfeas, sgm={"cbls": 0.2, "cpsat": 0.2})
+    assert rr.standing(cbls, other, digits) == words
+
+
+@pytest.mark.parametrize(("cbls", "cpsat"), [(0.2, 0.2), (0.3901, 0.3904)])
+def test_a_level_mipfeas_summary_reads_level_in_the_cell_and_the_claim(
+    results: rr.Results, cbls: float, cpsat: float
+) -> None:
+    level = replace(results.mipfeas, sgm={"cbls": cbls, "cpsat": cpsat})
     body = rr.render(replace(results, mipfeas=level))
     assert _line(body, "| MIPfeas").endswith("| cbls level with CP-SAT |")
     assert "level with CP-SAT on MIPLIB" in _bullet(body, "Claim:")
+
+
+def test_a_minlplib_ratio_shown_as_one_reads_level(results: rr.Results) -> None:
+    shown_one = replace(results.minlplib.score, ratio=1.004)
+    body = rr.render(replace(results, minlplib=replace(results.minlplib, score=shown_one)))
+    assert "| cbls level with SCIP: ratio 1.00," in _line(body, "| MINLPLib")
+    assert "level with SCIP on MINLPLib" in _bullet(body, "Claim:")
 
 
 def test_a_minlplib_ratio_with_no_pool_reads_not_comparable(results: rr.Results) -> None:

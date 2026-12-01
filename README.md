@@ -156,7 +156,7 @@ an unset one compiles cbls unoptimised.
 |---|---|---|---|---|
 | MIPfeas: 211 MIPLIB instances, 60 s | CP-SAT (OR-Tools 9.15.6755) at its defaults | 140 feasible, primal integral 0.390 | 175 feasible, primal integral 0.168 | CP-SAT ahead |
 | MINLPLib: 195 nontrivial instances, 60 s | SCIP 10.0.2 at its defaults | 169 feasible, GM(gap+1) 3.60 | 187 feasible, GM(gap+1) 2.15 | SCIP ahead: ratio 1.68, cbls wins/losses/ties 27/62/76 over the 165 in the pool |
-| UC-CHPED: 24 unit-commitment rows, 10-600 s | Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP | lowest primal integral on 23 of 24, best or tied final gap on 6 of 24 | Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; SCIP's MINLP: 0 and 3 of 24 | cbls first to good solutions, Pedroso's method ends better |
+| UC-CHPED: 24 unit-commitment rows, 10-600 s | Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP | lowest primal integral on 23 of 24, best or tied final gap (to 0.01 %) on 6 of 24 | Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; SCIP's MINLP: 0 and 3 of 24 | cbls first to good solutions, Pedroso's method ends better |
 
 - MIPfeas, run 2026-11-02: cbls on 16 threads, one run per instance; CP-SAT started 32 workers.
 - MINLPLib: cbls run 2026-11-26, on 16 threads, one run per instance; SCIP's rows run 2026-11-01,
@@ -164,12 +164,12 @@ an unset one compiles cbls unoptimised.
 - UC-CHPED, run 2026-11-28: every arm on 16 threads; cbls the median of 3 seeds on 20 rows, one seed
   on 4 rows.
 - Primal integral: the gap to the best solution known, integrated over the time limit and divided by
-  it; 0 (found at once) to 2 (never feasible), lower is better. MIPfeas gives its geometric mean,
-  shifted by 0.001.
+  it; 0 (the best known from the start) to 2 (never feasible), lower is better. MIPfeas gives its
+  geometric mean, shifted by 0.001.
 - GM(gap+1): the geometric mean of 1 + the percent gap to MINLPLib's best known, a negative gap
   counting as 0, over the pool: the instances both solve that have a finite best known. The ratio
-  cbls/SCIP is below 1 when cbls is ahead. A win or loss is a gap+1 more than 1 % smaller than the
-  other's; otherwise a tie.
+  cbls/SCIP is below 1 when cbls is ahead. A side wins an instance when the other's gap+1 is more
+  than 1 % larger; otherwise a tie.
 - Claim: cbls is behind the exact solvers on MIPLIB and MINLPLib at 60 s; on the non-convex
   unit-commitment rows it has the lowest primal integral on 23 of 24.
 <!-- results:end -->

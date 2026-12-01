@@ -74,12 +74,14 @@ Search-trajectory changes silently invalidate published tables, and without the
 commit the next reader cannot tell drift from a bug. `minlplib`'s table carries a
 per-row `commit_sha` column; a header comment naming the commit does the job too.
 
-**Nothing checks this outside MINLPLib.** Only MINLPLib's tables are read by
-tests: `tests/python/test_minlplib_scip_baseline.py`, and
+**Few tables are checked.** Tests read MINLPLib's tables
+(`tests/python/test_minlplib_scip_baseline.py`, and
 `tests/python/test_minlplib_campaign_report.py`, which pins the README's
-generator-owned blocks and `campaign_summary.json` to the committed tables
-(#142). Every other committed table drifts silently and is caught only when
-someone re-measures. Prefer stating
+generator-owned blocks and `campaign_summary.json` to the committed tables,
+#142) and the rows behind the README results table (MIPfeas, MINLPLib,
+UC-CHPED: `tests/python/test_readme_results.py`, `benchmarks/readme_results.py
+--check`, #485). Every other committed table drifts silently and is caught only
+when someone re-measures. Prefer stating
 results in a benchmark README with the engine commit named in the text — the
 shape `benchmarks/instances/setcover/README.md` uses — unless a test is actually
 going to read the table.

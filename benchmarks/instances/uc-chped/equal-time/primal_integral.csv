@@ -104,10 +104,10 @@ ucp100-48p,48,600,11054925.072365396,pwl,,1.9715163653966739,0.0,SCIP 11.0.0,tim
 ucp100-48p,48,600,11054925.072365396,exact,,0.49945589163072535,12.374316879491325,SCIP 11.0.0,timelimit,16
 ucp100-168p,168,600,40872386.61,cbls,42,0.002363743553070277,0.0,cbls 2eb27278,,16
 ucp100-168p,168,600,40872386.61,pwl,,0.5493510691999662,2.6632053558751365,SCIP 11.0.0,time limit reached,16
-ucp100-168p,168,600,40872386.61,exact,,2.0,,SCIP 11.0.0,"STAND-IN: no record, SCIP had no primal bound at 591 s, driver killed (#442 comment 7226835568)",16
+ucp100-168p,168,600,40872386.61,exact,,2.0,,SCIP 11.0.0,"STAND-IN: no record, SCIP had no primal bound at 591 s, driver killed (#442 comment 7226835568)",
 ucp200-48p,48,600,23285086.42,cbls,42,0.0028891303951721924,0.0,cbls 2eb27278,,16
 ucp200-48p,48,600,23285086.42,pwl,,2.0,,SCIP 11.0.0,time limit reached,16
 ucp200-48p,48,600,23285086.42,exact,,2.0,,SCIP 11.0.0,timelimit,16
 ucp200-168p,168,600,80302761.4,cbls,42,0.007927972540738591,0.0,cbls 2eb27278,,16
-ucp200-168p,168,600,80302761.4,pwl,,2.0,,SCIP 11.0.0,"STAND-IN: no record, SCIP had no primal bound at 583 s, driver killed (#442 comment 7226835568)",16
+ucp200-168p,168,600,80302761.4,pwl,,2.0,,SCIP 11.0.0,"STAND-IN: no record, SCIP had no primal bound at 583 s, driver killed (#442 comment 7226835568)",
 ucp200-168p,168,600,80302761.4,exact,,2.0,,SCIP 11.0.0,timelimit,16
