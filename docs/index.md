@@ -44,6 +44,7 @@ Right: the search loop, with the steps a solve runs only when asked.
 Quick reference <quickref>
 Options <options>
 Results <results>
+Method <method>
 uc-chped
 examples/modelling
 examples/minlplib

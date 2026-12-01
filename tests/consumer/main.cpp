@@ -1,5 +1,5 @@
-// A downstream program, built against cbls the two ways docs/quickref.md's
-// cmake block documents, find_package and FetchContent
+// A downstream program, built against cbls the ways docs/cpp.md's "Using it
+// from CMake" documents, find_package and add_subdirectory
 // (tests/consumer/run.cmake). Exits nonzero on a wrong result.
 #include <cbls/cbls.h>
 #include <cbls/io_nl.h>

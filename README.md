@@ -78,42 +78,35 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
 | UC-CHPED: 24 unit-commitment rows, 10-600 s | Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP | lowest primal integral on 23 of 24, best or tied final gap (to 0.01 %) on 6 of 24 | Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; SCIP's MINLP: 0 and 3 of 24 | cbls first to good solutions, Pedroso's method ends better |
 
 - Run November 2026: cbls on 16 threads, one run (UC-CHPED: the median of 3 seeds on 20 rows);
-  CP-SAT 32 workers; SCIP single-threaded, 16 solves at once (MINLPLib), on 16 threads (UC-CHPED).
-- Primal integral: 0 (best known from the start) to 2 (never feasible); MIPfeas: GM shifted 0.001.
-- GM(gap+1): % gap to the best known, negative as 0, over instances both solve with a finite best
-  known; ratio below 1: cbls ahead; a win: the other's gap+1 over 1 % larger, else a tie.
+  CP-SAT started 32 workers; SCIP single-threaded, 16 at once (MINLPLib), on 16 threads (UC-CHPED).
+- Primal integral: the gap to the best known, averaged over the time limit; 0 (best known from the
+  start) to 2 (never feasible); MIPfeas: geometric mean shifted 0.001.
+- GM(gap+1): geometric mean of 1 + % gap (negative as 0) over instances both solve with a finite
+  best known; ratio below 1: cbls ahead; a win: the other's gap+1 over 1 % larger, else a tie.
 - Claim: cbls is behind the exact solvers on MIPLIB and MINLPLib at 60 s; on the non-convex
   unit-commitment rows it has the lowest primal integral on 23 of 24.
 <!-- results:end -->
 
-On UC-CHPED's 3 largest rows the reference is cbls's own final result, so its gap
-and primal integral there are measured against itself. Per-benchmark tables and
-known issues: [docs/results.md](docs/results.md).
+On UC-CHPED's 3 largest rows the reference is cbls's own final result.
+Per-benchmark tables and known issues: [results](https://spoorendonk.dk/cbls/results.html).
 
 ## Usage
 
-### Install
-
 ```bash
-# Python 3.12+, CMake 3.15+, a C++17 compiler and zlib
-pip install git+https://github.com/spoorendonk/cbls  # or, from a checkout: pip install .
+pip install git+https://github.com/spoorendonk/cbls  # Python package and cbls command
 ```
-
-### Command line
 
 ```console
 $ cbls examples/simple.cbls --time-limit 1 --quiet
 Status:     feasible
 Objective:  12.500000
+...
 Solution:
   x = 2.50
   y = 2.50
 ```
 
-The pip-installed `cbls` (also `python -m cbls`) reads `.cbls`, MPS and AMPL
-`.nl` files; `cbls --help` lists the options.
-
-### Python
+The figure's model, in Python:
 
 ```python
 import cbls
@@ -129,38 +122,19 @@ result = cbls.solve(m, time_limit=1)
 print(result.feasible, result.objective, result.value(x), result.value(y))
 ```
 
-That is the figure's model. `cbls.solve` also takes a seed, threads, LNS,
-intensification, a callback and a stop token: [options](https://spoorendonk.dk/cbls/options.html).
-More models: [lot sizing and a tour](docs/examples/modelling.md), [MINLPLib](docs/examples/minlplib.md),
-[MIPLIB](docs/examples/mip.md), [CVRP](docs/examples/cvrp.md), [unit commitment](docs/uc-chped.md).
-
-### C++
-
-```cmake
-include(FetchContent)
-FetchContent_Declare(cbls
-    GIT_REPOSITORY https://github.com/spoorendonk/cbls.git
-    GIT_TAG main)   # pin a commit
-FetchContent_MakeAvailable(cbls)
-target_link_libraries(my_app PRIVATE cbls::cbls)
-```
-
-[Quick reference](https://spoorendonk.dk/cbls/quickref.html) · [options](https://spoorendonk.dk/cbls/options.html) ·
-[results](https://spoorendonk.dk/cbls/results.html) · [method](https://spoorendonk.dk/cbls/method.html) · [C++ reference](docs/cpp.md)
+More: [quick reference](https://spoorendonk.dk/cbls/quickref.html) · [options](https://spoorendonk.dk/cbls/options.html) ·
+[examples](https://spoorendonk.dk/cbls/examples/modelling.html) · [C++ reference](https://spoorendonk.dk/cbls/cpp.html) ·
+[Python reference](https://spoorendonk.dk/cbls/autoapi/cbls/index.html)
 
 ## Citing
-
-cbls follows ViolationLS:
 
 ```bibtex
 @inproceedings{davies2024violationls,
   author    = {Davies, Toby O. and Didier, Fr{\'e}d{\'e}ric and Perron, Laurent},
   title     = {{ViolationLS}: Constraint-Based Local Search in {CP-SAT}},
   booktitle = {Integration of Constraint Programming, Artificial Intelligence, and Operations Research (CPAIOR 2024)},
-  series    = {Lecture Notes in Computer Science},
   volume    = {14742},
   pages     = {243--258},
-  publisher = {Springer},
   year      = {2024},
   doi       = {10.1007/978-3-031-60597-0_16}
 }

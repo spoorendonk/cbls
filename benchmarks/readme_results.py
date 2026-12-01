@@ -712,8 +712,8 @@ def _setup(r: Results) -> str:
     when = _run_when({mf.record.run_date, ml.record.run_date, ml.scip.run_date, uc.record.run_date})
     return (
         f"Run {when}: cbls {cbls}, one run{_uc_seed_words(uc)}; "
-        f"CP-SAT {mf.cpsat_workers} workers; SCIP {_threads(ml.scip.threads)}, "
-        f"{ml.scip.concurrent_solves} solves at once (MINLPLib), "
+        f"CP-SAT started {mf.cpsat_workers} workers; SCIP {_threads(ml.scip.threads)}, "
+        f"{ml.scip.concurrent_solves} at once (MINLPLib), "
         f"{_threads(uc.scip_threads)} (UC-CHPED)."
     )
 
@@ -739,9 +739,10 @@ def _metrics() -> list[str]:
     """Each metric defined once, GM(gap+1) as `gm_ratio`'s MEASURE_RULE scores it."""
     win_pct = round((WIN_FACTOR - 1) * 100, 6)
     return [
-        "Primal integral: 0 (best known from the start) to 2 (never feasible); MIPfeas: "
-        f"GM shifted {GEOMETRIC_MEAN_SHIFT:g}.",
-        "GM(gap+1): % gap to the best known, negative as 0, over instances both solve with a "
+        "Primal integral: the gap to the best known, averaged over the time limit; 0 (best known "
+        "from the start) to 2 (never feasible); MIPfeas: geometric mean shifted "
+        f"{GEOMETRIC_MEAN_SHIFT:g}.",
+        "GM(gap+1): geometric mean of 1 + % gap (negative as 0) over instances both solve with a "
         "finite best known; ratio below 1: cbls ahead; a win: the other's gap+1 over "
         f"{win_pct:g} % larger, else a tie.",
     ]

@@ -1,13 +1,40 @@
 # C++ reference
 
 The supported part of the C++ library, in namespace `cbls`: what
-`<cbls/cbls.h>` brings in, plus `<cbls/io_nl.h>` for AMPL `.nl` models (README,
-[C++](index.md#c)). Link `cbls::cbls`. This page has the main
-entry point of each concept and links the headers that declare the rest. What
-else `<cbls/cbls.h>` brings in (the DAG, the violation manager, the moves) is
-documented in its headers. Headers outside that set, such as
+`<cbls/cbls.h>` brings in, plus `<cbls/io_nl.h>` for AMPL `.nl` models. This page
+has the main entry point of each concept and links the headers that declare the
+rest. What else `<cbls/cbls.h>` brings in (the DAG, the violation manager, the
+moves) is documented in its headers. Headers outside that set, such as
 `structural_batch.h` and `arg_parse.h`, serve this repository's runners and
 tests.
+
+## Using it from CMake
+
+Build it inside your project and link the target `cbls::cbls`, which brings the
+headers and C++17:
+
+```cmake
+cmake_minimum_required(VERSION 3.15)
+project(app LANGUAGES CXX)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)  # else cbls compiles unoptimised
+endif()
+
+include(FetchContent)
+FetchContent_Declare(cbls
+    GIT_REPOSITORY https://github.com/spoorendonk/cbls.git
+    GIT_TAG        main)  # or a commit, to pin it
+FetchContent_MakeAvailable(cbls)
+
+add_executable(app main.cpp)
+target_link_libraries(app PRIVATE cbls::cbls)
+```
+
+- **From an install** (`cmake --install build`): `find_package(cbls 0.1 CONFIG REQUIRED)` replaces the `FetchContent` lines.
+- **Clone or submodule** in your source tree: `add_subdirectory(cbls)` replaces them.
+- **Needs** zlib, found with `find_package(ZLIB)`; the first configure fetches nlohmann/json's headers.
+- **Versions**: the library is static and 0.x, with no source or ABI compatibility between releases.
 
 ## Model
 

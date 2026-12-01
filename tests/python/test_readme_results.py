@@ -136,7 +136,7 @@ def test_the_setup_gives_each_sides_threads_and_run_month(results: rr.Results) -
     """MINLPLib's SCIP rows were run 2026-11-01 and reused: the month covers SCIP's date too."""
     assert _bullet(rr.render(results), "Run") == (
         "Run November 2026: cbls on 16 threads, one run (UC-CHPED: the median of 3 seeds on "
-        "20 rows); CP-SAT 32 workers; SCIP single-threaded, 16 solves at once (MINLPLib), "
+        "20 rows); CP-SAT started 32 workers; SCIP single-threaded, 16 at once (MINLPLib), "
         "on 16 threads (UC-CHPED)."
     )
 
@@ -159,7 +159,7 @@ def test_cbls_threads_that_differ_are_named_per_benchmark(results: rr.Results) -
 def test_the_gm_definition_is_gm_ratios_measure(results: rr.Results) -> None:
     """A negative gap scores as 0 and only both-solved instances with a finite best known pool."""
     gm = _bullet(rr.render(results), "GM(gap+1):")
-    assert "negative as 0" in gm
+    assert "geometric mean of 1 + % gap (negative as 0)" in gm
     assert "over instances both solve with a finite best known" in gm
     assert gm_ratio.gap_plus_one(-3.0) == 1.0
     assert "a win: the other's gap+1 over 1 % larger, else a tie" in gm
@@ -182,7 +182,8 @@ def test_the_block_states_each_metrics_resolution_and_range(results: rr.Results)
     body = rr.render(results)
     integral = _bullet(body, "Primal integral:")
     assert "0 (best known from the start) to 2 (never feasible)" in integral
-    assert "MIPfeas: GM shifted 0.001" in integral
+    assert "the gap to the best known, averaged over the time limit" in integral
+    assert "MIPfeas: geometric mean shifted 0.001" in integral
     assert body.count("(to 0.01 %)") == 1
 
 
@@ -190,7 +191,7 @@ def test_below_the_table_the_block_is_short_bullets(results: rr.Results) -> None
     lines = rr.render(results).splitlines()
     prose = [line for line in lines if line and not line.startswith("|")]
     assert prose, "no bullets below the table"
-    assert len(prose) <= 7, "setup in two lines, the metrics in three, the claim in two"
+    assert len(prose) <= 8, "setup, each metric and the claim in two lines each"
     for line in prose:
         assert line.startswith(("- ", "  ")), line
         assert len(line) <= rr.BULLET_WIDTH, line
