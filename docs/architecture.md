@@ -56,7 +56,7 @@ DAG:
    objective, multi-variable minimum-norm Newton), triggered **on each new
    feasible solution**.
 5. **Diversifies** on stagnation, from the point the search is exploring around
-   rather than from wherever the last kick left it (#158): a random perturbation
+   rather than from wherever the last kick left it: a random perturbation
    of the scalars plus a run of random structural moves per List/Set variable,
    which always moves at least one variable, or — every `lns_interval`-th
    diversification kick — large neighborhood search (destroy + GFJ repair).
@@ -86,29 +86,29 @@ A one-screen map of the pipeline, its files, the extension points, build targets
 6. **Inner solver** (`src/inner_solver.cpp`) — `FloatIntensifyHook`: coordinate descent over floats (Newton on violated rows, line search on the objective), run on each new feasible solution. Opt-in: `NlpPolishHook` (`src/nlp_polish.cpp`), a projected-gradient polish on the active rows plus infeasible-point restoration ([Opt-in NLP polish](#opt-in-nlp-polish)).
 7. **LNS** (`src/lns.cpp`) — every N-th diversification kick: SISR ruin-and-recreate on each `ListPartition`, destroy 30% and repair by FJ elsewhere; accepted on a lexicographic (real violation, objective) key.
 8. **Violation & penalty** (`src/violation.cpp`) — `total_violation = Σ W[c]·max(0, viol_c)`; `weighted_violation_delta` is the no-commit counterfactual δ_G; `augmented_objective()` is the inner solver's descent metric.
-9. **Parallel search** (`src/pool.cpp`) — `SolutionPool` + `ParallelSearch`, a cooperative portfolio that shares incumbents and the objective bound. Workers share the frozen model's immutable structure (#157) and copy only what a search writes. Nondeterministic; `--threads 1` is the reproducible run. See [Solution Pool & Parallel Search](#solution-pool--parallel-search); the benchmark driver's CPU policy is in `benchmarks/instances/mipfeas/README.md`.
-10. **I/O** (`src/io.cpp`, `src/io/`) — JSONL `.cbls` format; the MPS reader (`mps_reader.cpp` + `mps_to_model.cpp`, gzip, optional bzip2), the AMPL `.nl` reader (`nl_reader.cpp` + `nl_to_model.cpp`) and the MIPLIB `.solu` reader (`solu_reader.cpp`). CLI in `src/cli.cpp`. Load-time reduction for the adapters: implied bounds (`src/bound_propagation.cpp`); see [Implied variable bounds](#implied-variable-bounds). Its search-time, undoable form is `src/domain_propagation.cpp` ([Search-time propagation](#search-time-propagation)), with opt-in HC4 revision of nonlinear monotone rows in `src/dag_propagation.cpp`, which the fix-propagate-repair dive (`src/fpr.cpp`) fixes over ([Fix-propagate-repair](#fix-propagate-repair)). Presolve was removed ([Presolve](#presolve)).
+9. **Parallel search** (`src/pool.cpp`) — `SolutionPool` + `ParallelSearch`, a cooperative portfolio that shares incumbents and the objective bound. Workers share the frozen model's immutable structure and copy only what a search writes. Nondeterministic; `--threads 1` is the reproducible run. See [Solution Pool & Parallel Search](#solution-pool--parallel-search); the benchmark driver's CPU policy is in `benchmarks/instances/mipfeas/README.md`.
+10. **I/O** (`src/io.cpp`, `src/io/`) — JSONL `.cbls` format; the MPS reader (`mps_reader.cpp` + `mps_to_model.cpp`, gzip, optional bzip2), the AMPL `.nl` reader (`nl_reader.cpp` + `nl_to_model.cpp`) and the MIPLIB `.solu` reader (`solu_reader.cpp`). CLI in `src/cli.cpp`. Load-time reduction for the adapters: implied bounds (`src/bound_propagation.cpp`); see [Implied variable bounds](#implied-variable-bounds). Its search-time, undoable form is `src/domain_propagation.cpp` ([Search-time propagation](#search-time-propagation)), with opt-in HC4 revision of nonlinear monotone rows in `src/dag_propagation.cpp`, which the fix-propagate-repair dive (`src/fpr.cpp`) fixes over ([Fix-propagate-repair](#fix-propagate-repair)). There is no presolve ([Presolve](#presolve)).
 
 ### Key extension points
 
-- **`InnerSolverHook`** — subclass for a problem-specific solver run on the search's points; `FloatIntensifyHook` (`include/cbls/inner_solver.h`) is the generic reference, and the header states the contract. Called after every real-feasible batch, and with `wants_infeasible()` (opt-in, #454) after every other batch too, so a hook may repair; a result is recorded only if real-feasible (`ViolationManager::max_real_violation()`). Its `solve()` gets a `StopRef stop` and **must** poll it if its work can outlast the budget, and return leaving every committed value delta-evaluated: the call cannot be pre-empted. How to write and pass one, with the UC hook as the worked example: [`docs/inner-solver-hooks.md`](inner-solver-hooks.md).
+- **`InnerSolverHook`** — subclass for a problem-specific solver run on the search's points; `FloatIntensifyHook` (`include/cbls/inner_solver.h`) is the generic reference, and the header states the contract. Called after every real-feasible batch, and with `wants_infeasible()` (opt-in) after every other batch too, so a hook may repair; a result is recorded only if real-feasible (`ViolationManager::max_real_violation()`). Its `solve()` gets a `StopRef stop` and **must** poll it if its work can outlast the budget, and return leaving every committed value delta-evaluated: the call cannot be pre-empted. How to write and pass one, with the UC hook as the worked example: [`docs/inner-solver-hooks.md`](inner-solver-hooks.md).
 - **New operations** — add to `NodeOp` in `dag.h`, implement `evaluate()` in `dag.cpp`, `local_derivative()` for AD, and `delta_evaluate` support in `dag_ops.cpp`.
 
 ### Build targets
 
 | Target | Source | Description |
 |--------|--------|-------------|
-| `cbls_lib` | `src/*.cpp`, `src/io/*.cpp` | Core library (static only); `cbls::cbls` to consumers, installed or in-tree (#447) |
+| `cbls_lib` | `src/*.cpp`, `src/io/*.cpp` | Core library (static only); `cbls::cbls` to consumers, installed or in-tree |
 | `cbls_cli` | `src/cli.cpp` | CLI executable (output name `cbls`) |
 | `cbls_tests` | `tests/*.cpp` | Catch2 test suite |
 | `cbls_simple` | `examples/simple.cpp` | Minimal modeling example |
 | `cbls_uc_chped` | `benchmarks/uc-chped/` | UC-CHPED benchmark runner |
 | `cbls_mipfeas` | `benchmarks/mipfeas/` | MIPfeas runner (one instance per process) |
 | `cbls_minlplib` | `benchmarks/minlplib/` | MINLPLib benchmark runner |
-| `cbls_minlplib_nl_check` | `benchmarks/minlplib/nl_check.cpp` | reads and models NL files, no solve; per-instance status for `status.py` (#283) |
+| `cbls_minlplib_nl_check` | `benchmarks/minlplib/nl_check.cpp` | reads and models NL files, no solve; per-instance status for `status.py` |
 | `cbls_setcover` | `benchmarks/setcover/` | OR-Library set-covering runner (the `Set`-variable example) |
 | `cbls_cvrp` | `benchmarks/cvrp/` | CVRPLIB X-set CVRP runner (the `List`-variable example, one instance per process) |
-| `cbls_scip_traj` | `benchmarks/common/scip_driver/` | SCIP incumbent trajectory on a pinned SCIP 11 (#442); only with `-DCBLS_SCIP_DIR` |
+| `cbls_scip_traj` | `benchmarks/common/scip_driver/` | SCIP incumbent trajectory on a pinned SCIP 11; only with `-DCBLS_SCIP_DIR` |
 
 Examples, tests, benchmarks and bindings are each behind an option:
 `CBLS_BUILD_EXAMPLES`/`CBLS_BUILD_TESTS`/`CBLS_BUILD_BENCHMARKS` default ON
@@ -122,7 +122,7 @@ ways, installed and as a subproject (`ctest -R consumer_`).
 
 | Script | Purpose |
 |--------|---------|
-| `tools/comment_share.py` | comment share per source area (#394) |
+| `tools/comment_share.py` | comment share per source area |
 
 ### Dependencies
 
@@ -160,8 +160,8 @@ Bool, Int and Float are *scalar* (jumpable by GFJ). List and Set are
 > structured variables" is a claim about modelling reach only. `Set` is
 > measured and negative against one Bool per column
 > ([structure-only models](#structure-only-models),
-> `benchmarks/instances/setcover/README.md`); `List` has no evidence yet, and
-> the CVRP benchmark (`benchmarks/cvrp/`) is where #204 will produce it.
+> `benchmarks/instances/setcover/README.md`); `List` has no published
+> evidence, and the CVRP benchmark (`benchmarks/cvrp/`) is its worked example.
 
 ### Handle Encoding
 
@@ -179,14 +179,14 @@ Each `ExprNode` has an `op` (operation), a `(child_begin, child_count)` slice
 of the model's flat `ChildRef` array (`id` + `is_var` flag, read through
 `Model::children(node)`), and optionally `const_value` or `lambda_func_id`. Its
 back-references are `Model::parents(id)`, a CSR slice rebuilt with the
-topological order. No node or variable owns a heap block of its own (#156).
+topological order. No node or variable owns a heap block of its own.
 
 A node carries **no cached value**: the evaluation result lives in the model's
-own `node_values()` array, read through `Model::node_value(id)` (#157). That is
+own `node_values()` array, read through `Model::node_value(id)`. That is
 what lets the whole node array sit in the immutable structure portfolio replicas
 share — a `value` field there would be one worker's search state in storage every
 worker reads. `ExprNode` is 32 bytes as a result, and the per-worker cost of a
-node is its 8-byte value. Each incremental Sum (#188, below) adds 16 bytes
+node is its 8-byte value. Each incremental Sum (below) adds 16 bytes
 of per-model state, which is roughly one per row on a MIP.
 
 **Supported operations:**
@@ -198,22 +198,14 @@ of per-model state, which is roughly one per row on a MIP.
 | Trigonometric| Sin, Cos, Tan                                        |
 | Exponential  | Exp, Log, Sqrt, SignPower (`sign(x)·abs(x)^p`), Tanh |
 | Conditional  | If                                                   |
-| Rounding     | Ceil, Floor, Round (#186²)                           |
-| Table lookup | Element: `table[i]` or `table[i][j]`, each index any scalar, truncated toward zero (#186²) |
-| Collection   | At (indexing), Count, Lambda, PairLambda (functional aggregation¹), LambdaExtra, PairLambdaExtra (the same, with a functor that also reads scalar `extra` children, #186²) |
+| Rounding     | Ceil, Floor, Round²                                  |
+| Table lookup | Element: `table[i]` or `table[i][j]`, each index any scalar, truncated toward zero² |
+| Collection   | At (indexing), Count, Lambda, PairLambda (functional aggregation¹), LambdaExtra, PairLambdaExtra (the same, with a functor that also reads scalar `extra` children²) |
 | Comparison   | Leq, Eq, Geq, Neq, Lt, Gt                           |
 
-34 enumerators in all. The six #186 ones come after `Gt`; SignPower
-and Tanh (for MINLPLib) sit before `If`. Saved models name ops rather than
-number them, so the order is not a file format.
-
-**Custom nodes (#166), removed.** A `CustomInvariant` put user code inside the
-DAG as a `Custom` node: an optional incremental `delta`, a `commit`/`rollback`
-bracket under FJ's probe, a `clone()` per portfolio worker, and the
-positional-edit journal of #172 that told it where a structured input changed.
-It had no benchmark, example or binding user, and #384 removed it. The code
-(`include/cbls/custom_invariant.h`, `Model::custom`, `EditJournal`), its tests
-and its contract are in git history at `b9664171`.
+34 enumerators in all. Element, the three rounding ops and the two `Extra`
+lambdas come after `Gt`; SignPower and Tanh sit before `If`. Saved models name
+ops rather than number them, so the order is not a file format.
 
 Comparison nodes evaluate to a **violation measure** (0 when satisfied,
 positive when violated):
@@ -224,7 +216,7 @@ positive when violated):
 - `Gt(a, b)` = `b - a + epsilon`
 
 `Leq`/`Geq`/`Lt`/`Gt` resolve one `inf - inf` case specially (`comparison_residual`
-in `dag.h`, issue #100): when both sides are infinite with the same sign *and* the
+in `dag.h`): when both sides are infinite with the same sign *and* the
 side that would make the row vacuous is a literal `Const` node, the residual is
 `0.0` (satisfied) rather than NaN. That is the "absent bound" idiom — `a <= +inf`,
 `-inf <= b` — and it is the state every solve opens in, since the folded-in
@@ -233,7 +225,7 @@ computed is an overflow, not a sentinel, so it keeps the NaN and stays maximally
 violated (`exp(1000) <= exp(720)` is genuinely violated). `Eq`/`Neq` deliberately
 keep plain `|a - b|`.
 
-**Domain errors are NaN (#205).** `Sqrt`/`Log` of a negative, a `Pow` whose
+**Domain errors are NaN.** `Sqrt`/`Log` of a negative, a `Pow` whose
 `std::pow` is NaN (`pow(-8, 1/3)`) and `0/0` evaluate to NaN, which every row
 reads as maximally violated (`clamped_node_violation`). `Log(0)` is `-inf`, a
 `Pow` overflow keeps its sign, and a `Div` whose denominator is below `1e-15` in
@@ -245,7 +237,7 @@ report feasible. The ops that consume a child also keep a NaN NaN instead of
 turning it back into a defined value: `Min`/`Max`, `Neq`, an `If` condition,
 and an `At` or `Element` index (out of range still reads `0.0`).
 
-**Implicit domain rows (#248).** A NaN reads as the same flat violation at every
+**Implicit domain rows.** A NaN reads as the same flat violation at every
 point outside the domain, so it gives the search no way back in. `close()`
 therefore appends a hidden row `arg >= 1e-9` (`kLogDomainFloor`, SCIP's
 `expr/log/minzerodistance`) per `Log` argument and `arg >= 0` per `Sqrt` and per
@@ -256,7 +248,7 @@ read plainly would hold at `x = 0`. A violated domain row therefore adds
 `Model::domain_margin()`, the smallest double above the solve's
 `feasibility_tolerance` (`solve()` and the `FeasibilityJump` constructor set it
 through `set_domain_tolerance`). An argument below its floor then reads
-infeasible at that tolerance, and one at the floor reads 0 (#258).
+infeasible at that tolerance, and one at the floor reads 0.
 `verify_model`, `ViolationManager::is_feasible`/`violated_constraints` and
 `lns_acceptance_key` hold domain rows to 0, not to their `tol`. The step is not continuous, so Newton
 steps (FJ's and the inner solver's) aim at the floor with the step taken off,
@@ -283,13 +275,13 @@ other walk BFS-marks dirty nodes upward through
 GFJ — each jump changes one variable and touches a small subgraph, and each
 jump *candidate* is scored by a no-commit delta probe (see
 [`weighted_violation_delta`](#violation--gls-weights)) unless every weighted
-row of the variable's column is linear (an affine comparison or, since #190,
-an affine bare body), where `LinearJumpScorer`
+row of the variable's column is linear (an affine comparison or an affine bare
+body), where `LinearJumpScorer`
 (`include/cbls/linear_jump.h`) scores it in closed form instead. A committed
 jump goes through `commit_scalar_move` -- `delta_evaluate`'s walk, also told the
 variable's old value (below).
 
-**Cone cache** (#271). On a frozen model a one-variable walk -- every FJ probe
+**Cone cache**. On a frozen model a one-variable walk -- every FJ probe
 and commit -- neither marks nor sorts its cone: `Model::freeze()` collected each
 variable's cone once and stored it sorted by `topo_pos`
 (`ModelStructure::cone_offsets`/`cone_ids`, CSR, shared by every replica).
@@ -310,16 +302,16 @@ above.
 cache too; a portfolio factory that builds a fresh model per call builds one
 cache per worker.
 
-**Incremental Sum** (#177, #188). A committed FJ move changes one term of each
-row it touches, and re-summing a row costs its whole length (36% of swath3's
-run in #177). `commit_scalar_move` therefore moves each *incremental* `Sum` by the
+**Incremental Sum**. A committed FJ move changes one term of each
+row it touches, and re-summing a row costs its whole length (36% of the run on
+MIPLIB `swath3` when every Sum is re-summed). `commit_scalar_move` therefore moves each *incremental* `Sum` by the
 differences of its changed terms instead of re-summing it.
 
 - *Incremental* (`ExprNode::kIncSum`, set at `close()` by
   `Model::classify_incremental_sums`). No term is a Sum, no term appears
   twice, and the Sum is read only by top-level comparisons
   (`Leq`/`Geq`/`Lt`/`Gt`/`Eq` with no parent) against a variable or a Const.
-  It is not itself a constraint root (#192): FJ finds a row's Sum through the
+  It is not itself a constraint root: FJ finds a row's Sum through the
   row's children, so a Sum that is its own row would drift ungated.
   That covers every MPS row and the objective row. Because a row reads its
   Sum directly, FJ can bound what drift does to the row. A Sum under any other
@@ -327,8 +319,7 @@ differences of its changed terms instead of re-summing it.
   16 bytes) is found through its slot in `lambda_func_id`.
 - *Exactness, per update*. TwoSum checks `new - old` and the add.
   - An exact update adds no drift. On integral data within 2^53 every update
-    is exact, so the values are the re-sum's to the bit, as under #177's
-    exact-only rule.
+    is exact, so the values are the re-sum's to the bit.
   - An inexact update adds its two rounding errors, computed exactly, to the
     Sum's `drift_bound`.
   - A checked re-sum sets the bound to its own rounding errors, again
@@ -351,7 +342,7 @@ differences of its changed terms instead of re-summing it.
     untracked. So does `full_evaluate`. The next commit then re-sums it,
     checked.
   - A Probe applies the commit's own updates, and logs its whole cone's values
-    before its first write (`ProbeUndo`, #270). The Rollback writes the log
+    before its first write (`ProbeUndo`). The Rollback writes the log
     back, Sums included, to the bit, without walking the cone again.
   - A model with no incremental Sum evaluates its cone
     with plain `evaluate()` and builds no incremental-Sum rules; its Probe
@@ -374,12 +365,12 @@ FeasibilityJump acts on no verdict that drift could have flipped:
 
 **What "exact" means here.** A verdict on a drifting Sum is decided against
 the real sum of its stored terms, within the bound; a Sum just re-summed is
-decided on the re-sum's value, as every row was before #177. So "no phantom
+decided on the re-sum's value, as a plain Sum's row always is. So "no phantom
 bump" and "every Feasible verdict exact" hold relative to a re-sum, not to
 exact real arithmetic.
 
-The design's deviations from #188's proposal (an exact re-sum bound, no margin
-factor), its A/B on #177's roster and its MINLPLib no-regression checks are in
+The measurements behind the design (the exact re-sum bound, no margin factor,
+the throughput A/B and the MINLPLib no-regression checks) are in
 `docs/benchmarks/incremental-sum-drift.md`.
 
 ### Reverse-Mode Automatic Differentiation
@@ -409,9 +400,9 @@ return 0 — FJ gets the latter's plateaus from their breakpoints instead (see
 forward, takes its edges through `add_chain_term` (`include/cbls/dag_ops.h`),
 which skips a zero edge rather than multiplying it, so an infinite adjoint or
 slope never reads `inf * 0` across an untaken If branch or a Min's unselected
-operand (#260).
+operand.
 
-The built-ins follow the same rule (#205): `Pow`, `SignPower`, `Div` and
+The built-ins follow the same rule: `Pow`, `SignPower`, `Div` and
 `Tan` fold a non-finite partial to 0, `Log`/`Sqrt` return 0 on and below
 their singular point, and an `If` on a NaN condition gives neither branch a slope. No op offers a finite slope where its *value* is NaN — a
 Newton step built from one would aim into a region where the function is not
@@ -431,7 +422,7 @@ closing pair and `"head"`/`"tail"` for the fixed-endpoint tables. Each is
 written only when it says something; the reader defaults an absent key to the
 open chain with no endpoints.
 
-² **Element, rounding, and lambdas that read other decisions (#186):**
+² **Element, rounding, and lambdas that read other decisions:**
 
 | Op | Builder | Semantics | Workaround it replaces |
 |----|---------|-----------|------------------------|
@@ -444,10 +435,9 @@ The `extra` handles are children of the node, so a change to one re-evaluates it
 any list edit does too. Both re-sum the list, exactly what a plain `Lambda` does
 on an edit.
 
-**A list edit is O(|list|), not O(edits)**, for every lambda form (a deviation
-from #186): an incremental floating-point lambda sum would reopen the drift that #188 contains
-only for a `Sum` a row reads directly. #189 (incremental lambdas) is closed as
-not planned until a List benchmark asks for it.
+**A list edit is O(|list|), not O(edits)**, for every lambda form: an
+incremental floating-point lambda sum would reopen the drift that the
+incremental Sum contains only for a `Sum` a row reads directly.
 
 The two lambda forms cannot be written to `.cbls` — the functor takes
 continuous values and has no finite table — so `save_model` refuses a model
@@ -485,7 +475,7 @@ m.close();
 `set_var`. Each returns a negative handle.
 
 `list_var(n)` is a fixed-length permutation of `{0..n-1}`.
-`list_var(universe, min_len, max_len, init)` is the general form (#164): an
+`list_var(universe, min_len, max_len, init)` is the general form: an
 ordered sequence of *distinct* elements drawn from `{0..universe-1}` whose length
 moves within `[min_len, max_len]`, which is the ordered-subset structure a route
 or a schedule-with-rejection actually has. `add_list_partition(lists, cover)`
@@ -514,11 +504,11 @@ same loop, so a wider dispatch table would buy nothing. The header defines
 
 **Objective.** `minimize(e)` sets the objective node directly and clears
 `is_maximizing_`; `maximize(e)` sets it to `neg(e)` and sets the flag. The last
-call decides the sense (#472). Internally the objective is
+call decides the sense. Internally the objective is
 *always a quantity to minimize*, so the soft constraint `obj <= bound` is
 uniformly correct for both senses. `SearchResult::objective` is that internal
 value; the CLI's formatter and Python's `cbls.solve` report it in the model's
-own sense (#472).
+own sense.
 
 ### Finalization
 
@@ -527,14 +517,14 @@ builds the `var_id -> constraint-index` adjacency (`build_var_constraints`, the
 paper's `G_v`), performs an initial full evaluation, and sets the `closed_`
 flag. After close the ordinary builders — variable and expression creation,
 `add_constraint`, `minimize`/`maximize`, `add_var_sequence`,
-`add_list_partition` — throw `std::logic_error` (#173): a node or row
+`add_list_partition` — throw `std::logic_error`: a node or row
 appended then would sit outside the topological order, never evaluated.
 `solve()` freezes the model it is handed (`Model::freeze()`: close if open,
 append the objective row, build the cone cache), so a solved model refuses the
 builders too. A closed model does not grow, apart from the objective soft
 constraint `freeze()` appends (see below).
 
-### Structure vs. state: `ModelStructure` and `freeze()` (#157)
+### Structure vs. state: `ModelStructure` and `freeze()`
 
 A `Model` is two things with different lifetimes, and they are separate types:
 
@@ -565,7 +555,7 @@ behaviour: see [Parallel Search](#parallel-search).
 row rebuilds the back-references, the topological order, `topo_pos` and `G_v`,
 which N workers must not redo on one shared DAG. `freeze()` folds both steps in,
 then builds the cone cache (see **Evaluation Modes**). A model comes back from
-`solve()` frozen, so it newly refuses `reserve` and `close`.
+`solve()` frozen, so it refuses `reserve` and `close` as well.
 
 Deliberately **not** copy-on-write: a silent detach would put a worker back on
 its own full copy with every test green and the memory saving gone.
@@ -596,7 +586,7 @@ constraint residual in place. It does **not** write the constant node's
 `const_value`: the bound is per-worker state (each worker tightens its own, and
 in a portfolio also to the pool's best objective), so it lives beside the node
 values and `evaluate()`'s `Const` arm reads it back for the one node
-`objective_bound_node()` names (#157). That leaf-only branch is needed:
+`objective_bound_node()` names. That leaf-only branch is needed:
 `full_evaluate` runs after every `restore_state`, and without it a restart
 would reset the bound to `+inf`. The search tightens the bound to `obj - eps`
 on each new best feasible solution, and releases it to `+inf` before `solve()`
@@ -609,7 +599,7 @@ constraints except* `objective_constraint_idx()`.
 ### Mid-solve structural writes (Python)
 
 A bound solve (`cbls._cbls_core.solve` and `ParallelSearch.solve_master`, the
-two paths the public `cbls.solve` wrapper picks between, #464) releases the GIL for
+two paths the public `cbls.solve` wrapper picks between) releases the GIL for
 the whole search, and the first solve of a model freezes it under that release.
 A `SolveCallback` or another Python thread can reach the model mid-search,
 while the search reads the node array, the CSR indices and the topological
@@ -691,10 +681,10 @@ Tracks per-constraint violation and the GLS weight vector.
   the snapshot. Like `weighted_violation_delta` it accumulates **per
   constraint**, which is what keeps a row clamped to `kInfPenalty` from
   swallowing the O(1) real rows (`1e30 + 3 == 1e30`, so differencing two whole
-  sums loses them; `1e30 - 1e30` cancels exactly). See #100 and #118. The
+  sums loses them; `1e30 - 1e30` cancels exactly). The
   `rows` form, ascending constraint indices, reads only those rows and is exact
   when they cover every row the move can touch; `differing`, when non-null,
-  gets the rows of `rows` whose violation changed (#273).
+  gets the rows of `rows` whose violation changed.
 - `augmented_objective()` = `obj + total_violation()` — the penalty-method
   metric. **Used only as the inner solver's local descent objective**, not as
   any search acceptance rule. (When the objective is folded in as a soft
@@ -722,7 +712,7 @@ The Guided Local Search update fired on GFJ stagnation (paper Algorithm 3) is:
 masked to `0` (e.g. nonlinear constraints during the two-phase linear-first
 pass) stay `0` under decay and are never bumped, so they remain inactive.
 
-**The decay is lazy (#175).** `gls_update_weights(vm, rho)` is the eager form,
+**The decay is lazy.** `gls_update_weights(vm, rho)` is the eager form,
 O(#constraints) per bump, and stays as the public reference. `FeasibilityJump`
 applies the same update through `LazyWeightDecay`: it stores `w' = w / s`, a
 decay is `s *= rho` (O(1)), and a bump adds `1/s` to the rows in V only, so a
@@ -734,9 +724,8 @@ The weights agree with the eager form to rounding (to the bit at `rho = 1`); a
 positive weight is floored at the smallest subnormal, so only `rho = 0` zeroes
 one. Unlike the eager form, a decay leaves every cached score exact, which
 changes trajectories where a cached entry's rows were violated by at most the
-tolerance. On cbs-cta, where the eager decay was the bottleneck, the lazy form
-runs 31% more iterations; elsewhere it moves trajectories within seed noise
-(the A/B tables are in this file's git history).
+tolerance. On cbs-cta, where the eager decay is the bottleneck, the lazy form
+runs 31% more iterations; elsewhere it moves trajectories within seed noise.
 
 After a new best feasible solution, the search resets all weights to `1.0`
 (`FeasibilityJump::reset_weights`) — a fresh penalty landscape per the paper.
@@ -759,11 +748,11 @@ The engine's state maps to the paper's `S = <G, X, W, V, Q, J>`:
 | `G` | constraint graph | `Model` |
 | `X` | variable values | `Model` variable values |
 | `W` | constraint weights | `ViolationManager::weights` |
-| `V` | violated constraints | `violated_` flags, plus the dense list `violated_rows_` and per-variable active-violated counts, kept incrementally (#174) |
+| `V` | violated constraints | `violated_` flags, plus the dense list `violated_rows_` and per-variable active-violated counts, kept incrementally |
 | `Q` | scan set of candidate vars | `queue_` / `in_queue_` |
 | `J` | cached per-var best jump | `JumpTable` |
 
-**V is kept incrementally (#174).** A dense list of violated rows and a
+**V is kept incrementally.** A dense list of violated rows and a
 per-variable count of active violated rows are maintained wherever a row flips,
 so the participation test is O(1), and the bump's requeue, the Novelty seed and
 the feasibility test are O(|V|) plus the variable lists of the rows they queue
@@ -793,33 +782,28 @@ candidate set, plus its score:
 | Bool  | the flip `1 - x` |
 | Int (window width <= 256) | every integer in the sampling window — `domain_window(var)`, which is `[lb, ub]` verbatim whenever both bounds are finite and the width does not overflow (a domain as wide as `[-DBL_MAX, DBL_MAX]` is narrowed to the clamp). Taken only when both endpoints are within ±2^53; past that `v += 1.0` does not advance and the enumeration would not terminate |
 | Int (otherwise) | window endpoints, neighbours `x±1` (clamped to the *declared* bounds, so a value that has drifted outside the window keeps a local move), and a 32-point rounded grid across the window |
-| Float | Newton step toward the root of each violated constraint containing `v` (`x - residual/grad`, gradient from a forward up-cone pass, reverse-mode AD past its budget (#249); up to 4), then midpoint and endpoints. Once the search has stagnated, a Float at a *stationary* point of every violated constraint containing it additionally gets a two-sided local probe at `x ± {1e-6, 1e-2}·(|x|+1)` — see below |
-| Int (otherwise) and Float, on a model with an `Element`/`Ceil`/`Floor`/`Round` node, for a variable `close()` marked as reaching one | additionally, the **breakpoints** (#186) of every such node — where `Ceil`/`Floor` change (the integers), where `Round` changes (the half-integers), and an `Element`'s index values — mapped back to `v` through the argument's slope at the current point (carried forward over the cone part `close()` marked, `breakpoint_flags`, through every op that `carries_slope`), or the exact reciprocal when the argument is `N / D` with `v` in `D` only. **Limitation:** any other nonlinearity is linearised, so a candidate can miss its edge, and a path through a stopping op (structural, user code, a breakpoint op) contributes nothing; candidates are still scored exactly. Each edge yields the values of `v` just either side of it: for an Int rounded outward, plus the edge itself when it maps to an integer; for a Float `nextafter`-stepped, plus the edge when it lies in its own plateau. An `Element` index gets `k` itself (Int) or the middle of index `k`'s plateau intersected with the range `u` covers (Float). A `Ceil`/`Floor`/`Round` argument offers every breakpoint while there are at most 32, an `Element` every index while there are no more than its capped path would offer; above that, the ones either side of the current argument, for an `Element` up to 32 representatives of the currently selected line, and a 31-point grid shared by every capped argument — **a deviation** from #186's "all index values", for cost (`kExhaustiveBreakpoints`). Candidates are deduplicated, and come after the Float's Newton candidates, so those still win a tie. Every other variable gets exactly the candidates above |
+| Float | Newton step toward the root of each violated constraint containing `v` (`x - residual/grad`, gradient from a forward up-cone pass, reverse-mode AD past its budget; up to 4), then midpoint and endpoints. Once the search has stagnated, a Float at a *stationary* point of every violated constraint containing it additionally gets a two-sided local probe at `x ± {1e-6, 1e-2}·(|x|+1)` — see below |
+| Int (otherwise) and Float, on a model with an `Element`/`Ceil`/`Floor`/`Round` node, for a variable `close()` marked as reaching one | additionally, the **breakpoints** of every such node — where `Ceil`/`Floor` change (the integers), where `Round` changes (the half-integers), and an `Element`'s index values — mapped back to `v` through the argument's slope at the current point (carried forward over the cone part `close()` marked, `breakpoint_flags`, through every op that `carries_slope`), or the exact reciprocal when the argument is `N / D` with `v` in `D` only. **Limitation:** any other nonlinearity is linearised, so a candidate can miss its edge, and a path through a stopping op (structural, user code, a breakpoint op) contributes nothing; candidates are still scored exactly. Each edge yields the values of `v` just either side of it: for an Int rounded outward, plus the edge itself when it maps to an integer; for a Float `nextafter`-stepped, plus the edge when it lies in its own plateau. An `Element` index gets `k` itself (Int) or the middle of index `k`'s plateau intersected with the range `u` covers (Float). A `Ceil`/`Floor`/`Round` argument offers every breakpoint while there are at most 32, an `Element` every index while there are no more than its capped path would offer; above that, the ones either side of the current argument, for an `Element` up to 32 representatives of the currently selected line, and a 31-point grid shared by every capped argument — **a deviation** from offering all index values, for cost (`kExhaustiveBreakpoints`). Candidates are deduplicated, and come after the Float's Newton candidates, so those still win a tie. Every other variable gets exactly the candidates above |
 
-An exact Int jump over all-linear columns (#208, #216: `int_argmin`, a port of
-OR-Tools' `ComputeLinearJump`, scoring `x ± 1` and a `RangeConvexMinimum` over
-the side's kinks) replaced these candidates when `SearchConfig::fj_exact_int_jump`
-was on. It was opt-in and off by default, and off was the candidate path bit for
-bit, because it regressed #208's own repro (`x + y == 1e7 − 1`, `|x − y| ≤ 1` as
-two rows, over `[0, 1e7]`): exact jumps land on the kinks and the pair
-oscillates about the midpoint until the GLS weights break it, 261k-836k iterations to
-feasible against 19-72 on the grid. #208 was closed as not planned and #381
-removed the arm; the code, its tests and the `--exact-int-jump` runner flag are
-in git history at `1330cd2c`.
+An Int over all-linear columns takes these candidates too, not an exact argmin
+(OR-Tools' `ComputeLinearJump`: `x ± 1` and a convex minimum over the kinks).
+On `x + y == 1e7 − 1`, `|x − y| ≤ 1` as two rows over `[0, 1e7]`, exact jumps
+land on the kinks and the pair oscillates about the midpoint until the GLS
+weights break it, 261k-836k iterations to feasible against 19-72 on the grid.
 
 Each candidate is scored with one `weighted_violation_delta` probe — or, when
 every weighted row of `G_v` is a comparison (`Leq`/`Geq`/`Lt`/`Gt`/`Eq`) whose
 two children are affine, or a bare affine body (`add_constraint(expr)`, read as
 `expr <= 0`, scored as the residual `expr − 0` with a literal 0, which equals the
-engine's `clamped(expr)` for every value, non-finite included — #190; a
+engine's `clamped(expr)` for every value, non-finite included; a
 non-constant comparison nested anywhere below the row disqualifies it, since its sentinel
 residual is not affine), in closed form by `LinearJumpScorer`
 (`include/cbls/linear_jump.h`): each such row has a constant slope
 `r = ∂(p − q)/∂v`, cached lazily per row from `compute_partials_sparse` into a
 table laid out parallel to `G_v` (a row's build writes each of its variables'
-slots, so `prepare` reads the k-th row's slope at a fixed position, #176), and the candidate costs `Σ_c w_c·(clamped(cmp(p + rΔ, q)) − clamped(old))` — O(|G_v|)
+slots, so `prepare` reads the k-th row's slope at a fixed position), and the candidate costs `Σ_c w_c·(clamped(cmp(p + rΔ, q)) − clamped(old))` — O(|G_v|)
 instead of two `delta_evaluate`s over every row in the column. Same candidates,
-same first-seen rule, same per-row differencing (#100); the scores agree with
+same first-seen rule, same per-row differencing; the scores agree with
 the probe to rounding, not to the bit -- so the chosen jump is guaranteed the
 probe's only on integral data, and an ulp can flip a near-tie on fractional
 data -- and a committed jump still goes
@@ -836,27 +820,27 @@ descends the objective.
 
 The probe is exactly antisymmetric and `LinearJumpScorer` is not: on a plateau
 balanced over fractional coefficients a move and its reverse can both score
-+1 ulp, and FJ can bounce between them (#178 found it on MINLPLib `alkylation`
++1 ulp, and FJ can bounce between them (it shows on MINLPLib `alkylation`,
 with no feasibility or objective loss). The batch API bounds such a cycle, but
 `gls()`/`run()` has no progress exit: the LNS repair and Python's
 `fj_nl_initialize` end one only at their iteration or time caps, and a default
 `FeasibilityJump::run()` has neither. Measurements:
 `docs/benchmarks/linear-jump-pingpong.md`.
 
-**The stagnation-gated escape probe (#107).** Every candidate above is either
+**The stagnation-gated escape probe.** Every candidate above is either
 a Newton step, which vanishes with the gradient, or a constant derived from the
 box, so a Float at a point where every violated constraint containing it is
 stationary has no candidate that moves it. (An Int always has `x ± 1`; its
 bounds are read as doubles through `domain_window`, so infinite bounds still
-give candidates, #114.) The probe supplies a two-sided local move, since at a
+give candidates.) The probe supplies a two-sided local move, since at a
 saddle a zero gradient cannot tell the descent direction. It is **off by
 default and armed only once the search is stuck — after `perturbation_period`
 batches without improvement, or, when the caller set a wall clock, after
-`kEscapeArmFraction` (a quarter) of the budget with no new best (#117),
+`kEscapeArmFraction` (a quarter) of the budget with no new best,
 whichever comes first** — and disarmed on the next new best. The gate is
 load-bearing: "stationary and nothing improving" is the steady state of local
-search, and an always-on probe with no disarm was ~9x worse on `shiporig`,
-because its drip of tiny improvements kept stagnation, and so diversification,
+search, and an always-on probe with no disarm is ~9x worse on `shiporig`,
+because its drip of tiny improvements keeps stagnation, and so diversification,
 from ever registering.
 
 The wall-clock route exists because `perturbation_period` counts batches, and a
@@ -882,7 +866,7 @@ cheap jumps. The continuous heavy lifting is left to the
 loop:
     if apply_jump(sample_size) fails (no sampled var improves):
         if no active constraint is violated: return Feasible
-        decay by rho, bump active violated   # lazily: s *= rho, w' += 1/s on V (#175)
+        decay by rho, bump active violated   # lazily: s *= rho, w' += 1/s on V
         re-enqueue vars of violated active constraints, invalidate their jumps
     ++iterations
     stop if batch / global iteration budget reached
@@ -903,8 +887,8 @@ there is no draw cap: `apply_jump` returns false — the local minimum that
 triggers a GLS bump — only once `Q` holds no positive-score var (ViolationLS
 Algorithm 2; OR-Tools' `ScanRelevantVariables`). Distinctness comes from
 drawing over `Q`'s unsampled suffix, so no redraw is ever needed. A cap that
-counted the removals declared false minima on long rows of non-improving vars
-and over-bumped their weights (#206). Novelty Jump's `select_novelty_var`
+counted the removals would declare false minima on long rows of non-improving
+vars and over-bump their weights. Novelty Jump's `select_novelty_var`
 follows the same rule: only vars passing the filter F count toward its 3, and,
 as in OR-Tools, a var that fails F or is on the move stack leaves `Q'` until a
 move or undo on one of its rows re-queues it.
@@ -912,10 +896,10 @@ move or undo on one of its rows re-queues it.
 `update_var` writes `X[v]`, delta-evaluates, refreshes the violated set for
 `v`'s constraints, invalidates neighbour jumps, and replenishes `Q` with vars now participating in active violated constraints.
 
-**The objective row is skipped while inert (#210).** The folded `obj <= bound`
+**The objective row is skipped while inert.** The folded `obj <= bound`
 row spans every objective column, so walking it on each move of an objective
-variable cost O(#columns) on a MIP. `update_var`, Novelty's
-`nj_requeue_neighbours` and (since #209) its W' reset re-queue
+variable costs O(#columns) on a MIP. `update_var`, Novelty's
+`nj_requeue_neighbours` and its W' reset re-queue
 `reset_changed_novelty_weights` skip it when it cannot change any neighbour's
 score: the bound is `+inf` and the objective value stays finite (at `obj = -inf` a
 candidate at `+inf` gives NaN, so the residual's `-inf` alone is not enough), or
@@ -926,12 +910,12 @@ objective column inside its box, which the API does not guarantee, so each
 rebuild of `V`/`Q` checks it and switches that form off while one is outside.
 Only for an affine objective: a nonlinear one keeps the walk even at `+inf`,
 since a jump can turn it NaN. The skip is exact for the jump table up to the
-rounding the closed-form scorer already accepts; what changes is `Q`,
-which no longer re-admits unchanged objective columns after every move, so
-trajectories on models with an objective move. The bump's re-queue needs no
+rounding the closed-form scorer already accepts; what it changes is `Q`,
+which does not re-admit unchanged objective columns after every move, so it
+shapes the trajectory on models with an objective. The bump's re-queue needs no
 skip: it visits only violated rows, and an inert row never is. It pays most
 where no feasible point is found and the bound stays `+inf`; the counts and
-regimes are in the comment above `objective_row_inert` and this file's git history.
+regimes are in the comment above `objective_row_inert`.
 
 ### Two-Phase Linear-First (construction only)
 
@@ -952,7 +936,7 @@ The ViolationLS outer loop owns the iteration clock and calls:
 
 - `begin(set_initial_x)` — optionally set each scalar var to the domain value
   closest to 0, full-evaluate, reset weights to 1, rebuild `V`/`Q`. This is the
-  only thing that initialises scalars under `solve()` (#108); `set_initial_x =
+  only thing that initialises scalars under `solve()`; `set_initial_x =
   false` means "refine the assignment I already have" (LNS repair, warm starts,
   `skip_init`).
 - `batch(batch_iterations)` — run `gls_loop` for at most `batch_iterations`
@@ -962,21 +946,19 @@ The ViolationLS outer loop owns the iteration clock and calls:
   hook/structural mutation outside the engine's bookkeeping, and after an FPR
   batch writes its dive's scalars: full-evaluate, then `resync()`; a repairing
   mode, or a Dfs dive that wrote nothing, then runs `batch()`;
-  [Fix-propagate-repair](#fix-propagate-repair), #426).
+  [Fix-propagate-repair](#fix-propagate-repair)).
 - `perturb(probability)` — randomise each scalar var w.p. `probability` and
   apply `max(1, round(probability * |elements|))` random structural moves to
   each List/Set var, full-evaluate, reset weights. OR-Tools' no-restart kick
   (`PerturbateCurrentSolution`: each scalar w.p. 0.05 to a value near its
-  current one, `RandomValueNearValue`) was an opt-in arm, off by default and
-  kept off by #219 / #226's smoke A/B (#217); #382 removed it. The code
-  (`random_near_value`), its tests and the `--perturb-near-value` runner flag
-  are in git history at `8803b404`.
+  current one, `RandomValueNearValue`) is not used: it did not improve on this
+  kick in a smoke A/B.
 
-**The objective before the first feasible point (#218), on by default.**
+**The objective before the first feasible point, on by default.**
 Without help FJ ignores the objective until the first feasible point: the
 folded row's bound is +inf, so the row is inert, and the start is the
 closest-to-zero value. `GFJConfig::objective_tie_break` (`SearchConfig::fj_objective_tie_break`,
-default **on**, #226; `GFJConfig`'s own default stays off) carries over
+default **on**; `GFJConfig`'s own default is off) carries over
 what OR-Tools does instead. It needs an affine
 objective, whose coefficients FJ reads once at construction by one reverse
 sweep; on any other objective it does nothing.
@@ -996,23 +978,17 @@ sweep; on any other objective it does nothing.
   rules.
 - `set_rho(rho)` — re-randomise the GLS decay between batches.
 
-### Propagation inside compound moves (removed, #380)
+### No propagation inside FJ or Novelty
 
 Implied domains depend on bounds, not on current values, so a plain FJ jump
 gains nothing from propagation beyond the load-time implied domains
 ([Implied variable bounds](#implied-variable-bounds)). The one place where
 variables are held fixed for a while is the Novelty compound-move stack, and
-#329/#339/#340 propagated each leg there over the linear rows (a
-`DomainPropagator` with a trail; later legs drew their candidates inside the
-narrowed box; a leg in conflict was not extended). It was opt-in, off by
-default, and off was the Novelty path bit for bit. #331 measured it at
-`ef1bbad` and kept it off: the MIPfeas dev roster's pooled PI ratio was 1.142,
-and the MINLPLib dev sample's GM(gap+1) ratio 1.052, both worse and both
-inside the control's noise floor. #380 removed it; the code, its counters
-(`novelty_propagation_tightenings`, `novelty_propagation_conflicts`) and the
-`--compound-propagation` runner flag are in git history at `57cdbfba`. #420
-restored the propagator alone, without the Novelty hook or FJ's `box`, for
-fix-propagate-repair ([Search-time propagation](#search-time-propagation)).
+propagating each leg there over the linear rows (later legs drawing inside the
+narrowed box) measured worse on both the MIPfeas dev roster (pooled PI ratio
+1.142) and the MINLPLib dev sample (GM(gap+1) ratio 1.052), inside the noise
+floor. So neither propagates; the propagator serves fix-propagate-repair only
+([Search-time propagation](#search-time-propagation)).
 
 ---
 
@@ -1055,7 +1031,7 @@ as the best — by **novelty score**, as OR-Tools ranks its sample — of up
 to 3 sampled vars in `Q\T` passing the filter
 `(s_m + W'-score > 0) OR (W-score > s_c)`, scored by `compute_var_jump` under
 `W'`; its W-score comes from the same pass (a dual-weight
-`LinearJumpScorer::prepare` probe, #272), bit-identical to scoring it afresh
+`LinearJumpScorer::prepare` probe), bit-identical to scoring it afresh
 under `W`. The move is applied; if `s_m + W-score > 0` the compound move is
 committed (left applied) and returns true; otherwise it recurses, and on failure
 backtracks (reverting the move and consuming a `budget` discrepancy — at the
@@ -1089,20 +1065,19 @@ that sit in an active violated row (Algorithm 1 lines 16-17, OR-Tools'
 counts as satisfied but still scores. A var whose rows all hold fails both arms
 of the filter, so admitting it only costs scoring time.
 `SearchCounters::novelty_moves`, `novelty_commits` and `novelty_weight_bumps`
-record its work apart from FJ's. The MIPfeas measurements (cost per move,
-profile, smoke roster) and the pre-registered A/B that settled when Algorithm
-6's `A` is redrawn — every batch, a deviation from §5 that `pick_batch_kind`
-documents — are in #209.
+record its work apart from FJ's. Algorithm 6's `A` is redrawn every batch, a
+deviation from §5 that a pre-registered A/B chose and `pick_batch_kind`
+documents.
 
 `apply_novelty_jump()` is one stand-alone ApplyNoveltyJump from a fresh `W'` and
 `Q'`, capped at `kNoveltyWorkBudget = 256` applied moves; the caller must
 `resync()` afterward. Tests and the trajectory fence's history use it; the
 search runs `novelty_batch`.
 
-> **Status:** Novelty Jump is **on by default**
-> (`SearchConfig::use_compound_moves = true`), on a single-seed smoke that
-> favoured it on MINLPLib and not on UC-CHPED, whose runner therefore turns it
-> off; the smoke's numbers are in #209. When enabled,
+> **Default:** Novelty Jump is **on**
+> (`SearchConfig::use_compound_moves = true`): a single-seed smoke favoured it
+> on MINLPLib and not on UC-CHPED, whose runner therefore turns it off. When
+> enabled,
 > `novelty_jump_probability` (default 0.5, matching the paper) is the
 > probability that a scalar batch is Novelty, drawn afresh every batch (see
 > [Main Loop](#main-loop)).
@@ -1124,23 +1099,24 @@ under the current GLS weights `W`).
 
 By default the generators are the built-in ones — exactly one per List/Set
 variable, in variable-id order. `tests/test_structural_equivalence.cpp` pins
-their trajectory bit for bit at one thread on a given seed, against digests
-recorded at `a805cb6`.
+their trajectory bit for bit at one thread on a given seed, against recorded
+digests.
 
 That `deltaG` is accumulated per constraint, via
 `ViolationManager::snapshot_violations` / `weighted_delta_from`, and not by
 subtracting two `total_violation()` readings, which fails twice over:
 
-- **Clamped rows (#118).** Once any row is clamped to `kInfPenalty` (the
-  objective row is, while the #116 sentinel bound is installed), both readings
+- **Clamped rows.** Once any row is clamped to `kInfPenalty` (the objective
+  row is, while the bound holds the `kInfPenalty` sentinel and the objective is
+  non-finite), both readings
   round to the same double and every move scores exactly 0.
 - **Cache drift.** `total_violation()` is an incrementally maintained
   accumulator whose periodic from-scratch recompute bounds its rounding error
   without removing it, so two readings can differ in the last ulp for a move
   that changed nothing; a `- 1e-12` guard cannot filter that (`x - 1e-12 == x`
   for every double `x > 16384`, and GLS weights push setcover's total far
-  above that). The old test committed such phantom zero-delta moves on
-  setcover with no row clamped (measured in #118); `tests/test_nonfinite_guard.cpp`
+  above that). A summed difference commits such phantom zero-delta moves on
+  setcover with no row clamped; `tests/test_nonfinite_guard.cpp`
   pins the property on a two-row fixture.
 
 The delta is **restricted to the rows the move can have changed**, and is the
@@ -1150,7 +1126,7 @@ the surviving terms in one summation sequence. The batch keeps `differing_`,
 every row whose violation differs from the snapshot (empty at each snapshot),
 and after each walk re-reads that list plus the walked variables' G_v
 (`Model::constraints_of_var`), which re-derives it exactly — a row in neither
-was equal before the walk and the walk did not touch it (#273). A partition
+was equal before the walk and the walk did not touch it. A partition
 generator over every route of a CVRP is then scored over the one or two routes
 a move touches. The walk's own rows would not be enough: under
 `FirstImprovingSample` a kept candidate's rows differ from the re-taken
@@ -1182,7 +1158,7 @@ built against the same assignment and `FirstImprovingSample` may commit more tha
 one of them.
 
 A structured `Move::Change` carries **positional `ElementEdit`s** rather than the
-whole element vector it wants (#164) — a swap of two positions, a reversal, a
+whole element vector it wants — a swap of two positions, a reversal, a
 `std::rotate` for a relocated segment, an insert, an erase, an assignment — or a
 `replacement` vector for what positions cannot express. Positions are relative,
 so the structural batch keeps the sample's starting assignment and puts back,
@@ -1206,7 +1182,7 @@ whose batch would propose nothing never spends an iteration on one. When the
 batch would build a generator but FJ has nothing to jump -- no Bool/Int/Float
 variable with two values in its domain that some row reads, as on a List-only
 CVRP model or a mixed one whose every scalar is fixed or unread -- the automatic
-setting is `1.0` (#201): there an FJ batch would do no work, report itself stuck
+setting is `1.0`: there an FJ batch would do no work, report itself stuck
 and take the unproductive kick, which re-randomises every List. An explicit
 probability is honoured, as the control arm, but on such a model its empty
 FJ/Novelty batches neither kick nor count toward `perturbation_period`. A model
@@ -1230,13 +1206,13 @@ caller assembling its own set can start from them. `default_structural_generator
 Three contracts the batch relies on, all stated on the class:
 
 - **`generate` must return in bounded time.** The deadline is checked *between*
-  generators, never inside one (#105), so an unbounded `generate` is an
+  generators, never inside one, so an unbounded `generate` is an
   unbounded overrun of `solve()`'s budget. One generator per variable keeps
   that check between variables.
 - **`clone()` must return an independent object.** Every portfolio worker builds
   its own `StructuralBatch` and therefore its own clones, so a cache or a cursor
   a generator holds is per-worker state. A clone that shared it would be a data
-  race across worker threads (#157); `tests/test_parallel.cpp` pins that the
+  race across worker threads; `tests/test_parallel.cpp` pins that the
   registered instance is never the one the search runs.
 - **`scope()` must name every variable the moves can change.** It is what
   `ViolationGuided`'s and `GranularBest`'s skips are computed from, so a move
@@ -1261,11 +1237,11 @@ generator's candidates:
 
 | Policy | Rule |
 |---|---|
-| `Auto` (**default**, #203) | `GranularBest` when `structural_neighbours` is set, `FirstImprovingSample` otherwise. Resolved once, when the batch is built (`resolve_structural_selection`) |
+| `Auto` (**default**) | `GranularBest` when `structural_neighbours` is set, `FirstImprovingSample` otherwise. Resolved once, when the batch is built (`resolve_structural_selection`) |
 | `FirstImprovingSample` | one `generate` call, each candidate applied in turn and kept if it strictly improves |
 | `BestOfSample` | call the generator until it has offered at least `structural_sample_size` candidates (one call always happens, and a call that appends several may overshoot), score them all, commit the best improving one |
 | `ViolationGuided` | `BestOfSample`, restricted to generators whose scope can still change a **violated** row |
-| `GranularBest` (#203) | `ViolationGuided`, except that each `ListPartition` offers the **granular complete neighbourhood** of one random element per `generate` call (Toth & Vigo 2003): every relocate (after/before), swap and adjacency-making 2-opt / 2-opt\* pairing it with each of its k nearest neighbours, a move into each empty member list (so an emptied list can be reopened), plus insert/remove under `AtMostOnce`. A call yielding fewer than `structural_sample_size` is topped up with a further element's neighbourhood. Partition members' own intra-list generators propose nothing, since same-list pairs cover them. Needs `structural_neighbours`; without one it is `ViolationGuided` |
+| `GranularBest` | `ViolationGuided`, except that each `ListPartition` offers the **granular complete neighbourhood** of one random element per `generate` call (Toth & Vigo 2003): every relocate (after/before), swap and adjacency-making 2-opt / 2-opt\* pairing it with each of its k nearest neighbours, a move into each empty member list (so an emptied list can be reopened), plus insert/remove under `AtMostOnce`. A call yielding fewer than `structural_sample_size` is topped up with a further element's neighbourhood. Partition members' own intra-list generators propose nothing, since same-list pairs cover them. Needs `structural_neighbours`; without one it is `ViolationGuided` |
 
 `ViolationGuided`'s restriction is **exact rather than heuristic**: if no row in
 the scope's G_v is violated at the accepted assignment, every one of those rows
@@ -1275,9 +1251,9 @@ leave the total alone or raise it. Skipping cannot skip an improving move.
 It is, however, guidance at the **variable** level, not the element level:
 the DAG tracks incidence per variable, and a `Set` read through a single
 `Lambda` node puts every element of the universe in every row that node feeds.
-Element-level guidance needs a generator-supplied element scorer; what is
-available today is the variable-level choice plus whatever granularity a
-neighbour list supplies.
+Element-level guidance needs a generator-supplied element scorer; the engine
+offers the variable-level choice plus whatever granularity a neighbour list
+supplies.
 
 `NeighbourList` is that granularity — Toth & Vigo's granular neighbourhood
 (INFORMS J. Computing 15(4), 2003; used throughout modern routing heuristics
@@ -1291,7 +1267,7 @@ Both fall back to the uniform draw when the list offers nothing usable, so a
 partial list restricts where the search *looks* and never what it can *reach*.
 It is validated once at construction and indexed unchecked thereafter; `of()` is
 nonetheless total on an out-of-range element, which is what keeps the type safe
-to expose to Python (#156).
+to expose to Python.
 
 `structural_sample_size` defaults to 8. That is a **neutral placeholder, not a
 measured choice**, and no published result is derived from it. It feeds the
@@ -1321,7 +1297,7 @@ inert:
 The measured consequence is in `benchmarks/instances/setcover/README.md`: on
 OR-Library set covering, one `Set` variable costs several times the optimum on
 the weighted instances where one Bool per column is within a few percent, and
-the opt-in guided policies have not established a separation from the default.
+the opt-in guided policies show no separation from the default.
 A 3-row, 4-column fixture in `tests/test_setcover.cpp` reproduces the stall
 exactly: the Set encoding stops one move away from the optimum because every
 single add/remove/swap from its incumbent is worse.
@@ -1340,7 +1316,7 @@ a candidate is scored over the rows its walk reached (`R_c`, from each walked
 variable's G_v) plus the rows that already differ from the pass's baseline
 (`differing_`), not over every constraint (`StructuralBatch::delta_after_walk`).
 `solve(model, time_limit)` is a library contract, and a large enough user model
-overran it severalfold without the bound (#105, which has the measurements).
+would overrun it severalfold without the bound.
 
 ---
 
@@ -1360,7 +1336,7 @@ overran it severalfold without the bound (#105, which has the measurements).
 4. Construct a single-phase `FeasibilityJump`; call `begin(set_initial_x)`, which
    sets every **scalar** to the domain value closest to 0.
 
-### Who initialises what (#108)
+### Who initialises what
 
 Exactly one path initialises each variable, split by type:
 
@@ -1370,10 +1346,8 @@ Exactly one path initialises each variable, split by type:
 | List, Set | `initialize_structured_random` | a Set: a random subset of an admissible size. A List: whatever its `ListInit` says — a random permutation, empty, or a random subset of a random admissible length. A member of a `ListPartition` is laid out with its whole partition by `randomize_list_partition` instead, which under `Cover::Exact` ignores the per-list `ListInit` because the cover has to hold at the first assignment |
 
 **The scalar starting point does not depend on the seed, and this is deliberate.**
-Feasibility Jump specifies the closest-to-zero start, and `mipfeas` was built as
-a head-to-head against CP-SAT's `fj` worker, so the start point was part of
-what was compared; CP-SAT now runs at its defaults (#284), but the published
-start stays. Two seeds on a
+Feasibility Jump specifies the closest-to-zero start, and the engine keeps the
+published algorithm's start. Two seeds on a
 scalar-only model therefore begin at the *same* assignment — if you are reading
 identical results across seeds as evidence that the search converged, check
 whether it simply started there.
@@ -1415,11 +1389,11 @@ same *guard* (`domain_window`) without going through `randomize_var`: the move
 generators in moves.cpp, which draw perturbations around a current value rather
 than uniformly over the domain, and `int_jump_candidates` in feasibility_jump.cpp,
 which is not a draw at all — it reads the window to decide which integers are
-worth probing (#114). Nothing gates an unbounded Int *out* of an FJ
+worth probing. Nothing gates an unbounded Int *out* of an FJ
 scan: `movable_domain` guards only the perturbation path, so a variable with no
 jump candidates is still scanned, found scoreless, and left where it is.
 Without the guard, one default-probability kick on a model with unbounded
-Floats turned the assignment NaN for the rest of the run (#112).
+Floats would turn the assignment NaN for the rest of the run.
 
 `domain_window(var)` is the guard. It returns the finite `[lo, hi]` window the
 draw actually samples, always a subset of the variable's domain:
@@ -1459,8 +1433,8 @@ make the engine safe on unbounded domains**, and this section must not be read a
 claiming it does: Float jump candidates are still built from `var.lb`/`var.ub`
 directly, so a model with an unbounded Float can still settle on an infinite
 value — and, because an infinite assignment can satisfy every row, be reported
-`feasible = true` while carrying `±inf`. The *Int* jump path is closed (#114);
-Float remains open.
+`feasible = true` while carrying `±inf`. The *Int* jump path is closed; the
+Float one is not.
 
 `begin()`'s closest-to-zero start is likewise well defined on every domain — a
 genuine advantage of letting FJ own the scalars, but **only for the starting
@@ -1476,7 +1450,7 @@ While time and `max_iterations` remain, each pass:
    STRUCTURAL; else with probability `novelty_jump_probability` (only when
    `use_compound_moves`), NOVELTY JUMP; else FEASIBILITY JUMP. All drawn afresh
    every batch, where ViolationLS §5 keeps the algorithm until a new best or a
-   perturbation; #209's pre-registered A/B chose this (see `pick_batch_kind`).
+   perturbation; a pre-registered A/B chose this (see `pick_batch_kind`).
    Structural batches mutate state outside FJ's bookkeeping, so they set a
    `resync` flag; a Novelty batch rebuilds FJ's state itself.
 2. **Run the batch.** `fj.batch(batch_iterations)`, `fj.novelty_batch(batch_iterations)`,
@@ -1493,7 +1467,7 @@ While time and `max_iterations` remain, each pass:
 3. **On real feasibility**, `record_best()` *first*, banking the feasible point
    before anything can move off it; then run the inner solver hook (if any) to
    polish continuous variables, and `record_best()` again only if the polish
-   stayed feasible. A hook whose `wants_infeasible()` is true (opt-in, #454) is
+   stayed feasible. A hook whose `wants_infeasible()` is true (opt-in) is
    also run after an infeasible batch, and its result recorded only if
    real-feasible; there is no rollback either way.
 4. **`record_best()`** keeps the assignment if it strictly improves
@@ -1501,7 +1475,7 @@ While time and `max_iterations` remain, each pass:
    the min of `obj - eps` and, in a portfolio, the shared cap
    (`eps = 1` on an integral objective, as CP-SAT's best - 1, else
    `eps = step*(|obj|+1)` with an **adaptive** relative `step` in
-   `[1e-6, 1e-3]` (#241): it starts at 1e-3, doubles on each incumbent
+   `[1e-6, 1e-3]`: it starts at 1e-3, doubles on each incumbent
    `record_best` records (twice in a batch whose float hook improves on FJ's
    point), and is divided by 10 at a full-period stall (step 8). The step doubles as the
    Newton step size for hook-less continuous descent, so a large one keeps the
@@ -1515,7 +1489,7 @@ While time and `max_iterations` remain, each pass:
 7. **Arm the Float escape probe** if the search is stuck: either
    `stagnation >= perturbation_period` (armed at the same site as the kick in
    step 8), or — with a wall clock — a quarter of the budget elapsed since the
-   last new best (#117).
+   last new best.
 8. **Diversify**, by either of two routes. Both restore `kick_origin()` first
    once there is one — the incumbent, or the state `adopt_from_pool` installed
    (see [Diversification](#diversification)).
@@ -1525,7 +1499,7 @@ While time and `max_iterations` remain, each pass:
      capped by the shared bound: the one deliberate loosening, giving
      up a demand a whole period did not meet (the kick that follows rebuilds
      FJ's tables). Then diversify (below) and reset the stagnation counter.
-   - **an unproductive Feasibility-Jump batch** (#102) — the batch reported that
+   - **an unproductive Feasibility-Jump batch** — the batch reported that
      it stopped reducing the REAL rows' violation
      (`GFJConfig::unproductive_iterations`, default 300 iterations), and the
      outer loop's own count agrees at
@@ -1580,11 +1554,11 @@ separately:
 
 | # | Sub-step | Bound | Where |
 |---|----------|-------|-------|
-| 1 | Feasibility Jump batch | handed the same absolute deadline, checked inside the GLS loop on a stride bounded two ways: at most 64 iterations, and at most 1/64 of the *remaining* budget in predicted time (#113) | `gfj.time_limit = budget_seconds` |
-| 2 | `InnerSolverHook` | not *started* when the budget is spent, and handed the loop's own `past_deadline()` as `solve()`'s `StopRef stop` (#191); `FloatIntensifyHook` polls it every `vars_per_poll()` Float variables (65 536 / max(rows, nodes), clamped to [1, 256]: a model-size proxy for a variable's cost, argued in `src/inner_solver.cpp`; 1 on rahue) and before every multi-variable Newton step. A custom hook that ignores `stop` is still unbounded — the call is synchronous | `if (hook && !past_deadline())`, `LoopStop` |
+| 1 | Feasibility Jump batch | handed the same absolute deadline, checked inside the GLS loop on a stride bounded two ways: at most 64 iterations, and at most 1/64 of the *remaining* budget in predicted time | `gfj.time_limit = budget_seconds` |
+| 2 | `InnerSolverHook` | not *started* when the budget is spent, and handed the loop's own `past_deadline()` as `solve()`'s `StopRef stop`; `FloatIntensifyHook` polls it every `vars_per_poll()` Float variables (65 536 / max(rows, nodes), clamped to [1, 256]: a model-size proxy for a variable's cost, argued in `src/inner_solver.cpp`; 1 on rahue) and before every multi-variable Newton step. A custom hook that ignores `stop` is still unbounded — the call is synchronous | `if (hook && !past_deadline())`, `LoopStop` |
 | 3 | LNS repair | handed `min(2.0, remaining())`, not its own independent 2s. Clock only: the repair does not see a peer worker's stop or a host cancel, so either can wait up to 2s for it | `diversify()` |
-| 4 | STRUCTURAL sweep | checked between generators, one per structured variable by default; the overrun is one generator's candidates: a built-in `generate` call appends at most 5, `BestOfSample` and `ViolationGuided` call until they hold `structural_sample_size` (possibly overshooting), and `GranularBest` takes whole granular neighbourhoods topped up to that size; a registered generator's own count is not capped (#105, #165, #203) | `StructuralBatch::run` |
-| 5 | diversification kick, structural half | checked between structural *moves*, on a stride bounded the same two ways as row 1: at most 64 moves, and at most 1/64 of the *remaining* budget in predicted time (#115) | `perturb_structural` |
+| 4 | STRUCTURAL sweep | checked between generators, one per structured variable by default; the overrun is one generator's candidates: a built-in `generate` call appends at most 5, `BestOfSample` and `ViolationGuided` call until they hold `structural_sample_size` (possibly overshooting), and `GranularBest` takes whole granular neighbourhoods topped up to that size; a registered generator's own count is not capped | `StructuralBatch::run` |
+| 5 | diversification kick, structural half | checked between structural *moves*, on a stride bounded the same two ways as row 1: at most 64 moves, and at most 1/64 of the *remaining* budget in predicted time | `perturb_structural` |
 
 Bound 3 has two halves, and only the lower one is about the deadline. The
 `remaining()` half is the deadline bound proper: a kick taken near the end of
@@ -1597,7 +1571,7 @@ deadline, and `0` means "no wall clock at all" downstream in
 `fj_nl_initialize` — so clamping to zero would hand the repair an *unbounded*
 run.
 
-##### Bound 1: why the stride is sized in time (#113)
+##### Bound 1: why the stride is sized in time
 
 The GLS loop cannot read the clock every iteration: `steady_clock::now()` costs
 ~1.4 us on an **hpet** clocksource (~20–25 ns through the vDSO on **tsc**, so
@@ -1632,9 +1606,8 @@ conservative, never the reverse.
 Sizing the stride in time also bounds the clock overhead: one read per stride,
 against a stride costing `budget/64`, is 1.4 us / (budget/64) even on the
 expensive clocksource. It degrades only for budgets well under a millisecond.
-The overrun and throughput measurements are on #113.
 
-##### Bound 5: why the kick is checked between moves (#115)
+##### Bound 5: why the kick is checked between moves
 
 The STRUCTURAL sweep (row 4) caps its overrun at one move-set evaluation per
 variable, linear in that variable's size; the kick's per-variable cost is
@@ -1671,7 +1644,7 @@ included, so a deadline-armed run pays one `steady_clock::now()` per kick
 
 Two deliberate exceptions to stopping. The check never fires before the pass has
 applied a move, so a deadline already crossed on entry still leaves a kick
-something to have done — the never-a-no-op contract of #109/#111, which `perturb`'s
+something to have done — the kick's never-a-no-op contract, which `perturb`'s
 fallback then completes if that one move happened to cancel itself out. And a
 variable whose run was cut short still has its net effect recorded, so a
 truncated kick is not mistaken for a no-op.
@@ -1708,7 +1681,7 @@ attached it costs one read per new best and two per inner-solver call.
 Benchmarks publish per-instance wall times, so a silently overrunning budget
 corrupts published data; but the suite is deterministic (iteration-bounded,
 `time_limit = 0`), and an `elapsed < X` assertion drags machine speed back in.
-So bounds 1–3 and 5 are tested **without asserting on elapsed time** (#104):
+So bounds 1–3 and 5 are tested **without asserting on elapsed time**:
 each test observes its own bound in the unit the guarantee is stated in — work
 done for 1, the call count of a test `InnerSolverHook` and the exact poll
 sequence of `FloatIntensifyHook` under a counting stop for 2, the argument
@@ -1739,13 +1712,13 @@ engine). Otherwise it calls `fj.perturb(perturbation_probability)`. Either way
 it resamples `rho`.
 
 **The kick starts from the point the search is exploring around** once there is
-one (#158) — `kick_origin()`: this worker's own incumbent, or the state
+one — `kick_origin()`: this worker's own incumbent, or the state
 `adopt_from_pool` installed while the search is standing on a peer's point.
-Before the first feasible solution, and while the only one on record is #100's
+Before the first feasible solution, and while the only one on record is a
 non-finite-objective witness, there is no origin and the kick fires in place.
 
 **This is a deliberate divergence from the reference, not a bug fix.** Davies et
-al., Algorithm 6 (the PDF in `docs/`) has exactly one restore, and it is not this
+al., Algorithm 6 (CPAIOR 2024) has exactly one restore, and it is not this
 one:
 
 ```
@@ -1760,12 +1733,11 @@ new *best* arriving, which is what `adopt_from_pool` already implements. Restori
 an origin first makes the outer loop elitist ILS with a strict-improvement
 acceptance criterion instead. Since `perturb()` ends in `reset_weights()`,
 neither the assignment nor the GLS landscape carries across a kick. The case for
-it: #102's unproductive route kicks about 50x as often as Algorithm 6, so the
-in-place walk is that much longer; measured before the restore, the search
-typically left the feasible region after a kick and did not come back. Those
-measurements, the held-out arm that admitted the change, and its LNS-acceptance
-price (repairs now score against the origin, so far fewer are accepted) are on
-#158.
+it: the unproductive-batch route kicks about 50x as often as Algorithm 6, so the
+in-place walk is that much longer, and kicked in place the search typically
+leaves the feasible region and does not come back. A held-out A/B admitted it;
+its price is LNS acceptance (repairs score against the origin, so far fewer are
+accepted).
 
 **The restore is not gated on there being no pool**, so a portfolio worker kicks
 from a restored point too. `adopt_from_pool` draws from the better half rather
@@ -1775,7 +1747,7 @@ draw within a few batches, and the portfolio would degenerate into N elitist
 searches. So adoption records the state it installed, under the same two rules
 the improvement branch applies (feasible in *this* model, finite objective — the
 pool also holds closest-approach states submitted with `feasible = false`, and
-#100 witnesses with a non-finite objective). `tests/test_search.cpp`'s "a kick
+witnesses with a non-finite objective). `tests/test_search.cpp`'s "a kick
 after adoption departs from the adopted point, not our incumbent" pins it: it
 goes red without the restore *and* with a `best_state`-only one.
 
@@ -1784,17 +1756,12 @@ origin is the origin, so a rejected repair *moves* the search back to the origin
 nothing: not free, and not a diversification either, since FJ re-descends from a
 point it has already converged on.
 
-**Restart options (#239).** Two CP-SAT ViolationLS restart features, faithful
-to OR-Tools main at `266f518`, were opt-in `SearchConfig` arms, off by default:
-restart randomisation (the part of `LsOptions::Randomize` cbls lacked: weights
-restarting at Uniform(1, 2) with probability ½, and a restore-only restart that
-re-weights `kick_origin()` and moves nothing) and a Luby kick schedule in place
-of #102's unproductive-batch trigger. Neither separated on the mipfeas smoke
-A/B (the numbers are on #239), and #383 removed both. The code
-(`restart_randomization`, `luby_restart_unit`, `luby()`), its tests and the
-`--restart-randomization` / `--luby-restart-unit` runner flags are in git
-history at `1f574b52`. The rest of `Randomize` is here: ρ is redrawn at each
-kick and new best, and compound moves at each batch (#209).
+**Restart options.** Of CP-SAT's `LsOptions::Randomize`, ρ is redrawn at each
+kick and new best, and compound moves at each batch. Its restart randomisation
+(weights restarting at Uniform(1, 2) with probability ½, and a restore-only
+restart that re-weights `kick_origin()` and moves nothing) and a Luby kick
+schedule in place of the unproductive-batch trigger are not used: neither
+separated from the default on the MIPfeas smoke A/B.
 
 **The scalar kick.** `perturb(p)` randomises each jumpable variable
 independently with probability `p`, and then — **only if that moved nothing** —
@@ -1803,9 +1770,9 @@ domain with the current value removed; a variable pinned by `lb == ub` cannot be
 chosen. Without the fallback a kick on a small model is usually a no-op
 (probability `(1-p)^n`: 81% on two variables at `p = 0.1`). As a fallback rather
 than a forced variable, it almost never runs on a model large enough for `p` to
-do its job, so the kick keeps the draw sequence it had without one.
+do its job, so the kick keeps the draw sequence it would have without one.
 
-**The structural kick (#111).** List and Set variables get their own pass in the
+**The structural kick.** List and Set variables get their own pass in the
 same kick; without it a kick on a structure-only model, such as `setcover`'s
 `Set` encoding, randomises nothing. The pass applies
 `k = max(1, round(p * |elements|))` random moves to **each** List/Set variable,
@@ -1813,7 +1780,7 @@ drawn from the [structural batch](#structural-batch)'s typed generators
 (`generate_standard_moves`) plus, for a member of a `ListPartition`, that
 partition's inter-list moves anchored on this variable
 (`generate_partition_moves`, which is what lets a kick move an all-empty
-`AtMostOnce` partition at all, #164). Its contracts:
+`AtMostOnce` partition at all). Its contracts:
 
 - **Legal.** Every move is legal by construction: a List keeps its elements
   distinct and its length inside `[min_size, max_size]`, a partition member
@@ -1831,12 +1798,11 @@ partition's inter-list moves anchored on this variable
 - **Local in adjacency.** `k` counts moves, not displaced slots: a 2-opt
   reversal rewrites a sub-range of positions but breaks two adjacent pairs, so
   the kick is local for a List the DAG reads pairwise (`pair_lambda_sum`) and
-  much coarser than `p` suggests for one read positionally (`at`). Measurements
-  are on #111.
+  much coarser than `p` suggests for one read positionally (`at`).
 - **Deadline-bounded.** Cost is `O(k * (|elements| + universe))` (a membership
   scan per candidate) per structure, superlinear in one structure's size, so
   the pass checks the deadline between *moves*, on a capped stride, and never before it has moved
-  something; see [Bound 5](#bound-5-why-the-kick-is-checked-between-moves-115).
+  something; see [Bound 5](#bound-5-why-the-kick-is-checked-between-moves).
 - **No draw on scalar-only models.** The pass tests the variable type before
   drawing, so a model without List/Set variables keeps its exact draw sequence,
   pinned by a test that runs the same scalar model with and without an
@@ -1889,7 +1855,7 @@ assignment; the pre-polish point is safe either way.
 It descends `ViolationManager::augmented_objective()` = `obj + total_violation()`
 and mutates Float variables directly.
 
-### Per-variable cost (#207)
+### Per-variable cost
 
 Each coordinate step on a Float variable v reads only what v can move:
 
@@ -1903,15 +1869,15 @@ Each coordinate step on a Float variable v reads only what v can move:
   `weighted_delta_from` does it, instead of by two full `augmented_objective()`
   readings.
 - **Probes and commits:** these go through `probe_scalar_move` / `Rollback` and
-  `commit_scalar_move`, so an incremental Sum (#188) above v moves by its one
+  `commit_scalar_move`, so an incremental Sum above v moves by its one
   changed term rather than being re-summed, and the Rollback writes the probe's
-  undo log back rather than walking the cone a second time (#270). `solve()` re-grounds every drifted
+  undo log back rather than walking the cone a second time. `solve()` re-grounds every drifted
   Sum before the multi-variable pass, which reads raw, and again before it
   returns, early stop included, so the search's raw reads after the hook see
   re-grounded values.
 
 A coordinate sweep is therefore O(Σ_v up-cone(v)), which wins over the
-per-variable reverse sweep it replaced (O(Float vars × nodes)) on a separable
+per-variable reverse sweep (O(Float vars × nodes)) on a separable
 objective over many variables (UC-CHPED, any linear objective), where each
 up-cone is a handful of nodes. It gains nothing on a dense objective in a few
 variables (MINLPLib's least-squares shapes), where each up-cone is about the
@@ -1942,7 +1908,7 @@ with non-negligible gradients; accepted only if `augmented_objective` improves,
 else fully rolled back.
 
 Sweeps repeat up to `max_sweeps` times, stopping early when a sweep makes no
-improvement, or when the search's `stop` is raised (#191: the deadline, a peer
+improvement, or when the search's `stop` is raised (the deadline, a peer
 worker's stop or a host cancel), polled every `vars_per_poll` variables
 (`src/inner_solver.cpp`, sized by model size) and before each Mechanism 3 step.
 The poll changes only whether the descent continues, so a pass that finishes within budget is unaffected by it.
@@ -1959,8 +1925,8 @@ The poll changes only whether the descent continues, so a pass that finishes wit
 ### Opt-in NLP polish
 
 **Files:** `include/cbls/nlp_polish.h`, `src/nlp_polish.cpp`. `NlpPolishHook`
-(#474) is a `FloatIntensifyHook` subclass, off unless a caller passes it (runners:
-`--nlp-polish`, `--nlp-restore`; #453 measured it).
+is a `FloatIntensifyHook` subclass, off unless a caller passes it (runners:
+`--nlp-polish`, `--nlp-restore`).
 
 - **Polish** (feasible batches): every discrete variable fixed, a
   projected-gradient descent of the objective over the Float columns on the
@@ -1984,7 +1950,7 @@ The poll changes only whether the descent continues, so a pass that finishes wit
   deadline are checked between dense steps (one step at the caps is not
   interrupted). The polish cache is per solve (a rise in the objective bound,
   as on a pool restart, clears it); the time share carries over. The wall clock is why runners refuse `--nlp-polish` with
-  `--no-time-limit` (#136).
+  `--no-time-limit`.
 
 ---
 
@@ -2002,7 +1968,7 @@ perturbation instead.
 ### Destroy Phase
 
 `destroy_repair` snapshots the state and its lexicographic key. Every
-`ListPartition` is then **ruined and recreated** (#202), ASB-RR/SISR's
+`ListPartition` is then **ruined and recreated**, ASB-RR/SISR's
 adjacent string removal and greedy insertion with blinks (Christiaens & Vanden
 Berghe, KU Leuven technical report 2016; Transportation Science 54(2) 2020),
 with the reference's parameters (c̄ = 10, L_max = 10, split string at 0.5,
@@ -2039,7 +2005,7 @@ same random draws) is then destroyed and repaired:
   random vars (default `destroy_fraction = 0.3`).
 
 Destroyed variables are re-randomized by type through the shared `randomize_var`
-(see "Randomising a variable" under [Who initialises what](#who-initialises-what-108)): Bool/Int/Float uniform over
+(see "Randomising a variable" under [Who initialises what](#who-initialises-what)): Bool/Int/Float uniform over
 the guarded domain window, List a reshuffle of its current elements
 (`ListOrder::Perturb` — destroy/repair perturbs an incumbent, so the elements
 present are preserved and only their order changes), Set a random
@@ -2052,16 +2018,16 @@ When the scalar destroy chose anything, `full_evaluate`, then
 GFJ repair (2000 iterations) refining the current (partially destroyed)
 assignment toward feasibility, leaving a clean unit-weight penalty landscape.
 
-With `SearchConfig::lns_repair_fpr` (default off, #431), each round first fixes
+With `SearchConfig::lns_repair_fpr` (default off), each round first fixes
 the kept scalars at their incumbent values (clamped to their bounds) under
 propagation, over rows widened by the feasibility tolerance (`LinearRowStore`'s
-`row_tolerance`), so a kept value a row only just accepts holds (#433). It then
+`row_tolerance`), so a kept value a row only just accepts holds. It then
 runs one fix-propagate-repair dive over the destroyed scalars with the
 `Incumbent` value rule, which keeps their randomised values where propagation
-allows (no trivial roundings, no cost-preferred Float fill, #433), and writes
+allows (no trivial roundings, no cost-preferred Float fill), and writes
 them before that FJ. A conflict on the kept values skips the dive for that
 round, and a root the linear rows refute skips it for good: those rounds are
-plain FJ. The repair deadline bounds the setup as well as the dive (#434): a
+plain FJ. The repair deadline bounds the setup as well as the dive: a
 round starts no engine construction or kept-value fixing past it, and the
 kept-value loop reads the clock every 16 fixings. The O(nnz) row store, built
 at the first kick, stops at the solve's time limit (`LinearRowStore::build_until`),
@@ -2104,7 +2070,7 @@ reduces the pull toward one basin without preventing it: `submit` applies no
 diversity criterion and no per-worker quota, so on an objective model the pool
 tends to fill with one worker's successive refinements of a single point. Three
 structural alternatives (a per-worker reserved slot, a per-worker tabu set, a
-distance-weighted draw) could not be separated from this rule (#161); the
+distance-weighted draw) do not separate from this rule in measurement; the
 numbers and protocol are in the comment on `SolutionPool::get_restart_point`.
 
 ### Parallel Search
@@ -2116,7 +2082,7 @@ portfolio, and what is shared is solutions and the model's immutable structure,
 never search state. Thread safety is by isolation plus one mutex, plus the
 const-handle split described below.
 
-#### Two ways in, and only one of them shares (#157)
+#### Two ways in, and only one of them shares
 
 - **`solve(Model& master, ...)`** — the overload to reach for. It `freeze()`s the
   master on the calling thread, before any worker exists, and hands each worker a
@@ -2137,11 +2103,11 @@ const-handle split described below.
   as `solve_parallel`.
 
 Callers: `src/cli.cpp` and the `cvrp`, `uc-chped` and `minlplib` runners at
-`--threads > 1` use the master overload (#262); `benchmarks/mipfeas/` uses the
+`--threads > 1` use the master overload; `benchmarks/mipfeas/` uses the
 factory, as above.
 
 Sharing roughly halves a worker's marginal memory on a large model, at no
-throughput cost (#157; per-worker terms: #176). What remains per worker is
+throughput cost. What remains per worker is
 genuinely per-worker: the variables, the node values, at least three `Model::State` snapshots, FJ's per-variable and
 per-constraint tables, `ViolationManager`'s two per-constraint vectors, FJ's
 `LinearJumpScorer` (its slope table is structure, but each worker builds its
@@ -2168,19 +2134,19 @@ the single-threaded trajectory bit-identical:
    adoption *is* the diversification kick. It re-grounds: `restore_state` ->
    `full_evaluate` -> re-derive the objective bound from the adopted point ->
    `vm.invalidate_cache()` -> `fj.reset_weights()`. It is deliberately *not*
-   wired to #102's unproductive-batch route, which can recur every batch.
+   wired to the unproductive-batch route, which can recur every batch.
    Three qualifications, each load-bearing:
    - every `lns_interval`-th kick stands adoption down, so the LNS cadence
      keeps running: `diversify()` is the only caller of `LNS::destroy_repair`
      and the only route that may draw LNS once a feasible solution exists;
    - adoption **disarms** the Float escape probe `maybe_diversify` just armed,
-     since that diagnosis was about the assignment just left; so of #117's two
-     arming routes, workers with a non-empty pool keep only the time-based one
-     (#117's single-threaded roster does not measure this);
+     since that diagnosis was about the assignment just left; so of the probe's
+     two arming routes, workers with a non-empty pool keep only the time-based
+     one (the probe's measurements are single-threaded and do not cover this);
    - adoption is **refused** on an empty pool, a state whose shape does not
      match the local model, or a draw equal to the worker's assignment, and
      the kick falls through to the ordinary `diversify()`.
-3. **Share the objective bound** (#179). The pool keeps its best feasible,
+3. **Share the objective bound**. The pool keeps its best feasible,
    finite objective `G` in an atomic, written under the mutex by `submit` and
    read without it. At each **batch boundary** a worker whose bound is looser
    than `G - eps(G)` -- the same `eps` rule `record_best` uses -- tightens to
@@ -2189,7 +2155,7 @@ the single-threaded trajectory bit-identical:
    `sync_shared_bound`, `record_best` and in `solution_pool.h`:
    - **never loosen past the shared cap.** The boundary test is strict, and
      every other writer of the bound during a solve (`record_best`, the
-     adoption and the stall (#241) re-groundings) takes the min with the shared cap
+     adoption and the stall re-groundings) takes the min with the shared cap
      at the current step; the witness sentinel writes only over `+inf`. The one
      deliberate loosening is the stall re-grounding on a continuous objective,
      which gives up the part of a tightening that was the step, never a peer's
@@ -2214,7 +2180,7 @@ the single-threaded trajectory bit-identical:
      Deliberate; its cost can show only in the Primal Integral and gap, not in
      portfolio feasibility.
    - **only feasible, finite objectives count** toward `G`, never the pool's
-     closest-approach states or #100's `+inf` witness. `G` is not re-evaluated
+     closest-approach states or a `+inf` witness. `G` is not re-evaluated
      on the reader's model; a factory returning different models misdirects
      the row's pressure but cannot corrupt an incumbent.
    - **the row's weight is never masked**: two-phase FJ would zero it, but
@@ -2231,8 +2197,8 @@ the single-threaded trajectory bit-identical:
    own earlier solve, which the counters count as the global best.
    `--threads 1` passes no coordination at all.
 
-   #179 holds the A/B (MINLPLib better, MIPfeas not separable) and one
-   unmeasured risk: a large bound step can leave FJ stalled on a tie that
+   On the A/B, sharing is better on MINLPLib and not separable on MIPfeas.
+   One risk is unmeasured: a large bound step can leave FJ stalled on a tie that
    weight bumps do not break, and sharing makes large steps routine.
 4. **No idle workers.** Each worker is a restart loop over the *shared*
    deadline, not a single `solve()`: a run that returns with budget left (an
@@ -2250,29 +2216,29 @@ the single-threaded trajectory bit-identical:
    `TerminationReason::Stopped`.
 
 Every worker runs the same `SearchConfig` unless
-`SearchConfig::diversify_workers` is on (default off, #474). Then each restart
+`SearchConfig::diversify_workers` is on (default off). Then each restart
 of worker `i` applies `apply_worker_variant(cfg, i)` (`include/cbls/pool.h`):
 worker `i % 8 == 0` keeps the config as given, and workers 1-7 vary Novelty
 Jump's probability, the kick cadence, FPR, the LNS interval and the objective
-tie-break. The table is #453's campaign choice; its gain on held-out data is
-not measured on its own. Runners: `--diversify-workers`
+tie-break. The table is a MINLPLib tuning campaign's choice; its gain on held-out data
+is not measured on its own. Runners: `--diversify-workers`
 (scalar family, recorded as `diversify_workers` only when on, refused at
 `--threads 1`). Python: `SearchConfig.diversify_workers`.
 
-`SearchConfig::float_start_jitter` (default 0, #474) moves each Float off FJ's
+`SearchConfig::float_start_jitter` (default 0) moves each Float off FJ's
 closest-to-zero start by a uniform draw in `±J · min(max(1, |x|), half its
 finite width)`, clamped into its bounds, so a start at a stationary or
 singular point (`x = 0` under `x²`, `1/|xi − xj|`) is left -- except that a
 start at a bound (FJ's start for `lb >= 0` or `ub <= 0`) stays there on the half of the
-draws that clamp back, as in #453's campaign. `restart_config` zeroes it on even-indexed
-workers, which keep the natural start as a hedge (jitter on every worker lost
-feasibility on `forest` and `gasprod_sarawak16` in #453's campaign); a direct
+draws that clamp back. `restart_config` zeroes it on even-indexed
+workers, which keep the natural start as a hedge (jitter on every worker loses
+feasibility on MINLPLib `forest` and `gasprod_sarawak16`); a direct
 `solve()` applies it, and no restart does (`skip_init`); a one-worker
 portfolio therefore never jitters. Runners:
 `--float-jitter J`, `J` in [0, 1] (scalar family, recorded as `float_jitter`
 only off 0). Python: `SearchConfig.float_start_jitter`.
 
-#453's candidate opt-in set, none of it on by default:
+The tuning campaign's candidate opt-in set, none of it on by default:
 `--threads 16 --diversify-workers --nlp-polish --nlp-restore --float-jitter 0.5`.
 
 The best solution across threads is returned, prioritizing feasibility then
@@ -2280,7 +2246,7 @@ objective. Worker exceptions are caught (letting one escape a thread function
 is `std::terminate`), but not discarded: if *every* worker throws, `solve()`
 rethrows the lowest-indexed one rather than returning a default,
 infeasible-looking result. A partial failure is absorbed -- the survivors'
-best is returned -- but not silently (#170): the result carries
+best is returned -- but not silently: the result carries
 `workers_launched`, `workers_completed` and one `WorkerFailure` per worker that
 did not complete, because an exception ended it or the shared deadline starved
 it before its first solve (`SearchResult` in `include/cbls/search.h` defines
@@ -2294,7 +2260,7 @@ fresh object per call: the search never locks the hook or the LNS, so one
 object shared by workers is a silent data race. Both return a
 `std::shared_ptr` rather than a `unique_ptr` because nanobind cannot
 relinquish a Python-constructed instance to a default-deleter one, so this one factory
-type serves C++ and Python callers (#129; reasoning in
+type serves C++ and Python callers (reasoning in
 `include/cbls/pool.h`).
 
 A *Python* factory is narrower than it looks. Neither
@@ -2304,7 +2270,7 @@ is never called by the search. `LNS.destroy_repair` is the trap: it *is*
 bound, so an override works when called from Python and silently does not
 when the search calls it from C++. So these factories, like the `hook`
 and `lns` arguments of the single-threaded `solve()`, buy a separately
-configured `FloatIntensifyHook` or `LNS`, not a Python implementation (#132).
+configured `FloatIntensifyHook` or `LNS`, not a Python implementation.
 
 ---
 
@@ -2312,8 +2278,8 @@ configured `FloatIntensifyHook` or `LNS`, not a Python implementation (#132).
 
 ### Why ViolationLS instead of Simulated Annealing
 
-ViolationLS replaces the tuning knobs of the simulated-annealing core it was
-ported from (temperature, cooling, penalty multiplier) with one
+ViolationLS replaces the tuning knobs of simulated annealing (temperature,
+cooling, penalty multiplier) with one
 self-adapting mechanism: per-constraint GLS weights driving a greedy
 best-of-N jump. That gives a parameter-light core that adapts feasibility
 pressure per constraint, and folds optimization into a sequence of feasibility
@@ -2326,7 +2292,7 @@ weights, gradient-informed Float jumps. Operates directly on the nonlinear
 expression DAG via `delta_evaluate` and reverse-mode AD; no linear `Ax` form
 required.
 
-**Alternatives:** SA (now removed) trades determinism for uphill exploration via
+**Alternatives:** SA trades determinism for uphill exploration via
 temperature. WalkSAT-style focused repair (pick a violated constraint, fix its
 best variable) is close in spirit to a single FJ jump but less general. Tabu
 search would add short-term memory; GLS weighting already provides a longer-term
@@ -2336,7 +2302,7 @@ escape mechanism.
 
 **Chosen:** Novelty Jump (bounded-backtracking compound moves with novelty
 weights) to escape FJ local optima where only a sequence of moves improves.
-On by default (see the Status note under Novelty Jump); the UC-CHPED runner
+On by default (see the Default note under Novelty Jump); the UC-CHPED runner
 turns it off.
 
 **Alternative:** rely solely on perturbation/LNS diversification. Simpler, but
@@ -2348,9 +2314,9 @@ cannot find the chained-invariant fixes Novelty Jump targets.
 Optimization becomes a sequence of feasibility problems the same GFJ engine
 solves; no penalty-multiplier tuning.
 
-**Alternative:** the old `obj + lambda * violation` penalty with an adaptive
-`lambda` (removed). Required balancing two adaptation thresholds and a global
-multiplier against per-constraint pressure.
+**Alternative:** an `obj + lambda * violation` penalty with an adaptive
+`lambda`, which needs two adaptation thresholds and a global multiplier
+balanced against per-constraint pressure.
 
 ### Continuous variables: gradient jumps + inner solver vs discretization
 
@@ -2372,9 +2338,8 @@ restart schedules (Luby). The pool gives warm restarts *across* the workers of
 a `ParallelSearch`; a single-threaded `solve()` gets its form of the same idea
 from each kick, once there is an incumbent, restoring it first
 ([Diversification](#diversification)).
-A Luby schedule was an opt-in arm until #383 removed it (in git history at
-`1f574b52`): the smoke A/B (#239) found it no better than #102's stall trigger
-and slower to a first feasible point.
+A Luby schedule is not used: on a smoke A/B it was no better than the
+unproductive-batch stall trigger and slower to a first feasible point.
 
 ---
 
@@ -2413,7 +2378,7 @@ solve(model, time_limit, seed, hook, lns, lns_interval, callback, config, coord)
     │     │        [if coord->pool] share the snapshot with the other workers
     │     └── [if hook] hook->solve(model, vm)        # continuous polish; resync
     │           └── if still real_feasible(): record_best()
-    ├── else [if hook && hook->wants_infeasible()]:   # opt-in repair (#454)
+    ├── else [if hook && hook->wants_infeasible()]:   # opt-in repair
     │     └── hook->solve(model, vm); resync
     │           └── if now real_feasible(): record_best()
     │
@@ -2423,12 +2388,12 @@ solve(model, time_limit, seed, hook, lns, lns_interval, callback, config, coord)
     ├── else:         ++stagnation; if resync flag: fj.resync()
     │
     ├── [if wall clock] arm the Float escape probe once 25% of the budget has
-    │     elapsed since the last new best (#117) — the batch-count arming
+    │     elapsed since the last new best — the batch-count arming
     │     below is unreachable when a batch costs seconds
     │
     ├── if stagnation >= perturbation_period:
     │     arm the Float escape probe; shrink the continuous bound step and
-    │     re-ground the bound on the incumbent (#241), then EITHER
+    │     re-ground the bound on the incumbent, then EITHER
     │       [not an lns_interval-th kick, and coord->pool holds a usable state]
     │       adopt_from_pool():
     │         restore_state; full_evaluate; re-derive the objective bound;
@@ -2436,7 +2401,7 @@ solve(model, time_limit, seed, hook, lns, lns_interval, callback, config, coord)
     │         resample rho; ++perturbations; stagnation=0
     │       OR diversify():
     │         [if there is one] restore kick_origin()   # incumbent, or the
-    │                                                   # adopted state (#158)
+    │                                                   # adopted state
     │         every lns_interval-th kick → full_evaluate; lns->destroy_repair();
     │                                      fj.reset_weights()
     │         else                       → fj.perturb(perturbation_probability)
@@ -2458,42 +2423,42 @@ solve(model, time_limit, seed, hook, lns, lns_interval, callback, config, coord)
 | Parameter | Default | Location | Description |
 |-----------|---------|----------|-------------|
 | `time_limit` | 10.0 | `solve()` arg | total search time (seconds); `<= 0` disables the wall clock entirely, leaving `max_iterations` as the only budget (deterministic) |
-| `seed` | 42 | `solve()` arg | RNG seed; drives List/Set init, sampling, kicks, `rho`, LNS — **not** the scalar starting point (#108) |
+| `seed` | 42 | `solve()` arg | RNG seed; drives List/Set init, sampling, kicks, `rho`, LNS — **not** the scalar starting point |
 | `max_iterations` | 0 | `SearchConfig` | GLS-iteration cap (0 = use time_limit) |
 | `skip_init` | false | `SearchConfig` | keep the current assignment whole — suppresses both List/Set randomisation and FJ's scalar start (portfolio restarts, caller-supplied starts) |
 | `batch_iterations` | 1000 | `SearchConfig` | GLS iterations per FJ batch; also sizes a Novelty batch, charged 3 per move and 1 per bump |
 | `perturbation_period` | 100 | `SearchConfig` | stagnant batches before a diversification kick |
 | `perturbation_probability` | 0.1 | `SearchConfig` | per-var scalar randomisation probability on perturb; also scales the List/Set moves per kick (a no-op kick moves one var anyway) |
-| `structural_batch_probability` | -1 (auto) | `SearchConfig` | P(structural batch); auto 0.33 when a generator would be built, else 0; auto is 1 when FJ has no movable, row-read variable (#201) |
+| `structural_batch_probability` | -1 (auto) | `SearchConfig` | P(structural batch); auto 0.33 when a generator would be built, else 0; auto is 1 when FJ has no movable, row-read variable |
 | `use_compound_moves` | true | `SearchConfig` | enable Novelty Jump batches (the UC-CHPED runner turns it off) |
 | `novelty_jump_probability` | 0.5 | `SearchConfig` | P(Novelty Jump batch) when enabled |
-| `fpr_batch_probability` | 0 | `SearchConfig` | P(fix-propagate-repair batch), drawn first; 0 draws nothing and builds nothing (#429); in [0, 1] |
+| `fpr_batch_probability` | 0 | `SearchConfig` | P(fix-propagate-repair batch), drawn first; 0 draws nothing and builds nothing; in [0, 1] |
 | `fpr_worker` | 0 | `SearchConfig` | keys the FPR portfolio rotation; `ParallelSearch` sets each worker's index |
-| `fpr_dag_propagation` | false | `SearchConfig` | the FPR batch's propagator also revises nonlinear rows over `Sum, Neg, Prod, Min, Max, Exp, Log` (HC4, `DagRowStore`); off builds no store (#424) |
-| `lns_repair_fpr` | false | `SearchConfig` | LNS repair tries one fix-propagate-repair dive over the destroyed scalars before its FJ; a conflict on the kept values or a refuted root skips it (#431) |
-| `diversify_workers` | false | `SearchConfig` | portfolio workers 1-7 (mod 8) run `apply_worker_variant`'s config variants; read only by `ParallelSearch` (#474) |
-| `float_start_jitter` | 0 | `SearchConfig` | in [0, 1]; > 0 jitters each Float off FJ's start, in a direct `solve()` and on odd portfolio workers, never under `skip_init`; 0 draws nothing (#474) |
+| `fpr_dag_propagation` | false | `SearchConfig` | the FPR batch's propagator also revises nonlinear rows over `Sum, Neg, Prod, Min, Max, Exp, Log` (HC4, `DagRowStore`); off builds no store |
+| `lns_repair_fpr` | false | `SearchConfig` | LNS repair tries one fix-propagate-repair dive over the destroyed scalars before its FJ; a conflict on the kept values or a refuted root skips it |
+| `diversify_workers` | false | `SearchConfig` | portfolio workers 1-7 (mod 8) run `apply_worker_variant`'s config variants; read only by `ParallelSearch` |
+| `float_start_jitter` | 0 | `SearchConfig` | in [0, 1]; > 0 jitters each Float off FJ's start, in a direct `solve()` and on odd portfolio workers, never under `skip_init`; 0 draws nothing |
 | `lns_interval` | 3 | `SearchConfig` / arg | LNS fires every Nth diversification kick |
-| `move_generators` | empty | `SearchConfig` | extra structural move generators, cloned per worker (#165) |
+| `move_generators` | empty | `SearchConfig` | extra structural move generators, cloned per worker |
 | `default_structural_generators` | true | `SearchConfig` | also register the built-in List/Set generators |
-| `structural_selection` | `Auto` | `SearchConfig` | how a generator's candidates become a commit; `Auto` is `GranularBest` with `structural_neighbours`, else `FirstImprovingSample` (#165, #203) |
+| `structural_selection` | `Auto` | `SearchConfig` | how a generator's candidates become a commit; `Auto` is `GranularBest` with `structural_neighbours`, else `FirstImprovingSample` |
 | `structural_sample_size` | 8 | `SearchConfig` | candidates per generator under the sampling policies; a neutral placeholder, not measured |
-| `structural_neighbours` | null | `SearchConfig` | k-nearest neighbour list for the built-in generators; setting it makes `Auto` `GranularBest` (#203) |
-| `cone_cache_bytes` | 256 MiB (`Model::kDefaultConeCacheBytes`) | `SearchConfig` | cap on the frozen model's cone cache (#271) |
-| `unproductive_iterations` | 300 | `SearchConfig` → `GFJConfig` | end an FJ batch after this many GLS iterations without a new real-violation low, and take the kick as due (#102); `<= 0` = fixed cadence |
-| `fj_objective_tie_break` | true | `SearchConfig` | OR-Tools' affine-objective tie-break before the first feasible point (#218, #226) |
-| `stop` | none | `SearchConfig` | caller's cancellation flag, read at batch boundaries (#169) |
-| `tracer` | null | `SearchConfig` | caller's event sink, per worker (#169) |
-| `auditor` | null | `SearchConfig` | test-facing consistency hook (#225) |
+| `structural_neighbours` | null | `SearchConfig` | k-nearest neighbour list for the built-in generators; setting it makes `Auto` `GranularBest` |
+| `cone_cache_bytes` | 256 MiB (`Model::kDefaultConeCacheBytes`) | `SearchConfig` | cap on the frozen model's cone cache |
+| `unproductive_iterations` | 300 | `SearchConfig` → `GFJConfig` | end an FJ batch after this many GLS iterations without a new real-violation low, and take the kick as due; `<= 0` = fixed cadence |
+| `fj_objective_tie_break` | true | `SearchConfig` | OR-Tools' affine-objective tie-break before the first feasible point |
+| `stop` | none | `SearchConfig` | caller's cancellation flag, read at batch boundaries |
+| `tracer` | null | `SearchConfig` | caller's event sink, per worker |
+| `auditor` | null | `SearchConfig` | test-facing consistency hook |
 | `rho` (GLS decay) | {0.95, 1.0} | sampled per batch | GLS weight decay factor |
-| `sample_size_general` | 5 | `GFJConfig` | best-of-N scan-set sample, general phase (ViolationLS §3, #211) |
+| `sample_size_general` | 5 | `GFJConfig` | best-of-N scan-set sample, general phase (ViolationLS §3) |
 | `sample_size_linear` | 5 | `GFJConfig` | best-of-N scan-set sample, linear phase |
 | `two_phase` | true (solver) / false (outer loop, warm-start) | `GFJConfig` | linear-first GLS pass |
 | `set_initial_x` | true | `GFJConfig` | set X to domain value nearest 0 first |
 | `kCompoundDiscount` | 1/1024 | `feasibility_jump.cpp` | Novelty-weight discount on satisfied constraints |
 | `kNoveltyWorkBudget` | 256 | `feasibility_jump.cpp` | max moves per `apply_novelty_jump` |
-| `kEscapeArmFraction` | 0.25 | `search.cpp` `solve` | fraction of the wall-clock budget without a new best that arms the Float escape probe (#117). Not a `SearchConfig` knob |
-| objective bound step (not a knob) | 1 (integral objective) / step·(abs(obj)+1), step adaptive in [1e-6, 1e-3] (#241) | `search.cpp` `objective_bound_below`, `kObjStep*` | bound tightening / hook Newton step |
+| `kEscapeArmFraction` | 0.25 | `search.cpp` `solve` | fraction of the wall-clock budget without a new best that arms the Float escape probe. Not a `SearchConfig` knob |
+| objective bound step (not a knob) | 1 (integral objective) / step·(abs(obj)+1), step adaptive in [1e-6, 1e-3] | `search.cpp` `objective_bound_below`, `kObjStep*` | bound tightening / hook Newton step |
 | `destroy_fraction` | 0.3 | `LNS` ctor | fraction of variables/sequences destroyed |
 | `repair_time_limit` | 2.0 s | `LNS::destroy_repair` | FJ repair budget; `<= 0` = iteration-bounded only |
 | `feasibility_tolerance` | 1e-6 | `SearchConfig` / `kDefaultFeasibilityTolerance` | violation below which a constraint counts as satisfied |
@@ -2503,7 +2468,7 @@ solve(model, time_limit, seed, hook, lns, lns_interval, callback, config, coord)
 | `max_line_search_steps` | 5 | `inner_solver.h` | max backtracking halvings |
 | `max_multi_var_constraints` | 5 | `inner_solver.h` | max constraints for multi-var Newton |
 | `pool_capacity` | 0 = max(10, 2·workers) | `ParallelConfig` | max solutions in the shared pool |
-| `share_objective_bound` | true | `ParallelConfig` | workers tighten `obj <= bound` to the pool's best at batch boundaries (#179) |
+| `share_objective_bound` | true | `ParallelConfig` | workers tighten `obj <= bound` to the pool's best at batch boundaries |
 | `n_threads` | 0 = hw_concurrency | CLI / `ParallelConfig` | portfolio workers |
 
 ---
@@ -2565,7 +2530,7 @@ format:
   worker's end state, and a pooled solution carries no worker identity.
 - **The model is read once, whatever `--threads` says.** `run_cli` loads it and
   hands it to `ParallelSearch::solve(Model&, ...)`, which freezes it and gives
-  each worker a replica sharing one immutable structure (#157).
+  each worker a replica sharing one immutable structure.
 - **The run is not reproducible.** `--seed` still seeds every worker (through
   `portfolio_worker_seed`, which decorrelates adjacent base seeds), but which
   solution a stalled worker adopts depends on thread interleaving. `--threads 1`
@@ -2578,7 +2543,7 @@ format:
 CBLS variables need finite bounds, and a MIP column need not have any. A fixed
 substitute magnitude is **not implied by the constraints** and can put the
 optimum outside the box the search ever looks at, so `propagate_bounds` derives
-bounds that *are* implied (#120), by standard activity-based tightening over
+bounds that *are* implied, by standard activity-based tightening over
 linear rows. For a row `lo <= Σ aⱼxⱼ <= hi`, the min/max activity of every term
 but one bounds the remaining one:
 
@@ -2593,13 +2558,13 @@ aₖxₖ <= hi − minactivity(rest)      aₖxₖ >= lo − maxactivity(rest)
   and a rounding bound scaled to the ACTIVITY the bound came from,
   `(nnz + 3)·DBL_EPSILON·(|row bound| + Σ|contributions|)/|coef|`, before being
   applied; integral columns round inward *after* that relaxation. A bound-scaled
-  margin alone cut off a feasible point (#211; `tests/test_bound_propagation.cpp`
+  margin alone would cut off a feasible point (`tests/test_bound_propagation.cpp`
   carries the instance).
 - **`1e20` and beyond is "no bound"** (the MPS/CPLEX/SCIP convention), read
   through `is_unbounded_below`/`is_unbounded_above`.
 - **Fixed-point iteration is capped** (`max_passes`, default 10); each pass is
   O(nnz), and assembling the rows and propagating take about 1.1 s in the worst
-  case on the MIPLIB roster (`square47`; timings on #120). Do not
+  case on the MIPLIB roster (`square47`). Do not
   measure it by differencing two model builds: the difference is below the
   run-to-run noise.
 
@@ -2608,7 +2573,7 @@ missing one is invented, by `inf_clamp` (and the `.nl` side's `int_inf_clamp`),
 and `MpsToModelResult::n_clamped_columns` reports how often. On the `.nl` side,
 a missing bound whose other side is finite and at or beyond the clamp is placed
 one clamp beyond that bound rather than at ±clamp, which would exclude it or
-shrink the box to a point (#357). Propagation is on by
+shrink the box to a point. Propagation is on by
 default in both adapters and can be turned off; that disables propagation only,
 not the rule that the clamp supplies missing bounds rather than narrowing wide
 ones.
@@ -2631,7 +2596,7 @@ it an empty box.
 
 `propagate_bounds` runs once, at load, over the adapter's matrix. Search-time
 propagation is its incremental, undoable form over the frozen model, for
-fixing variables one at a time under propagation (fix-propagate-repair, #421):
+fixing variables one at a time under propagation (fix-propagate-repair):
 
 - **`LinearRowStore`** reads every row `affine_row_terms` accepts, so models
   built in C++ or Python are covered as well as MPS and `.nl`. It skips the
@@ -2656,9 +2621,9 @@ fixing variables one at a time under propagation (fix-propagate-repair, #421):
   held nothing is trailed, so the root pass leaves no trail behind.
 - **After a conflict** the state is partial but consistent: a crossing bound
   is refused, never written, so the caller may backtrack or keep fixing and
-  propagating (#427). `fix_all` fixes a batch, then propagates their rows once.
+  propagating. `fix_all` fixes a batch, then propagates their rows once.
 - **DAG rows** (`include/cbls/dag_propagation.h`, `src/dag_propagation.cpp`,
-  #424, opt-in): a `DagRowStore` handed to the propagator adds every
+  opt-in): a `DagRowStore` handed to the propagator adds every
   non-affine row whose subtree uses only `Const, Neg, Sum, Prod, Min, Max,
   Exp, Log` over scalar variables (same skips as above, plus a row reading
   the objective bound's Const). They join the queue after the linear rows.
@@ -2667,7 +2632,7 @@ fixing variables one at a time under propagation (fix-propagate-repair, #421):
   every parent's projection (shared subexpressions stay sound) and applies
   each variable's meet once. `Prod` projects only through a factor whose
   interval excludes 0; a `Log` nowhere positive derives nothing. Outward
-  margins as `propagate_bounds`, plus Sum roundoff (#211). Nothing is
+  margins as `propagate_bounds`, plus Sum roundoff. Nothing is
   trailed: intervals are recomputed from the bounds. The valve counts DAG
   nodes plus children with the nonzeros. Stats: `dag_rows_scanned`,
   `dag_bounds_derived`.
@@ -2681,10 +2646,10 @@ tightenings.
 **Files:** `include/cbls/fpr.h`, `src/fpr.cpp`, `src/fpr_batch.{h,cpp}`
 
 `FprSearch` is the LP-free dive of fix-propagate-repair (Salvagnin, Roberti,
-Fischetti, MPC 2024, Fig. 1; mip-heuristics' `fpr_attempt_step`, #425). One
+Fischetti, MPC 2024, Fig. 1; mip-heuristics' `fpr_attempt_step`). One
 attempt fixes integral variables one at a time on a `DomainPropagator` the
 caller has root-propagated, and returns a full point plus whether the mode
-wants leaf repair; repair itself is the caller's (#426).
+wants leaf repair; repair itself is the caller's.
 
 - **Orders** (paper Table 1, no clique orders): `LR`, `Type`, `Random`,
   `Locks`, and `DomainSize`, a lazy min-heap re-pushed with the variables a
@@ -2693,12 +2658,12 @@ wants leaf repair; repair itself is the caller's (#426).
   min-form objective's partial), `LooseDyn` (fewer locks, counting only rows
   neither infeasible nor redundant at the current activities), and
   `Incumbent` (not a paper rule: the current value, which also skips the
-  trivial roundings and the Float's cost-preferred fill, #433).
+  trivial roundings and the Float's cost-preferred fill).
 - **Modes**: `Diveprop` never backtracks: a refuted fix and its partial
   deductions stay in the propagator, and the dive goes on (the reference's
-  single big dive, #427). `Dfs` backtracks to the next
+  single big dive). `Dfs` backtracks to the next
   sibling value on a conflict, at most `num_vars + 1` nodes. `Dfsrep` searches
-  as `Dfs` and asks for leaf repair (in-tree repair is deferred, #419).
+  as `Dfs` and asks for leaf repair (it does not repair inside the tree).
 - **Fill**: a Float with a cost takes its cost-preferred bound, one without
   its current value (the reference's `cont_fallback`), clamped to the final
   box; an infinite bound is boxed to width 1e5 from the finite one, or to
@@ -2711,7 +2676,7 @@ wants leaf repair; repair itself is the caller's (#426).
 - `kFprPortfolio` is mip-heuristics' six initial configs less Dive and
   RepairSearch; `fpr_portfolio_config(worker, attempt)` rotates through it.
 
-**As a ViolationLS batch** (`src/fpr_batch.cpp`, #429). With
+**As a ViolationLS batch** (`src/fpr_batch.cpp`). With
 `fpr_batch_probability > 0`, each `solve()` builds one `FprBatch`: its own
 `LinearRowStore` over the closed model (the objective row excluded), a
 `DomainPropagator`, and the engine, with the root propagated once. A refuted
@@ -2726,10 +2691,9 @@ portfolio attempt (`SearchConfig::fpr_worker` plus the attempt count;
 - A Dfs dive that ends without a leaf writes nothing: FJ's point stays, and an
   FJ batch runs.
 - The dive checks the deadline every 16 nodes. The batch is audited at
-  `AfterFeasibilityJump`, and its FJ work feeds the unproductive kick (#102).
-- Building the batch is O(nnz) and not bounded by the deadline (#423 measures
-  it).
-- With `fpr_dag_propagation` (#424) the batch also builds a `DagRowStore`
+  `AfterFeasibilityJump`, and its FJ work feeds the unproductive kick.
+- Building the batch is O(nnz) and not bounded by the deadline.
+- With `fpr_dag_propagation` the batch also builds a `DagRowStore`
   and its propagator revises the nonlinear monotone rows, the root included:
   a root only they refute builds no batch. The LNS repair's dive stays
   linear-only.
@@ -2740,18 +2704,15 @@ portfolio attempt (`SearchConfig::fpr_worker` plus the attempt count;
 
 ### Presolve
 
-Removed (#379; in git history at `b10da9d2`). A load-time linear presolve with
-postsolve (epic #322: fixed columns, singleton and redundant rows, coefficient
-tightening #327, doubleton aggregation #328/#337; MPS adapter #325, `.nl`
-adapter #326/#342) was opt-in behind `MpsToModelOptions`/`NlToModelOptions::presolve`
-and `--presolve` in the MIPfeas and MINLPLib runners. #331 measured it at
-`ef1bbad` and kept it off: the MIPfeas dev roster's pooled PI ratio was 0.934,
-inside the 1.30 noise floor; on the MINLPLib dev sample it solved one instance
-fewer at one seed (23 against 24 of 25), and its GM(gap+1) ratio of 1.025 was
-inside the noise floor. Off, the model was node for node the plain build, so
-removing it changes no result.
+There is no load-time presolve beyond the implied bounds above; the model is
+built from the file as written. A linear presolve with postsolve (fixed
+columns, singleton and redundant rows, coefficient tightening, doubleton
+aggregation) does not separate from the plain build: on the MIPfeas dev
+roster its pooled PI ratio is 0.934, inside the 1.30 noise floor, and on the
+MINLPLib dev sample it solves one instance fewer at one seed (23 against 24 of
+25), with a GM(gap+1) ratio of 1.025, inside the noise floor.
 
-What outlived it: `cbls_mipfeas` still checks the point it writes against the
+`cbls_mipfeas` checks the point it writes against the
 parsed `MpsProblem` (`benchmarks/mipfeas/original_check.h`: compensated row
 sums, declared bounds, integrality, `c·x + offset` against the reported
 objective); a point that fails is reported `original_mismatch` and carries no
@@ -2760,7 +2721,7 @@ ratios cannot). `original_values(model)` on either adapter's result is the
 model's point as one value per file column. `.nl` propagation reads the linear
 rows (`linear_row` in `nl_to_model.cpp`: no nonlinear part or a lone constant
 `k`, as AMPL writes `n0` for every linear row, read with the sides moved by
-`-k`, #344).
+`-k`).
 
 ### JSONL Model Format
 
@@ -2790,7 +2751,7 @@ they are not the default (see the
 *not* part of the serialized model — `freeze()`, which `solve()` calls, appends
 it at runtime.
 
-### NL Model Format (#280-#291)
+### NL Model Format
 
 `read_nl(path)` / `parse_nl(text)` (`include/cbls/io_nl.h`, `src/io/nl_reader.cpp`)
 read AMPL `.nl` files, an original implementation of Gay's public spec: text
@@ -2802,7 +2763,7 @@ or two comparison rows from its `r` bound, the first objective with its sense.
 - **Skipped:** `d` (initial dual guess) segments; the search does not use them.
 - **Refused** with `std::runtime_error`: a malformed header (a block count
   outside `[0, n_vars]`, more discrete columns than variables, or block counts
-  no valid variable ordering produces, #291); a discrete-column placement that
+  no valid variable ordering produces); a discrete-column placement that
   does not match the declared count; out-of-range segment indices; a binary file
   in the other byte order; `S` suffixes (MINLPLib's are SOS declarations, and
   dropping them would solve a relaxation) and `F` imported functions.
@@ -2811,8 +2772,7 @@ or two comparison rows from its `r` bound, the first objective with its sense.
 
 `cbls_minlplib_nl_check` (`benchmarks/minlplib/nl_check.cpp`) models each file
 named without solving and prints one status per file;
-`benchmarks/instances/minlplib/status.py` runs it over the MINLPLib catalogue
-(#283).
+`benchmarks/instances/minlplib/status.py` runs it over the MINLPLib catalogue.
 
 ### SolveCallback
 
@@ -2998,5 +2958,6 @@ jump, and there is no batch-parallel evaluation of candidates.
 ## Reference
 
 Davies, T. O., Didier, F., Perron, L. *ViolationLS: Constraint-Based Local
-Search in CP-SAT.* CPAIOR 2024. (PDF in `docs/`.) Algorithm references
+Search in CP-SAT.* CPAIOR 2024. DOI
+[10.1007/978-3-031-60597-0_16](https://doi.org/10.1007/978-3-031-60597-0_16). Algorithm references
 throughout this document (Algorithms 1–6) refer to this paper.
