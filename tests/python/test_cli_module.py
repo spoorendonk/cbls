@@ -181,15 +181,18 @@ def test_lost_portfolio_workers_are_reported_as_the_cpp_cli_does() -> None:
     cores = os.cpu_count() or 1
     usable = cores
     if sys.platform == "linux":
-        usable = len(os.sched_getaffinity(0))
-    assert usable <= _default_workers(_run_cpp) <= cores
-    assert _default_workers(_run_python) == cores
+        usable = min(cores, len(os.sched_getaffinity(0)))
+    assert usable <= _workers(_run_cpp) <= cores
+    assert _workers(_run_python) == cores
+    for run in (_run_cpp, _run_python):
+        assert _workers(run) == _workers(run, "--threads", "0")
 
 
-def _default_workers(run: Callable[..., subprocess.CompletedProcess[str]]) -> int:
-    """The workers a run without --threads starts; one is not a portfolio, so prints no count."""
-    result = run(str(SIMPLE), "--quiet", "--time-limit", "0.000001")
-    assert result.returncode == 1 and "Error" not in result.stderr, result.stderr
+def _workers(run: Callable[..., subprocess.CompletedProcess[str]], *args: str) -> int:
+    """The workers a run starts; one is not a portfolio, so prints no count."""
+    result = run(str(SIMPLE), "--quiet", "--time-limit", "0.000001", *args)
+    # One thread may reach a feasible point inside the microsecond: exit 0.
+    assert result.returncode in (0, 1) and "Error" not in result.stderr, result.stderr
     lost = re.search(r"Warning: 0 of (\d+) portfolio workers completed", result.stderr)
     return int(lost.group(1)) if lost else 1
 
