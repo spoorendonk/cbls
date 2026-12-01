@@ -321,17 +321,17 @@ before the first tag.
 The site's figures are committed files in `docs/figures/`, each drawn by a script
 there that the docs build does not run. `make_method.py` draws the README's and
 landing page's method figure (the expression DAG and the search loop, checked
-against **Main Loop** in `dev/architecture.md`) and the favicon, from no solve:
-redraw them after a change to that loop's default path. `make_schedule.py` draws
-the UC-CHPED page's figure, the sidebar logo, and `schedule-card.png`, the
+against **Main Loop** in `dev/architecture.md`), the logo and the favicon (that
+DAG without its labels), from no solve: redraw them after a change to that loop's
+default path or that DAG. `make_schedule.py` draws
+the UC-CHPED page's figure and `schedule-card.png`, the
 1200×627 image of the Open Graph tags (`sphinxext-opengraph`) that gives a link
 to the site its preview card on LinkedIn and elsewhere, which render no SVG.
 `docs/figures/make_schedule.py` solves `ucp13` over 24 periods with the
 `cbls_uc_chped` runner (equality demand, single-threaded under an iteration
 cap, so one build on one platform redraws the same schedule), has
 `benchmarks/uc-chped/check_solutions.py` check it, and draws the stacked
-dispatch for the figure and the card; the logo is the valve-point
-term of the instance's largest unit, from its data alone. The docs build does
+dispatch for the figure and the card. The docs build does
 not run it. The committed files were drawn at engine commit `a4aa557a` on Linux
 x86-64. Redraw them after an engine change that moves that schedule, after the
 build fence, and update that commit here:

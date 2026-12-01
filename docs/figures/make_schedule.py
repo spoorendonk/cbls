@@ -1,4 +1,4 @@
-"""Draw the UC-CHPED page's figure, the logo and the link card from a real cbls solve.
+"""Draw the UC-CHPED page's figure and the link card from a real cbls solve.
 
 Run it from the repository root after the gate's build fence, which builds the
 `cbls_uc_chped` runner:
@@ -10,11 +10,9 @@ benchmarks/uc-chped/uc_model.h with the source's equality demand, has
 benchmarks/uc-chped/check_solutions.py check the solution against Pedroso et
 al.'s model, and writes, next to itself, `schedule-light.svg` and
 `schedule-dark.svg` (the UC-CHPED page's figure, one per Furo colour mode: each
-unit's hourly dispatch stacked, and the committed capacity), `logo-light.svg`
-and `logo-dark.svg` (the sidebar logo: the valve-point term of the instance's
-largest unit, the term CP-SAT cannot state), and `schedule-card.png` (the light
-figure on a white card: conf.py's Open Graph image). The docs build uses the
-committed files and never runs this script.
+unit's hourly dispatch stacked, and the committed capacity) and
+`schedule-card.png` (the light figure on a white card: conf.py's Open Graph
+image). The docs build uses the committed files and never runs this script.
 """
 
 import json
@@ -285,60 +283,11 @@ def dashed_segment(
         s = e + gap
 
 
-SAMPLES_PER_ARCH = 32
-# The logo's height over its width: four arches, each about as tall as it is
-# wide or less.
-LOGO_ASPECT = 0.3
-
-
-def valve_point(inst: dict[str, Any], unit: int, arches: int) -> list[Point]:
-    """The term |d sin(e (Pmin - P))| of `unit` over its first `arches` whole
-    arches, from Pmin: SAMPLES_PER_ARCH points each, so every cusp is a sample."""
-    d, e, pmin = inst["d"][unit], inst["e"][unit], inst["P_min"][unit]
-    span = arches * math.pi / e
-    samples = arches * SAMPLES_PER_ARCH
-    return [
-        (pmin + span * k / samples, abs(d * math.sin(e * (-span * k / samples))))
-        for k in range(samples + 1)
-    ]
-
-
-def draw_logo(curve: list[Point], color: str, width: float) -> str:
-    """The valve-point term as a line, its arches squat so that they read as a
-    rectified sine rather than letters."""
-    line = width / 40
-    pad = line
-    curve_height = (width - 2 * pad) * LOGO_ASPECT
-    height = curve_height + 2 * pad
-    base = (height + curve_height) / 2
-    xs = [p[0] for p in curve]
-    top = max(p[1] for p in curve)
-    scale_x = (width - 2 * pad) / (max(xs) - min(xs))
-    scale_y = curve_height / top
-    pts = " ".join(
-        f"{pad + (x - min(xs)) * scale_x:.2f},{base - y * scale_y:.2f}" for x, y in curve
-    )
-    body = [
-        f'<polyline points="{pts}" fill="none" stroke="{color}" stroke-width="{line:.2f}" '
-        'stroke-linejoin="miter" stroke-linecap="round"/>'
-    ]
-    return svg(width, height, "cbls", body)
-
-
-def largest_unit(inst: dict[str, Any]) -> int:
-    return max(range(int(inst["n_units"])), key=lambda u: inst["P_max"][u])
-
-
 def main() -> None:
     inst = json.loads((INSTANCES / f"{INSTANCE}.jsonl").read_text())
     sched = solve(inst)
     for mode, pal in (("light", LIGHT), ("dark", DARK)):
         (HERE / f"schedule-{mode}.svg").write_text(draw_figure(sched, pal))
-    unit = largest_unit(inst)
-    for mode, pal in (("light", LIGHT), ("dark", DARK)):
-        (HERE / f"logo-{mode}.svg").write_text(
-            draw_logo(valve_point(inst, unit, 4), pal.accent, 128.0)
-        )
     draw_card(sched, LIGHT).save(HERE / "schedule-card.png", optimize=True)
     known = inst["known_bounds"].get(str(PERIODS))
     vs_known = f" (Pedroso et al.'s bounds {known[0]:.0f}-{known[1]:.0f})" if known else ""

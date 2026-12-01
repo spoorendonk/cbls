@@ -1,4 +1,4 @@
-"""Draw the docs site's method figure and favicon (#478).
+"""Draw the docs site's method figure, logo and favicon (#478, #488).
 
 Run it from the repository root; it needs no build and no solve:
 
@@ -6,9 +6,11 @@ Run it from the repository root; it needs no build and no solve:
 
 It writes, next to itself, `method-light.svg` and `method-dark.svg` (the README's
 and the landing page's figure, one per colour mode: README's first model as an
-expression DAG, and the search loop of dev/architecture.md's Main Loop), and
-`favicon.svg` (a DAG of four nodes). The loop shows the default path and marks
-what a solve runs only when asked; update it when that path changes.
+expression DAG, and the search loop of dev/architecture.md's Main Loop),
+`logo-light.svg` and `logo-dark.svg` (the sidebar's logo: that DAG without its
+labels), and `favicon.svg` (five of its nodes). The loop shows
+the default path and marks what a solve runs only when asked; update it when
+that path changes.
 """
 
 from dataclasses import dataclass
@@ -23,8 +25,9 @@ HEIGHT = 440.0
 FONT = "font-family='system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif'"
 TITLE = "cbls: a model as an expression DAG, and the search loop over it"
 
-# A browser tab may be light or dark: an amber between the two modes'.
-FAVICON_ACCENT = "#d97706"
+# What the cone leaves out, per colour mode.
+MUTED_LIGHT = "#6b7280"
+MUTED_DARK = "#9ca3af"
 
 Point = tuple[float, float]
 
@@ -67,6 +70,32 @@ EDGES = (
     ("s", "geq"),
 )
 NODE_HALF_HEIGHT = 14.0
+
+
+@dataclass(frozen=True)
+class Mark:
+    """The DAG above without its labels, `nodes` of it, in a canvas of `size`.
+
+    `levelled` spaces NODES' levels evenly and spreads each level's nodes across
+    the width in their order, a node alone keeping its x, so that a small canvas
+    keeps them apart.
+    """
+
+    nodes: tuple[str, ...]
+    size: Point
+    radius: float
+    stroke: float
+    levelled: bool
+
+
+# The logo, at its own size in Furo's sidebar: all of NODES.
+LOGO = Mark(tuple(NODES), (82.0, 96.0), 6.0, 2.6, levelled=False)
+# The favicon: s · sin(y) with s = x + y, the fewest nodes that keep y shared;
+# all nine merge at 16 px. Strokes of 2.5 px and nodes of 5 px at 16 px. A browser
+# tab may be light or dark: an amber and a grey between the two modes'.
+FAVICON = Mark(("x", "y", "sin", "s", "prod"), (64.0, 64.0), 10.0, 10.0, levelled=True)
+FAVICON_ACCENT = "#d97706"
+FAVICON_MUTED = "#8b919c"
 
 # The loop's steps: a title and a note. The polish, dashed, is off unless asked for;
 # the kick's note says the same of its LNS. A note stays under ~250 px at 11.5 px
@@ -185,29 +214,82 @@ def loop_panel(pal: Palette, muted: str) -> list[str]:
     return body
 
 
-def draw_favicon(color: str) -> str:
-    """A diamond DAG: one variable, two nodes that share it, one root.
+def mark_edges(nodes: tuple[str, ...]) -> list[tuple[str, str]]:
+    """EDGES between `nodes`, a path through the nodes left out as one edge."""
+    out = []
+    for src in nodes:
+        stack, seen = [src], {src}
+        while stack:
+            at = stack.pop()
+            for a, b in EDGES:
+                if a != at or b in seen:
+                    continue
+                seen.add(b)
+                if b in nodes:
+                    out.append((src, b))
+                else:
+                    stack.append(b)
+    return out
 
-    Strokes of 2.5 px and nodes of 5 px at 16 px keep the tab icon legible.
-    """
-    top, left, right, bottom = (32.0, 11.0), (11.0, 32.0), (53.0, 32.0), (32.0, 53.0)
+
+def mark_layout(mark: Mark) -> dict[str, Point]:
+    """Each of the mark's nodes in the unit square, y down: where NODES has it,
+    or, `levelled`, its level's place."""
+    nodes = {n: NODES[n] for n in mark.nodes}
+    xs = [v.x for v in nodes.values()]
+    ys = [v.y for v in nodes.values()]
+
+    def unit(c: float, cs: list[float]) -> float:
+        return (c - min(cs)) / (max(cs) - min(cs))
+
+    if not mark.levelled:
+        return {n: (unit(v.x, xs), unit(v.y, ys)) for n, v in nodes.items()}
+    levels = sorted(set(ys))
+    out = {}
+    for n, v in nodes.items():
+        level = [k for _, k in sorted((u.x, k) for k, u in nodes.items() if u.y == v.y)]
+        x = unit(v.x, xs) if len(level) == 1 else level.index(n) / (len(level) - 1)
+        out[n] = (x, levels.index(v.y) / (len(levels) - 1))
+    return out
+
+
+def draw_mark(mark: Mark, hot: str, cold: str) -> str:
+    """The mark's nodes laid out by mark_layout in its canvas: dots, the rows
+    squares, the cone in `hot` and the rest in `cold`."""
+    width, height = mark.size
+    pad = mark.radius
+    at = {
+        n: (pad + x * (width - 2 * pad), pad + y * (height - 2 * pad))
+        for n, (x, y) in mark_layout(mark).items()
+    }
+    # The cone's edges, as on dag_panel: both ends re-evaluated. Drawn last, so
+    # that they cross over the others.
+    edges = [(a, b, NODES[a].cone and NODES[b].cone) for a, b in mark_edges(mark.nodes)]
     body = [
-        f'<line x1="{a[0]:g}" y1="{a[1]:g}" x2="{b[0]:g}" y2="{b[1]:g}" stroke="{color}" '
-        'stroke-width="10" stroke-linecap="round"/>'
-        for a, b in ((bottom, left), (bottom, right), (left, top), (right, top))
+        f'<line x1="{at[a][0]:.1f}" y1="{at[a][1]:.1f}" x2="{at[b][0]:.1f}" '
+        f'y2="{at[b][1]:.1f}" stroke="{hot if hot_edge else cold}" '
+        f'stroke-width="{mark.stroke:g}" stroke-linecap="round"/>'
+        for a, b, hot_edge in sorted(edges, key=lambda e: e[2])
     ]
-    body += [
-        f'<circle cx="{x:g}" cy="{y:g}" r="10.5" fill="{color}"/>'
-        for x, y in (top, left, right, bottom)
-    ]
-    return svg(64, 64, "cbls", body)
+    r = mark.radius
+    for n, (x, y) in at.items():
+        fill = hot if NODES[n].cone else cold
+        if NODES[n].row:
+            body.append(
+                f'<rect x="{x - r:.1f}" y="{y - r:.1f}" width="{2 * r:g}" height="{2 * r:g}" '
+                f'rx="{r / 4:g}" fill="{fill}"/>'
+            )
+        else:
+            body.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:g}" fill="{fill}"/>')
+    return svg(width, height, "cbls", body)
 
 
 def main() -> None:
-    for mode, pal, muted in (("light", LIGHT, "#6b7280"), ("dark", DARK, "#9ca3af")):
+    for mode, pal, muted in (("light", LIGHT, MUTED_LIGHT), ("dark", DARK, MUTED_DARK)):
         body = dag_panel(pal, muted) + loop_panel(pal, muted)
         (HERE / f"method-{mode}.svg").write_text(svg(WIDTH, HEIGHT, TITLE, body))
-    (HERE / "favicon.svg").write_text(draw_favicon(FAVICON_ACCENT))
+        (HERE / f"logo-{mode}.svg").write_text(draw_mark(LOGO, pal.accent, muted))
+    (HERE / "favicon.svg").write_text(draw_mark(FAVICON, FAVICON_ACCENT, FAVICON_MUTED))
 
 
 if __name__ == "__main__":
