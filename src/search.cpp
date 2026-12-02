@@ -231,14 +231,15 @@ constexpr int kUnproductiveArmDivisor = 20;
 //    is the only improvement and is reachable, which a relative step hid (#211).
 //  - Otherwise `obj - rel_step * (|obj| + 1)`: the step is both the resolution
 //    (a smaller improvement is never asked for) and the pace (FJ's Newton move
-//    lands on the bound; eg_all_s takes 15,892 steps from 1e9 to 14.4, see
-//    dev/benchmarks.md). So it adapts (#241): starts at
-//    kObjStepMax, a full-period stall divides it by kObjStepShrink down to
-//    kObjStepMin, each recorded incumbent multiplies it by kObjStepGrow back up
-//    to kObjStepMax (twice when the hook improves FJ's point; also on a best
-//    behind a peer's, unmeasured). Held-out A/B (10 s, 3 seeds, 50 instances):
-//    better than fixed 1e-3 on 2 beyond noise, worse on none; fixed 1e-4 and
-//    1e-6 were worse on 10 and 16, their descents stalling.
+//    lands on the bound; at a fixed 1e-3, eg_all_s took 15,892 steps from 1e9
+//    to 14.4: `git show 51dc0871^:benchmarks/instances/minlplib/README.md`).
+//    So it adapts (#241): starts at kObjStepMax, a full-period stall divides it
+//    by kObjStepShrink down to kObjStepMin, each recorded incumbent multiplies
+//    it by kObjStepGrow back up to kObjStepMax (twice when the hook improves
+//    FJ's point; also on a best behind a peer's, unmeasured). Held-out A/B
+//    (10 s, 3 seeds, 50 instances): better than fixed 1e-3 on 2 beyond noise,
+//    worse on none; fixed 1e-4 and 1e-6 were worse on 10 and 16, their
+//    descents stalling.
 double objective_bound_below(double obj, bool integral, double rel_step) {
     if (integral) {
         // nextafter keeps the bound strictly below obj past 2^53, where obj - 1

@@ -356,8 +356,7 @@ CHPED_40UNIT = {
     ],
     # Units 19-20 are 550 MW (#193). Source: Pedroso's GPL `ucp_data.py`,
     # http://www.dcc.fc.up.pt/~jpp/code/valve/ (sha256 3d5b8f07..., pinned in
-    # #148, #193), whose `eld40()` and `ucp40()`
-    # both give 550.
+    # dev/benchmarks.md, UC-CHPED), whose `eld40()` and `ucp40()` both give 550.
     "P_max": [
         114.0,
         114.0,

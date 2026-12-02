@@ -194,7 +194,7 @@ def test_setcover_refuses_a_structural_flag_read_by_nothing(args: list[str]) -> 
 
 # The uc-chped runner writes a published table; its guards judge which file
 # `--out` names, not whether it was given, so `--out <the published table>`
-# spelled out (the README's form) is refused too. Pre-fix, a shortened run that
+# spelled out (dev/benchmarks.md's publish command) is refused too. Pre-fix, a shortened run that
 # way rewrote the table and dropped the unrun instances' reference rows, exit 0.
 UC_CHPED_BINARY = Path(__file__).resolve().parents[2] / "build" / "cbls_uc_chped"
 
@@ -232,7 +232,7 @@ def test_uc_chped_refuses_a_partial_run_onto_the_published_table(
     published = inst_dir / "comparison.csv"
     before = published.read_bytes()
 
-    # --out spelled out, which is the shape the README documents.
+    # --out spelled out, the shape of dev/benchmarks.md's publish command.
     result = subprocess.run(
         [str(UC_CHPED_BINARY), str(inst_dir), *flag_args, "--out", str(published)],
         capture_output=True,

@@ -1123,8 +1123,7 @@ TEST_CASE("MINLPLib ex4_1_8 solves within a loose gap of its published bound",
 //
 // On the iteration-bounded path so it is bit-deterministic and runs in seconds;
 // the issue's wall-clock criterion (feasible within 60s at seed 42) is recorded
-// in dev/benchmarks.md instead, since a wall clock cannot
-// be asserted on reproducibly.
+// on #102 instead, since a wall clock cannot be asserted on reproducibly.
 //
 // Shown red before the fix, per CLAUDE.md, rather than argued: a `git archive`
 // of the branch with ONLY the four production files (src/feasibility_jump.cpp,

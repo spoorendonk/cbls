@@ -1462,7 +1462,7 @@ def main() -> int:
     close_run_record(results_dir, record)
     report_defects(results_dir, rejected, unchecked, lost)
     # Score beside the results, not into the instance directory: both
-    # comparison.csv and smoke_comparison.csv there are committed, README-cited
+    # comparison.csv and smoke_comparison.csv there are committed, published
     # artifacts, and following a printed command must not be able to overwrite one
     # with a half-finished run (issue #103).
     out_name = (

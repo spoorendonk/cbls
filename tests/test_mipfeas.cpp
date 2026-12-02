@@ -220,8 +220,8 @@ double proven_optimum(const std::string& name) {
 // benchmarks/instances/mipfeas/.gitignore says so), so the in-suite solve runs
 // on the ~180 KB vendored MIPLIB subset in benchmarks/instances/miplib-fj/ —
 // same MIPLIB 2017 instances, same proven optima, and present in a fresh clone
-// with no network. That directory's README is headed "Retired"; the data is
-// explicitly kept, and this test is now one of its dependents.
+// with no network. That benchmark is retired (dev/benchmarks.md, MIPLIB-FJ);
+// the data is explicitly kept, and this test is now one of its dependents.
 //
 // `pk1` is the instance picked: 86 columns over 45 rows, 55 of them integer
 // (x2-x56) and 31 continuous, with the objective a single continuous column

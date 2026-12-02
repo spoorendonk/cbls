@@ -86,7 +86,7 @@ A one-screen map of the pipeline, its files, the extension points, build targets
 6. **Inner solver** (`src/inner_solver.cpp`) — `FloatIntensifyHook`: coordinate descent over floats (Newton on violated rows, line search on the objective), run on each new feasible solution. Opt-in: `NlpPolishHook` (`src/nlp_polish.cpp`), a projected-gradient polish on the active rows plus infeasible-point restoration ([Opt-in NLP polish](#opt-in-nlp-polish)).
 7. **LNS** (`src/lns.cpp`) — every N-th diversification kick: SISR ruin-and-recreate on each `ListPartition`, destroy 30% and repair by FJ elsewhere; accepted on a lexicographic (real violation, objective) key.
 8. **Violation & penalty** (`src/violation.cpp`) — `total_violation = Σ W[c]·max(0, viol_c)`; `weighted_violation_delta` is the no-commit counterfactual δ_G; `augmented_objective()` is the inner solver's descent metric.
-9. **Parallel search** (`src/pool.cpp`) — `SolutionPool` + `ParallelSearch`, a cooperative portfolio that shares incumbents and the objective bound. Workers share the frozen model's immutable structure and copy only what a search writes. Nondeterministic; `--threads 1` is the reproducible run. See [Solution Pool & Parallel Search](#solution-pool--parallel-search); the benchmark driver's CPU policy is in [`benchmarks.md`](benchmarks.md#mipfeas).
+9. **Parallel search** (`src/pool.cpp`) — `SolutionPool` + `ParallelSearch`, a cooperative portfolio that shares incumbents and the objective bound. Workers share the frozen model's immutable structure and copy only what a search writes. Nondeterministic; `--threads 1` is the reproducible run. See [Solution Pool & Parallel Search](#solution-pool--parallel-search); the MIPfeas driver's one-job-at-a-time rule is in [`benchmarks.md`](benchmarks.md#mipfeas), its `--cpuset` rules in `run_benchmark.py --help`.
 10. **I/O** (`src/io.cpp`, `src/io/`) — JSONL `.cbls` format; the MPS reader (`mps_reader.cpp` + `mps_to_model.cpp`, gzip, optional bzip2), the AMPL `.nl` reader (`nl_reader.cpp` + `nl_to_model.cpp`) and the MIPLIB `.solu` reader (`solu_reader.cpp`). CLI in `src/cli.cpp`. Load-time reduction for the adapters: implied bounds (`src/bound_propagation.cpp`); see [Implied variable bounds](#implied-variable-bounds). Its search-time, undoable form is `src/domain_propagation.cpp` ([Search-time propagation](#search-time-propagation)), with opt-in HC4 revision of nonlinear monotone rows in `src/dag_propagation.cpp`, which the fix-propagate-repair dive (`src/fpr.cpp`) fixes over ([Fix-propagate-repair](#fix-propagate-repair)). There is no presolve ([Presolve](#presolve)).
 
 ### Key extension points
@@ -988,7 +988,7 @@ gains nothing from propagation beyond the load-time implied domains
 variables are held fixed for a while is the Novelty compound-move stack, and
 propagating each leg there over the linear rows (later legs drawing inside the
 narrowed box) did not separate from the plain search on the MIPfeas tuning set (pooled PI ratio
-1.142, #120) and the MINLPLib dev sample
+1.142, #331) and the MINLPLib dev sample
 (GM(gap+1) ratio 1.052): both inside the noise floor. So neither propagates; the
 propagator serves fix-propagate-repair (the FPR batch and LNS's FPR repair)
 only ([Search-time propagation](#search-time-propagation)).
@@ -2713,7 +2713,7 @@ built from the file as written. Measured against the plain build, a linear
 presolve with postsolve (fixed columns, singleton and redundant rows,
 coefficient tightening, doubleton aggregation) did not separate: on the MIPfeas
 tuning set its pooled PI ratio was 0.934, inside the 1.30 noise floor
-(#120), and on the MINLPLib dev sample it
+(#331), and on the MINLPLib dev sample it
 solved one instance fewer at one seed (23 against 24 of 25), with a GM(gap+1)
 ratio of 1.025, inside the noise floor.
 

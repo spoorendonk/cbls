@@ -529,8 +529,8 @@ def score_instance(
     # A result produced under a different budget cannot be scored against this one:
     # holding its last incumbent over a longer budget silently improves its Primal
     # Integral. Reachable by ordinary use — the driver resumes on file existence and
-    # defaults to one results directory whatever the budget, so the README's own
-    # smoke-then-full sequence would otherwise fold 60s results into a 600s table.
+    # defaults to one results directory whatever the budget, so a smoke-then-full
+    # sequence would otherwise fold 60s results into a 600s table.
     recorded = result.get("budget_seconds")
     if isinstance(recorded, (int, float)) and abs(float(recorded) - budget) > 1e-9:
         raise ValueError(

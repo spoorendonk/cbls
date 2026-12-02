@@ -541,7 +541,7 @@ def test_report_only_scores_a_torn_file_without_repairing_the_live_one(tmp_path:
     """Killed mid-append is the normal state of a ten-hour campaign, and
     --report-only is the only read-only way to look at what it produced.
 
-    The README invites watching a running campaign from a second terminal. The
+    --report-only invites watching a running campaign from a second terminal. The
     row that looks torn from there is very often one the running driver has
     already fsynced and already struck off its in-memory resume set, so
     repairing the live file would delete that run from the record permanently.

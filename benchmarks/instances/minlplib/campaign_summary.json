@@ -13,7 +13,7 @@
     "observed_median_cbls_wall_seconds": 60.0,
     "scip_configuration": "SCIP 10.0.2 / PySCIPOpt 6.2.1 / 60s / seed 0",
     "scip_budget_seconds": 60.0,
-    "scip_machine": "not in scip_baseline.csv (the README's SCIP 'Hardware' note names one)",
+    "scip_machine": "not in scip_baseline.csv (the 50-roster's SCIP run used one core of an AMD Ryzen 5 5600H, 12 logical cores, Linux 7.0)",
     "warnings": [],
     "run_record": "comparison.run.json"
   },
@@ -1357,10 +1357,10 @@
     }
   ],
   "not_regenerated": [
-    "#107's BEFORE column itself: a pre-#107 table that is not committed, held as the FREE_VARIABLES_BEFORE_* / NO_FREE_VARIABLES_BEFORE_* constants (the differences from the generated column are rendered), and #107's own AFTER figures, which were the previous published table's (21086c2+107).",
-    "Per-seed and multi-commit measurements (nvs01's eight seeds, the #102 probe, the portfolio A/B, the replication spreads quoted in Results, the st_e40/nvs01 re-checks): separate campaigns, not the committed tables.",
-    "The across-seed spread, the per-instance median/range table and the LNS repair summary in Results: transcribed from the driver's across-seed summary (campaign_report.py --seeds) and comparison_seeds.csv, which no README block renders; and the previous table's cells beside them, read from git history.",
-    "The ex6_2_6 'stale catalogue row' note under SCIP baseline: a prose reading of one scip_baseline.csv row, not an aggregate.",
+    "#107's BEFORE column: a pre-#107 table that is not committed (within 10% of BKS: 1 of 12 with a free variable, maxmin; 20 of 27 without), and #107's own AFTER figures, which were the previous published table's (21086c2+107).",
+    "Per-seed and multi-commit measurements (nvs01's eight seeds, the #102 probe, the portfolio A/B, the replication spreads, the st_e40/nvs01 re-checks): separate campaigns, not the committed tables.",
+    "The across-seed spread, the per-instance median/range table and the LNS repair summary: printed by campaign_report.py --seeds from comparison_seeds.csv, not part of this summary; and the previous table's cells beside them, read from git history.",
+    "The ex6_2_6 'stale catalogue row' note: a prose reading of one scip_baseline.csv row, not an aggregate.",
     "SCIP's CPU/wall ratio (~1.0), its clock type and its version string as quoted in prose: measured or read from SCIP, not from the tables' aggregates.",
     "Machine descriptions of runs with no run record (the SCIP run's hardware).",
     "Published bounds quoted in prose (e.g. st_e40's BKS): reference values from bounds.csv, not run-derived.",

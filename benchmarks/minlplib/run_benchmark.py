@@ -39,8 +39,7 @@ Why one instance at a time rather than one whole-roster command:
 * **Faithful.** The runner seeds each solve from `--seed` directly
   (`cbls::solve(model, time_limit, seed, ...)`), so a per-instance process sees
   exactly the state a whole-roster process would. The budget is wall-clock
-  either way, the dominant source of run-to-run spread; see the README's
-  "Results".
+  either way, the dominant source of run-to-run spread (#123).
 
 Guards, because this file's output is published:
 
@@ -161,7 +160,8 @@ DEFAULT_BUILD_DIR = REPO_ROOT / "build"
 REFERENCE_SOLVE = Path(__file__).resolve().parent / "reference_solve.py"
 
 #: Seconds per instance. The runner's own documented default (issue #88), argued
-#: from the committed anytime trace in the benchmark README ("Why 60s").
+#: from the committed anytime trace ("Why 60s" in
+#: `git show 51dc0871^:benchmarks/instances/minlplib/README.md`).
 DEFAULT_TIME_LIMIT = 60.0
 
 #: Seed of the published run: the PRE-REGISTERED seed (#141), so a re-run differs
@@ -502,7 +502,8 @@ def _whole_roster_error(args: argparse.Namespace, published_out: Path) -> str | 
         return None
     # Publishing comparison.csv without the published trace (--no-trace, or a
     # scratch --trace-out) leaves anytime_trace.csv at the previous engine, and
-    # the README's post-run step recomputes its budget table from that trace.
+    # the post-run summary (dev/benchmarks.md, MINLPLib) derives its anytime
+    # figures from that trace.
     if (not args.trace or args.trace_out is not None) and (
         args.out is None or args.out.resolve() == published_out.resolve()
     ):
@@ -603,8 +604,8 @@ def run_commit_sha(inst_dir: Path, repo_root: Path = REPO_ROOT) -> str:
     seed 2 would refuse that tree, and committing between seeds would split the
     campaign across two SHAs, which the seed summary drops (#123). Only
     `published_paths(inst_dir)` is ignored: a modified instance-directory input
-    (`analysis_notes.csv` changes every later row's note), README or source file
-    still marks the tree dirty.
+    (`analysis_notes.csv` changes every later row's note), summary, doc or
+    source file still marks the tree dirty.
     """
     return commit_sha(repo_root, ignore=published_paths(inst_dir))
 
@@ -1123,8 +1124,8 @@ def publish_seed_record(seeds_out: Path, record: RunRecord) -> None:
 def summarize(out: Path, bounds_csv: Path) -> str:
     """The written table's tally, under `campaign_report`'s aggregate definitions.
 
-    No definitions of its own, so this and the README's tally share one
-    denominator (#142): `campaign_report.summarize_results` applies
+    No definitions of its own, so this and `campaign_summary.json`'s tally share
+    one denominator (#142): `campaign_report.summarize_results` applies
     `campaign_report.AGGREGATION_RULE` (documented failures count in the roster
     counts, out of the quality aggregates), printed beside the numbers. The full
     report, anytime scores and SCIP head-to-head included, is `campaign_report.py`.

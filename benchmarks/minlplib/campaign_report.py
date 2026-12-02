@@ -15,9 +15,9 @@ It solves nothing. Usage, from the repository root:
     .venv/bin/python3 benchmarks/minlplib/campaign_report.py --budget 60 --seed 1 \\
         [--machine "..."] [--json summary.json]
 
-Without `--json` the summary JSON goes to stdout. The README blocks it once
-wrote went with the benchmark READMEs (#497); `campaign_summary.json` is the
-committed summary. `--budget` is
+Without `--json` the summary JSON goes to stdout. `campaign_summary.json` is the
+committed summary; `--json` refuses to write it (exit 2) while a documented
+failure is feasible or the report has a provenance warning (#497). `--budget` is
 required unless `comparison.run.json` records it (#141; the committed table
 predates the record): it is the horizon the anytime
 score integrates over, and the output says it was supplied rather than read. It
@@ -172,8 +172,9 @@ BUDGET_EVIDENCE_TOLERANCE = 0.05
 NOT_RECORDED = "not recorded"
 
 #: The committed machine-readable summary of the published campaign, beside the
-#: tables it summarises. `--json` writes it.
+#: tables it summarises. `--json` writes it, guarded by `summary_write_refusal`.
 SUMMARY_JSON_NAME = "campaign_summary.json"
+PUBLISHED_SUMMARY = DEFAULT_INST_DIR / SUMMARY_JSON_NAME
 
 
 def verdict_of(note: str) -> str:
@@ -1127,21 +1128,6 @@ def head_to_head(
     )
 
 
-#: #107's BEFORE column, from the pre-#107 run, which is not committed: the
-#: within-10% count of each group and the free-variable instances it named. Fixed
-#: constants (the run cannot be regenerated); the retired README's AFTER - BEFORE
-#: sentences are rendered from these and the generated AFTER column.
-FREE_VARIABLES_BEFORE_WITHIN_10PCT = 1
-NO_FREE_VARIABLES_BEFORE_WITHIN_10PCT = 20
-#: The eligible counts that BEFORE column was over, as #107's own table states
-#: them (README at `99146d7`: 12 with a free variable, 27 without). Kept so a
-#: later table whose eligible count moved is compared as "k of n -> k' of n'",
-#: never by subtracting a count from a different denominator.
-FREE_VARIABLES_BEFORE_ELIGIBLE = 12
-NO_FREE_VARIABLES_BEFORE_ELIGIBLE = 27
-FREE_VARIABLES_BEFORE_WITHIN_10PCT_INSTANCES: tuple[str, ...] = ("maxmin",)
-
-
 @dataclass
 class FreeVariableSplit:
     """#107's table, AFTER column only: within 10% of BKS by free-variable group.
@@ -1697,23 +1683,22 @@ class CampaignReport:
     not_regenerated: list[str]
 
 
-#: Numbers the retired README (#497) stated that this report deliberately does NOT regenerate,
-#: and why. Printed in every output so a reader can tell "not derived" from
-#: "derived and agreeing".
+#: Numbers quoted about this campaign (#107, #123, #497) that this report
+#: deliberately does NOT regenerate, and why. Printed in every output so a reader
+#: can tell "not derived" from "derived and agreeing".
 NOT_REGENERATED: tuple[str, ...] = (
-    "#107's BEFORE column itself: a pre-#107 table that is not committed, held as "
-    "the FREE_VARIABLES_BEFORE_* / NO_FREE_VARIABLES_BEFORE_* constants (the "
-    "differences from the generated column are rendered), and #107's own AFTER "
-    "figures, which were the previous published table's (21086c2+107).",
+    "#107's BEFORE column: a pre-#107 table that is not committed (within 10% of "
+    "BKS: 1 of 12 with a free variable, maxmin; 20 of 27 without), and #107's own "
+    "AFTER figures, which were the previous published table's (21086c2+107).",
     "Per-seed and multi-commit measurements (nvs01's eight seeds, the #102 probe, the "
-    "portfolio A/B, the replication spreads quoted in Results, the st_e40/nvs01 "
-    "re-checks): separate campaigns, not the committed tables.",
+    "portfolio A/B, the replication spreads, the st_e40/nvs01 re-checks): separate "
+    "campaigns, not the committed tables.",
     "The across-seed spread, the per-instance median/range table and the LNS "
-    "repair summary in Results: transcribed from the driver's across-seed summary "
-    "(campaign_report.py --seeds) and comparison_seeds.csv, which no README block "
-    "renders; and the previous table's cells beside them, read from git history.",
-    "The ex6_2_6 'stale catalogue row' note under SCIP baseline: a prose reading of "
-    "one scip_baseline.csv row, not an aggregate.",
+    "repair summary: printed by campaign_report.py --seeds from "
+    "comparison_seeds.csv, not part of this summary; and the previous table's "
+    "cells beside them, read from git history.",
+    "The ex6_2_6 'stale catalogue row' note: a prose reading of one "
+    "scip_baseline.csv row, not an aggregate.",
     "SCIP's CPU/wall ratio (~1.0), its clock type and its version string as quoted "
     "in prose: measured or read from SCIP, not from the tables' aggregates.",
     "Machine descriptions of runs with no run record (the SCIP run's hardware).",
@@ -1817,7 +1802,7 @@ def _stated(
     if list(commit_shas) != [record.commit]:
         # Refused, not warned: the record would otherwise supply the budget (the
         # anytime horizon), the seed and the machine of ANOTHER run, and
-        # `--write-readme` would publish them as read. A kill between the
+        # `--json` would publish them as read. A kill between the
         # driver's table and record writes leaves exactly this.
         raise ValueError(
             f"{name} is for commit {record.commit} but the table's rows name "
@@ -1902,7 +1887,8 @@ def build_report(
         observed_median_cbls_wall_seconds=cbls_median,
         scip_configuration=scip_configuration,
         scip_budget_seconds=scip_budget,
-        scip_machine="not in scip_baseline.csv (the README's SCIP 'Hardware' note names one)",
+        scip_machine="not in scip_baseline.csv (the 50-roster's SCIP run used one core of "
+        "an AMD Ryzen 5 5600H, 12 logical cores, Linux 7.0)",
         warnings=stated.warnings + _budget_warnings(budget, cbls_median, scip_budget),
         run_record=stated.run_record,
     )
@@ -1972,6 +1958,25 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help=f"print the multi-seed summary of {SEEDS_TABLE_NAME} instead (#141)",
     )
     return parser.parse_args(argv)
+
+
+def summary_write_refusal(report: CampaignReport) -> str | None:
+    """Why the published summary may not be rewritten from this report, or None.
+
+    A documented failure that came back feasible is a result to check (#110,
+    #116), not a table refresh; a provenance warning (a stated --budget/--seed
+    the run record or the tables contradict) would publish aggregates over the
+    wrong horizon. Both are refused, not warned about (#497).
+    """
+    feasible = report.results.counts.documented_failures_feasible
+    if feasible:
+        return (
+            f"documented failure(s) {', '.join(feasible)} came back FEASIBLE; check "
+            "#110/#116 before publishing anything about them"
+        )
+    if report.provenance.warnings:
+        return "; ".join(report.provenance.warnings)
+    return None
 
 
 def _print_warnings(report: CampaignReport) -> None:
@@ -2092,6 +2097,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     _print_warnings(report)
     if args.json is not None:
+        if args.json.resolve() == PUBLISHED_SUMMARY.resolve():
+            refusal = summary_write_refusal(report)
+            if refusal:
+                print(f"refusing to write {args.json}: {refusal}", file=sys.stderr)
+                return 2
         args.json.write_text(to_json(report))
     else:
         sys.stdout.write(to_json(report))

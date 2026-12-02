@@ -56,7 +56,7 @@ struct Options {
     uint64_t first_seed = 42;
     double struct_prob = -1.0;  // the default, engine auto; a typed value is in [0, 1]
     // Structural-selection arm (#165). Default is the engine's, so an
-    // unflagged run is the configuration the README reports.
+    // unflagged run is the configuration dev/benchmarks.md (Set covering) reports.
     cbls::StructuralSelection selection = cbls::StructuralSelection::FirstImprovingSample;
     // 0 = leave SearchConfig's own default alone. Inert under the default
     // selection, which scores exactly one sample.

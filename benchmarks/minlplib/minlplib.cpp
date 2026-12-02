@@ -586,8 +586,8 @@ const char* bound_type_name(cbls::NlBoundType t) {
 // Signed gap in percent, POSITIVE meaning "worse than the reference" in either
 // objective sense (unflipped, a maximize row's 64% miss reads as a 64% gain).
 // When |ref| < 1e-12 it returns an ABSOLUTE residual, not a percent; the CSV does
-// not mark these, so consumers must not bucket them as percentages and the
-// README lists them (mathopt1, prob09, least).
+// not mark these, so consumers must not bucket them as percentages (on the
+// 50-roster: ex14_2_5, ex14_2_4, mathopt1, prob09, least).
 double safe_gap(double obj, double ref, bool maximizing) {
     if (std::isnan(obj) || std::isnan(ref)) {
         return std::numeric_limits<double>::quiet_NaN();

@@ -1562,7 +1562,7 @@ def test_summary_counts_elec_in_the_roster_and_out_of_the_quality_aggregates(
 
 
 def test_summary_warns_when_a_documented_failure_comes_back_feasible(tmp_path: Path) -> None:
-    """README: a feasible `elec` row is a result to check, not a table refresh."""
+    """A feasible `elec` row is a result to check, not a table refresh (#87, #110)."""
     excluded = f"{CLAIM_EXCLUDED[0]},1,1,1,0,0,60,true,matches-bks,abc1234,0,0"
     out, bounds = _summary_inputs(tmp_path, excluded)
     text = summarize(out, bounds)
@@ -1944,7 +1944,7 @@ def _checkout(tmp_path: Path) -> tuple[Path, str]:
 
 
 def _publish_seed_1(tmp_path: Path, inst: Path, monkeypatch: pytest.MonkeyPatch) -> str:
-    """Seed 1's publish, as the README's seed loop leaves the checkout; returns its SHA.
+    """Seed 1's publish, as the seed loop (dev/benchmarks.md) leaves the checkout; returns its SHA.
 
     Through `execute` with the fake runner; the merge's rewrite of
     `comparison_all.csv` is stood in for by hand.
@@ -1973,7 +1973,7 @@ def _seed_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *extra: str) -> int
 def test_seed_2_runs_at_seed_1s_sha_over_the_tables_seed_1_published(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The README's `for SEED in 1 2 3` loop, refused at seed 2 while running #123's campaign.
+    """dev/benchmarks.md's `for SEED in 1 2 3` loop, refused at seed 2 in #123's campaign.
 
     Seed 1's publish modifies three tracked tables, the driver's own output rather than the
     code that ran, so seed 2 sees the same plain SHA; committing between seeds would split

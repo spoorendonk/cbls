@@ -82,8 +82,8 @@ def safe_gap(obj: float, ref: float, maximizing: bool) -> float:
 
     Numerically identical port of `safe_gap` in `benchmarks/minlplib/minlplib.cpp`,
     so SCIP and CBLS rows compare. When ``|ref| < 1e-12`` the result is an
-    ABSOLUTE residual: a percentage against zero is meaningless. The roster's
-    five such instances are listed in the instances README.
+    ABSOLUTE residual: a percentage against zero is meaningless. The 50-roster
+    has five such instances: ex14_2_5, ex14_2_4, mathopt1, least and prob09.
     """
     if math.isnan(obj) or math.isnan(ref):
         return math.nan

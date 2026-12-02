@@ -78,7 +78,8 @@ def test_safe_gap_is_negative_when_better_than_the_reference() -> None:
 
 
 def test_safe_gap_against_a_zero_reference_is_an_absolute_residual() -> None:
-    # Documented in the README: five roster instances have |BKS| < 1e-12, and a
+    # dev/benchmarks.md (MINLPLib, scoring conventions); five 50-roster instances
+    # have |BKS| < 1e-12 (`reference_solve.safe_gap` names them), and a
     # percentage against zero is meaningless, so the column holds a raw
     # difference. Consumers must not bucket those rows as percentages.
     assert safe_gap(0.25, 0.0, maximizing=False) == pytest.approx(0.25)

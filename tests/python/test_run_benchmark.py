@@ -407,10 +407,10 @@ def _driver_args(**overrides: object) -> argparse.Namespace:
     [
         # Both are deliberate departures from the engine defaults, so the driver has
         # to state them: a run that silently inherited either would not be the run
-        # the README describes. Propagation is the engine default, so the driver
-        # says nothing about it. The thread count is always stated, 1 included: a
-        # benchmark row records the concurrency it ran at, and the runner's own
-        # default is not a record of anything.
+        # dev/benchmarks.md (MIPfeas, Conventions) describes. Propagation is the
+        # engine default, so the driver says nothing about it. The thread count is
+        # always stated, 1 included: a benchmark row records the concurrency it ran
+        # at, and the runner's own default is not a record of anything.
         (
             "cbls",
             {},

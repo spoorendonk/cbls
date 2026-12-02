@@ -292,6 +292,48 @@ committed tables into `campaign_summary.json`, which
 only the cbls rows, never `published-bks` or `scip`, and carries one
 `commit_sha`.
 
+**After a 50-roster run.** A campaign is one seed per invocation, three at
+least, all at one commit with nothing committed between them:
+
+```bash
+for SEED in 1 2 3; do
+    .venv/bin/python3 benchmarks/minlplib/run_benchmark.py --seed "$SEED" || break
+done
+```
+
+The dirty-tree refusal ignores only the driver's own tables and run records,
+so steps 3-5 come after the last seed.
+
+1. `git diff benchmarks/instances/minlplib/` changes only `comparison.csv`,
+   `anytime_trace.csv`, the `cbls` rows of `comparison_all.csv`,
+   `comparison.run.json`, and each seed's block of `comparison_seeds.csv` with
+   its `comparison_seeds.run.json` entry. If a `published-bks` or `scip` row
+   moved, something re-solved SCIP: redo the run. `comparison.csv` names
+   exactly one `commit_sha`, the one built; two mean a resumed run spanned a
+   commit (discard the staging directory, re-run).
+2. Check the machine in `comparison.run.json` and every entry of
+   `comparison_seeds.run.json`: a start-of-run load near zero (or the previous
+   seed's 1.0 decaying); a busy box makes that seed unpublishable, and a
+   nonzero `resumed` means some rows' load is not in the record.
+3. `.venv/bin/python benchmarks/minlplib/campaign_report.py --json
+   benchmarks/instances/minlplib/campaign_summary.json`, with no `--budget`,
+   `--seed` or `--machine` (the run record supplies them). It refuses the
+   committed summary on a provenance warning or a feasible documented failure;
+   update `test_the_committed_tables_reproduce_their_numbers`'s pinned numbers
+   by hand. `campaign_report.py --seeds` prints the across-seed spread: quote
+   medians and ranges beside the table, never in place of it.
+4. Attribute movement to the engine: `git log --oneline <old>..<new> -- src
+   include`, naming the trajectory-changing commits ([#123] is the worked
+   example). A row that moved by less than its across-seed range is not
+   evidence. A noted instance (`analysis_notes.csv`) that came back feasible
+   gets `stale-analysis-note` and a per-run warning only: diff each against
+   every seed's rows, and edit a retired root cause in `analysis_notes.csv`.
+5. `.venv/bin/pytest tests/python/test_minlplib_scip_baseline.py
+   tests/python/test_minlplib_campaign_report.py`, then the full gate.
+   `test_safe_gap_reproduces_the_cpp_runners_published_gap_column` needs 15
+   distinct instances with gap resolution, a zero-BKS one among them, so a new
+   table can turn it red legitimately.
+
 **Held-out roster.** `heldout/` commits its 50 `.nl` files (a check must run
 on exactly those bytes), `bounds.csv`, `pool.csv` (the 397 catalogue rows the
 filter admits) and `unfetchable.csv`. The draw removes the 50-roster and its
@@ -370,6 +412,25 @@ budget (`kBudgets` in `uc_chped.cpp`: 10 s at 1 period to 600 s at 48 and 168).
 - The equal-time rows (`equal-time/primal_integral.csv`) come from scratch
   runs with `--demand-equality --threads 16 --trace`, scored by `score.py`.
 
+**Publishing `comparison.csv`.** From a clean checkout with a configured
+Release `build/`, on an idle machine:
+
+```bash
+set -o pipefail
+cmake --build build --target cbls_uc_chped &&
+sha=$(.venv/bin/python benchmarks/uc-chped/preflight.py) &&
+./build/cbls_uc_chped --out benchmarks/instances/uc-chped/comparison.csv \
+                      --commit "$sha" --verify 2>&1 |
+    tee benchmarks/instances/uc-chped/comparison.log.tmp &&
+mv benchmarks/instances/uc-chped/comparison.log.tmp benchmarks/instances/uc-chped/comparison.log
+```
+
+`preflight.py` refuses a tree with modified tracked files and a `build/` that
+is not Release, is instrumented or belongs to another checkout, and prints the
+commit the runner records. `pipefail` makes a failed run fail the pipeline, so
+the `.tmp` log is renamed only after a complete one. Point `--out` at a scratch
+path and none of the protocol's refusals apply.
+
 `feasible` is the engine's verdict at the row's `feas_tol`; `verified` is
 `verify_uc_chped()`'s independent check (1e-4 absolute on the UC rules, after
 a `verify_model()` pass at 1e-6), and a row that fails it publishes no
@@ -384,7 +445,11 @@ the greedy commitment and its warm start.
 
 **SCIP references** (`benchmarks/uc-chped/pedroso/`, GPL-3.0-or-later, the one
 non-MIT directory; nothing outside it imports it). `--method pwl` is Pedroso
-et al.'s Algorithm 1 ported from Gurobi; its LB is valid only while every
+et al.'s Algorithm 1 ported from Gurobi, from the authors' `ucp_valve.py`
+(<http://www.dcc.fc.up.pt/~jpp/code/valve/ucp_valve.py>, 2013-12-09, 17563
+bytes, sha256
+`c1f6e8d9ba316c6291e0eab447a3df65a773adacb1c996a610f68c62d46d9104`; not
+vendored; `pedroso/README.md` lists the deviations); its LB is valid only while every
 unit has `c <= e*f^2/2`, and `score.py` stars and drops an LB that breaks it.
 `--method exact` is SCIP's spatial branch and bound on the true `|sin|` term.
 `--backend driver` runs either on `cbls_scip_traj`.
@@ -425,8 +490,11 @@ data is free for research use); `download.py --check` verifies them offline,
 columns, a `lambda_sum` coverage row per row and cardinality at most
 `min(cols, rows)`; and `bool`, one Bool per column. The runner verifies every
 cover against the instance file and exits non-zero on an infeasible or
-unverified run; `--csv` writes per-seed rows. No table is committed; the
-docs' known issues name the measured engine (`35ec07c`). The `set` encoding
+unverified run; `--csv` writes per-seed rows. No table is committed. At
+`35ec07c` (10 s runs, after [#201]) the `set` encoding cost 3.4-5.1x the
+optimum on `scp41`-`scp45`, where `bool` came within 4-9 %, and tied `bool` on
+three unicost instances; the perf work since (#270-#273) changed how many
+moves a second buys, so today's engine may land elsewhere. The `set` encoding
 loses because its one working mechanism is a first-improvement climb over a
 random add, remove and swap per pass, with no violation-guided choice of
 element; the 3x4 fixture in `tests/test_setcover.cpp` shows the stall.
@@ -489,6 +557,7 @@ regenerated.
 [#90]: https://github.com/spoorendonk/cbls/issues/90
 [#110]: https://github.com/spoorendonk/cbls/issues/110
 [#120]: https://github.com/spoorendonk/cbls/issues/120
+[#123]: https://github.com/spoorendonk/cbls/issues/123
 [#136]: https://github.com/spoorendonk/cbls/issues/136
 [#137]: https://github.com/spoorendonk/cbls/issues/137
 [#139]: https://github.com/spoorendonk/cbls/issues/139

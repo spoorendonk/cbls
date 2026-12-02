@@ -59,6 +59,7 @@ from benchmarks.minlplib.campaign_report import (
     summarize_results,
     summarize_seeds,
     summarize_trace,
+    summary_write_refusal,
     to_json,
 )
 from benchmarks.minlplib.run_benchmark import print_summary
@@ -785,7 +786,7 @@ def test_the_driver_summary_warns_instead_of_raising(
     assert "not in bounds.csv" in err
 
 
-# --- a feasible documented failure; one seed; pct cells ---------------------------
+# --- a feasible documented failure; the published-summary guard; one seed -------
 
 
 def _write_feasible_elec_campaign(directory: Path) -> None:
@@ -798,6 +799,42 @@ def _write_feasible_elec_campaign(directory: Path) -> None:
     (directory / "anytime_trace.csv").write_text(
         f"instance,time_seconds,objective,new_best\na,0.5,1,1\n{ELEC},0.5,2,1\n"
     )
+
+
+def _guard_summary(monkeypatch: pytest.MonkeyPatch, directory: Path) -> Path:
+    """Make `directory`'s summary the guarded one, so no test touches the real file."""
+    summary = directory / SUMMARY_JSON_NAME
+    monkeypatch.setattr("benchmarks.minlplib.campaign_report.PUBLISHED_SUMMARY", summary)
+    summary.write_text("untouched\n")
+    return summary
+
+
+def test_a_feasible_documented_failure_refuses_the_published_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write_feasible_elec_campaign(tmp_path)
+    summary = _guard_summary(monkeypatch, tmp_path)
+    code = main(["--inst-dir", str(tmp_path), "--budget", "60", "--json", str(summary)])
+    assert code == 2
+    assert summary.read_text() == "untouched\n"
+    assert "came back FEASIBLE" in capsys.readouterr().err
+    scratch = tmp_path / "scratch.json"
+    assert main(["--inst-dir", str(tmp_path), "--budget", "60", "--json", str(scratch)]) == 0
+
+
+def test_a_budget_the_tables_contradict_refuses_the_published_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write_campaign(tmp_path)
+    summary = _guard_summary(monkeypatch, tmp_path)
+    code = main(["--inst-dir", str(tmp_path), "--budget", "30", "--json", str(summary)])
+    assert code == 2
+    assert summary.read_text() == "untouched\n"
+    assert "refusing to write" in capsys.readouterr().err
+    report = build_report(tmp_path, budget=60.0, seed=None, machine=None, feas_tol=None)
+    assert summary_write_refusal(report) is None
+    assert main(["--inst-dir", str(tmp_path), "--budget", "60", "--json", str(summary)]) == 0
+    assert summary.read_text() == to_json(report)
 
 
 def test_a_feasible_documented_failure_is_reported_in_every_other_mode(

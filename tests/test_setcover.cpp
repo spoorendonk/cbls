@@ -210,8 +210,8 @@ TEST_CASE("verifier rejects an uncovered assignment", "[setcover]") {
 // each one uncovers a row. `perturb` reaches Set variables (#111), but its
 // structural moves are the same unguided add/remove/swap, so the search stalls
 // at 5 where the Bool encoding below reaches 3. The assertion is therefore the
-// invariant (a real cover, never below the optimum); the gap is measured in
-// dev/benchmarks.md.
+// invariant (a real cover, never below the optimum); the gap on the OR-Library
+// instances is in dev/benchmarks.md (Set covering).
 //
 // `check.cost >= optimum` is close to vacuous once `check.covered` holds (any
 // genuine cover costs at least the optimum), so it guards a cost-lookup bug in
@@ -243,7 +243,7 @@ TEST_CASE("Bool encoding solves the tiny instance to the optimum", "[setcover]")
 }
 
 // The real-instance test. Nothing here asserts a competitive objective — the Set
-// encoding is well short of the optimum (see the benchmark README) — but a
+// encoding is well short of the optimum (dev/benchmarks.md, Set covering) — but a
 // solution must be a genuine cover, and it must never come in BELOW a proven
 // optimum, which would mean the model or the verifier is wrong.
 TEST_CASE("Set encoding returns a verified cover on scpe1", "[setcover]") {

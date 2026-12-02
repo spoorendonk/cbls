@@ -33,7 +33,7 @@ Instances: `ucp13`, `ucp40` (identical to the authors' `ucp_data.py`,
 
 Source: <http://www.dcc.fc.up.pt/~jpp/code/valve/ucp_valve.py>, 2013-12-09,
 17563 bytes, sha256 `c1f6e8d9ba316c6291e0eab447a3df65a773adacb1c996a610f68c62d46d9104`
-(the copy `dev/benchmarks.md` records).
+(the copy `dev/benchmarks.md`, UC-CHPED, records).
 
 1. **Solver.** SCIP through PySCIPOpt, not Gurobi 5.0.1. SOS2 by `addConsSOS2`.
 2. **Gap limits.** Outside strict mode `ucp_valve.py` runs at Gurobi's defaults

@@ -76,15 +76,15 @@ per-row `commit_sha` column; a header comment naming the commit does the job too
 
 **Few tables are checked.** Tests read MINLPLib's tables
 (`tests/python/test_minlplib_scip_baseline.py`, and
-`tests/python/test_minlplib_campaign_report.py`, which pins the README's
-generator-owned blocks and `campaign_summary.json` to the committed tables,
+`tests/python/test_minlplib_campaign_report.py`, which pins the aggregates
+derived from the committed tables and `campaign_summary.json` byte for byte,
 #142) and the rows behind the README results table, docs/results.md (MIPfeas, MINLPLib,
 UC-CHPED) and docs/uc-chped.md's per-row table (`tests/python/test_readme_results.py`,
 `benchmarks/readme_results.py --check`, #485, #495). Every other committed table drifts silently and is caught only
-when someone re-measures. Prefer stating
-results in a benchmark README with the engine commit named in the text — the
-shape the setcover check uses ([`benchmarks.md`](benchmarks.md#set-covering)) — unless a test is actually
-going to read the table.
+when someone re-measures. Unless a test is going to read the table, state
+results in an issue comment or in [`benchmarks.md`](benchmarks.md) with the
+engine commit named in the text, the shape the set-covering note uses
+([`benchmarks.md`](benchmarks.md#set-covering)).
 
 **A comparison table is an OUTPUT; the reference values are the artifact.**
 Distinguish the two, because only one of them is worth freezing:

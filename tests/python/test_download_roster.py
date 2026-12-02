@@ -2,7 +2,7 @@
 
 The roster is not published as a name list, so it is derived from two MIPLIB
 files and the derivation asserted, so a MIPLIB revision cannot silently redefine
-the benchmark (a guarantee the README makes).
+the benchmark (a guarantee dev/benchmarks.md, MIPfeas, makes).
 """
 
 from __future__ import annotations

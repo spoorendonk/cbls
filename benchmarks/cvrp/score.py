@@ -113,7 +113,7 @@ PUBLISHABLE_GROUPS: frozenset[tuple[str, str]] = frozenset(
 )
 
 #: The rosters a published table may be scored on: results are reported on
-#: `report.csv` (README, "Dev and report rosters"). Not on `full`, whose table
+#: `report.csv` (dev/benchmarks.md, CVRP). Not on `full`, whose table
 #: would carry the dev instances unflagged, nor on the smoke or dev subsets. A
 #: run over all 100 scores on `report`: rows off the roster are left out.
 PUBLISHABLE_ROSTERS: frozenset[str] = frozenset({"report"})
