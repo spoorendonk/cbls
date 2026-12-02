@@ -4,8 +4,8 @@ Unit commitment decides which thermal generators run in each hour of a horizon
 and how much each one produces, so that demand and a spinning reserve are met at
 the least fuel and start-up cost. With the valve-point effect, each unit's fuel
 cost carries a term $\lvert d_u \sin(e_u (P_u^{\min} - P)) \rvert$, non-convex
-and non-smooth in the dispatch, which CP-SAT cannot state. This page solves the formulation and
-instances of Pedroso, Kubo and Viana,
+and non-smooth in the dispatch, which CP-SAT cannot state. This page solves the
+formulation and instances of Pedroso, Kubo and Viana,
 [*Unit commitment with valve-point loading effect*](https://arxiv.org/abs/1404.4944)
 (2014).
 
@@ -120,8 +120,9 @@ It reads the commitment $y$ and dispatch $p$ at the search's point. It acts only
 on a commitment that meets the minimum up and down times and the initial state
 and can be dispatched in every period: committed $\sum P_u^{\max}$ covers
 $D_t + R_t$ and committed $\sum P_u^{\min}$ does not exceed $D_t$. With
-`--uc-repair` it first repairs one that does not, by switching units on;
-otherwise it skips the point. It then works in two layers.
+`--uc-repair` it first tries to repair one that does not, mainly by switching
+units on; a commitment that still fails, or any failing one without the flag,
+is skipped. It then works in two layers.
 
 **Dispatch.** For a fixed commitment the cost separates by period, and each
 period is an economic dispatch over the units that are on, balanced to $D_t$
@@ -149,10 +150,11 @@ $$
 C(y) = \sum_{t} ED_t(y) + \sum_{u,t} SC_{u,t}(y),
 $$
 
-each $ED_t$ priced by the fast dispatch, by first-improvement descent: per unit,
-drop, shrink or extend a block of on periods, fill a gap between two blocks, or
-add a block of $UT_u$ periods (cut at the horizon) at a few sampled off periods;
-then switch a block of one unit off and an idle unit on over the same periods.
+each $ED_t$ priced by the fast dispatch (by default), by first-improvement
+descent: per unit, drop, shrink or extend a block of on periods, fill a gap
+between two blocks, or add a block of $UT_u$ periods (cut at the horizon) at a
+few sampled off periods; then switch a block of one unit off and an idle unit
+on over the same periods.
 A move re-dispatches only the periods it changes. Optionally, an iterated local
 search kicks the commitment with random moves and descends again, keeping the
 better. The polish then runs on the final commitment's dispatch.
