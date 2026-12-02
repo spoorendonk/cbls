@@ -83,7 +83,7 @@ cp benchmarks/instances/minlplib/nontrivial/bounds.csv runs/minlplib/nl/
 taskset -c 0-15 .venv/bin/python benchmarks/minlplib/run_benchmark.py --inst-dir runs/minlplib/nl --threads 16 --no-merge --staging-dir runs/cbls --out runs/comparison.csv --trace-out runs/trace.csv
 .venv/bin/python benchmarks/minlplib/gm_ratio.py --bounds runs/minlplib/nl/bounds.csv --cbls runs/comparison.csv --scip-shards runs/scip
 
-# UC-CHPED, the 20 rows up to 24 periods: cbls at seeds 1, 2 and 42 (its budget per horizon is the run's),
+# UC-CHPED: rerun the 20 rows up to 24 periods, cbls at seeds 1, 2 and 42 (its budget per horizon is the run's),
 # each SCIP method once per row at that budget, then one score call; each longer row (48, 168) runs and
 # scores the same way on its own at 600 s, cbls at seed 42 alone, its roster that one row (--roster ucp100-48p:48)
 rev=$(git rev-parse HEAD)
