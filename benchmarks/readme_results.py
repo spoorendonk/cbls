@@ -34,8 +34,8 @@ Usage, from any directory:
         README.md docs/results.md docs/uc-chped.md
 
 A file with any `docs/results.md` marker holds that page's three blocks, one
-with the `uc-chped-rows` marker the application page's table, any other file
-the README's one. With neither flag every block is printed. `--check`
+with the `uc-chped-rows` marker the application page's table (a file with both
+is refused), any other file the README's one. With neither flag every block is printed. `--check`
 exits 1 naming each stale block; any refusal exits 2. `--write` writes a
 temporary file and renames it.
 """
@@ -1259,7 +1259,9 @@ def _uc_gap_cells(values: Sequence[float | None]) -> list[str]:
 def _uc_order(r: UcRow) -> tuple[int, int]:
     """Smallest system first, then the horizon: `ucp13` T=1 before `ucp200-168p`."""
     units = re.match(r"ucp(\d+)", r.instance)
-    return (int(units[1]) if units else 0, r.periods)
+    if units is None:
+        raise RefusedError(f"UC row {r.instance!r}: not a ucp<units> instance")
+    return (int(units[1]), r.periods)
 
 
 def render_uc_rows(uc: UcChped) -> str:
@@ -1274,6 +1276,16 @@ def render_uc_rows(uc: UcChped) -> str:
         gaps = _uc_gap_cells([r.final_gap[m] for m in UC_METHODS])
         cells = [_uc_row_name(r), f"{r.budget_seconds:g}", *integrals, *gaps]
         lines.append("| " + " | ".join(cells) + " |")
+    own = uc.self_referenced()
+    if own:
+        rows = _and([_uc_row_name(r) for r in own])
+        lines += [
+            "",
+            _paragraph(
+                f"On {rows} the reference is cbls's own best final result, "
+                "so its gap there is 0 by construction."
+            ),
+        ]
     return "\n".join(lines)
 
 
@@ -1295,10 +1307,12 @@ def render_blocks(r: Results) -> dict[str, str]:
 
 def blocks_in(text: str) -> tuple[str, ...]:
     """A page's blocks when the text has any of their markers, else the README's."""
-    for group in (PAGE_BLOCKS, UC_PAGE_BLOCKS):
-        if any(m in text for b in group for m in markers(b)):
-            return group
-    return (BLOCK,)
+    found = [
+        g for g in (PAGE_BLOCKS, UC_PAGE_BLOCKS) if any(m in text for b in g for m in markers(b))
+    ]
+    if len(found) > 1:
+        raise RefusedError("a file holds both the results page's and the UC page's blocks")
+    return found[0] if found else (BLOCK,)
 
 
 def _span(text: str, name: str, where: Path) -> tuple[int, int]:

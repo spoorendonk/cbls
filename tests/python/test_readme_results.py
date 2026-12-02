@@ -253,8 +253,10 @@ def test_the_application_page_lists_every_uc_row_once(results: rr.Results) -> No
     text = rr.UC_PAGE.read_text()
     begin, end = rr.markers("uc-chped-rows")
     body = text[text.index(begin) + len(begin) : text.index(end)].strip().splitlines()
-    rows = body[2:]
+    rows = [line for line in body[2:] if line.startswith("| ")]
     assert len(rows) == len(results.uc_chped.rows) == 24
+    names = [row.split(" | ")[0].removeprefix("| ") for row in rows]
+    assert sorted(names) == sorted(rr._uc_row_name(r) for r in results.uc_chped.rows)
     # Bold follows the results page's counts: a strictly lowest primal integral, and a
     # final gap tied for lowest at 0.01 %.
     uc = results.uc_chped

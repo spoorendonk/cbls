@@ -13,8 +13,8 @@ violation $V_w$ of its rows. It follows ViolationLS [1], which combines:
 - **Novelty Jump:** compound moves, a short sequence of jumps kept when together
   they lower $V_w$;
 - **the objective as one more row**, $f(x) \leq F$: after each feasible point
-  $F$ drops below its objective, so the search is infeasible again until it
-  finds a better one.
+  $F$ drops below its objective, so the objective row is violated again until
+  the search finds a better one.
 
 New here:
 

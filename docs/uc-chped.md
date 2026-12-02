@@ -167,45 +167,11 @@ Otherwise it restores the point.
 `--uc-hook ed` runs the dispatch only; `--uc-hook full` adds the commitment
 search. The hook is off by default, and the results below are without it.
 
-## How to run it
-
-Build the runner from the repository root, after `cmake -B build`:
-
-```bash
-cmake --build build --target cbls_uc_chped
-```
-
-Solve `ucp13` over 3 periods for 2 s with the source's equality demand, verify
-it, and write the row and the solution to a temporary directory:
-
-```bash
-out=$(mktemp -d)
-./build/cbls_uc_chped benchmarks/instances/uc-chped --instance ucp13 --periods 3 \
-    --time-limit 2 --seed 1 --demand-equality --verify \
-    --out "$out/ucp13.csv" --solution-out "$out/ucp13.jsonl"
-```
-
-Check each solution independently of the engine, from the instance file alone,
-against Pedroso et al.'s `=` model at 1e-6 (prints `OK` per solution):
-
-```bash
-.venv/bin/python benchmarks/uc-chped/check_solutions.py benchmarks/instances/uc-chped "$out/ucp13.jsonl"
-```
-
-- Without `--instance`, `--periods` and `--time-limit`, the runner solves the
-  whole roster at its per-horizon budgets (10 s at 1 period up to 600 s at 168).
-- `--threads N` runs the parallel portfolio; `cbls_uc_chped --help` lists every
-  flag.
-- The SCIP references, Pedroso et al.'s Algorithm 1 ported to SCIP (`pwl`) and
-  SCIP's MINLP with the true valve-point term (`exact`), are in
-  [`benchmarks/uc-chped/pedroso/`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/pedroso/README.md)
-  (GPL-3.0-or-later).
-
 ## Results
 
-At equal time and threads, cbls has the lowest primal integral on 23 of the 24
-rows: it reaches good solutions first. Pedroso et al.'s method ends with the
-best or tied final gap on 21. The setup and the counts are on the
+At equal time and threads, cbls has the lowest primal integral on most rows: it
+reaches good solutions first. Pedroso et al.'s method ends with the best final
+gap on most. The setup and the counts are on the
 [results page](results.md#uc-chped).
 
 Row by row: the primal integral (PI; 0 if the best known is found at once, up to
@@ -243,4 +209,41 @@ each. In bold: the strictly lowest PI, and every gap tied for lowest at 0.01 %;
 | `ucp200` T=24 | 300 | **0.0699** | 0.8342 | 1.0674 | 6.04 | **0.00** | 0.77 |
 | `ucp200-48p` | 600 | **0.0029** | 2.0000 | 2.0000 | **0.00** | - | - |
 | `ucp200-168p` | 600 | **0.0079** | 2.0000 | 2.0000 | **0.00** | - | - |
+
+On `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the reference is cbls's own
+best final result, so its gap there is 0 by construction.
 <!-- uc-chped-rows:end -->
+
+## How to run it
+
+Build the runner from the repository root, after `cmake -B build`:
+
+```bash
+cmake --build build --target cbls_uc_chped
+```
+
+Solve `ucp13` over 3 periods for 2 s with the source's equality demand, verify
+it, and write the row and the solution to a temporary directory:
+
+```bash
+out=$(mktemp -d)
+./build/cbls_uc_chped benchmarks/instances/uc-chped --instance ucp13 --periods 3 \
+    --time-limit 2 --seed 1 --demand-equality --verify \
+    --out "$out/ucp13.csv" --solution-out "$out/ucp13.jsonl"
+```
+
+Check each solution independently of the engine, from the instance file alone,
+against Pedroso et al.'s `=` model at 1e-6 (prints `OK` per solution):
+
+```bash
+.venv/bin/python benchmarks/uc-chped/check_solutions.py benchmarks/instances/uc-chped "$out/ucp13.jsonl"
+```
+
+- Without `--instance`, `--periods` and `--time-limit`, the runner solves the
+  whole roster at its per-horizon budgets (10 s at 1 period up to 600 s at 168).
+- `--threads N` runs the parallel portfolio; `cbls_uc_chped --help` lists every
+  flag.
+- The SCIP references, Pedroso et al.'s Algorithm 1 ported to SCIP (`pwl`) and
+  SCIP's MINLP with the true valve-point term (`exact`), are in
+  [`benchmarks/uc-chped/pedroso/`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/pedroso/README.md)
+  (GPL-3.0-or-later).
