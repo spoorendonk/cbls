@@ -14,6 +14,16 @@ license: MIT
 repository-code: "https://github.com/spoorendonk/cbls"
 url: "https://spoorendonk.dk/cbls/"
 version: 0.1.0
+date-released: "2026-12-02"
+# Concept DOI, resolving to the latest version and listing every version's own
+# DOI. Zenodo mints a version's DOI only after its tag, so this file cannot name
+# it at the tag; for reproducibility cite the version's DOI, below or on the
+# concept DOI's page.
+doi: 10.5281/zenodo.24758098
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24758099
+    description: Version DOI of v0.1.0.
 references:
   - type: conference-paper
     title: "ViolationLS: Constraint-Based Local Search in CP-SAT"

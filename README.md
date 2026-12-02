@@ -4,6 +4,7 @@
 *Constraint-based local search*
 
 [![Docs](https://img.shields.io/badge/docs-spoorendonk.dk%2Fcbls-b45309)](https://spoorendonk.dk/cbls/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24758098.svg)](https://doi.org/10.5281/zenodo.24758098)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/spoorendonk/cbls/blob/main/LICENSE)
 
 A constraint-based local search engine for small-to-medium mixed
@@ -138,11 +139,12 @@ More: [quick reference](https://spoorendonk.dk/cbls/quickref.html) · [options](
   author  = {Spoorendonk, Simon},
   year    = {2026},
   version = {0.1.0},
-  url     = {https://github.com/spoorendonk/cbls}
+  doi     = {10.5281/zenodo.24758098},
+  url     = {https://doi.org/10.5281/zenodo.24758098}
 }
 ```
 
-- Zenodo archives each release; the DOI joins this block with the first one.
+- The concept DOI resolves to the latest release; its Zenodo page lists each version's own DOI.
 - GitHub's *Cite this repository* reads [`CITATION.cff`](https://github.com/spoorendonk/cbls/blob/main/CITATION.cff).
 
 ## License
