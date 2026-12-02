@@ -42,8 +42,7 @@ Read on demand:
 | `dev/development.md` | why the fences look as they do, venv setup, the six pinned test counts, the docs site, git workflow, agent-team runs, writing issues |
 | `dev/measuring.md` | any timing, A/B, published number or table |
 | `dev/profiling.md` | heap/CPU profiling, sanitizers |
-| `benchmarks/README.md` | benchmark layout, priority rationale, structured-variable evidence, benchmark workflow, retiring one |
-| `benchmarks/common/README.md` | shared runner headers and driver package |
+| `dev/benchmarks.md` | benchmark layout, priority, shared runner code, each benchmark's runner, scoring and instances, adding or retiring one |
 
 Issues, reviews, pushing, scratch and runs follow wcp's shared and group rules.
 Where this file is more specific, it wins.

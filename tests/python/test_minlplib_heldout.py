@@ -6,13 +6,13 @@ Both rosters are functions of committed inputs: the catalogue snapshot
 tests re-derive both offline and compare them byte for byte against the
 committed `bounds.csv` files, so a change to the selection code that would
 silently redefine either roster fails here rather than in a published table.
-HELDOUT.md beside the rosters carries the method and the composition tables
+#144 carries the method and the composition tables
 these counts pin.
 
 The byte-for-byte checks are circular by construction: the committed files were
 written by the code they are compared against. They pin the rosters against
 later *changes* to that code; they say nothing about whether the method is the
-right one. That is argued in HELDOUT.md, and the class quotas and seed
+right one. That is argued in #144, and the class quotas and seed
 dependence are checked below on their own terms.
 """
 
@@ -50,7 +50,7 @@ from benchmarks.instances.minlplib.download import (
 INST_DIR = Path(__file__).resolve().parents[2] / "benchmarks" / "instances" / "minlplib"
 HELDOUT_DIR = INST_DIR / HELDOUT_DIRNAME
 
-#: Recorded in HELDOUT.md. A catalogue refresh that changes these is a new pool,
+#: Recorded in #144. A catalogue refresh that changes these is a new pool,
 #: and the held-out membership drawn from the old one stays as committed.
 POOL_SIZE = 397
 POOL_CLASSES = {
@@ -177,7 +177,7 @@ def test_quota_walk_passes_over_rejects_without_losing_a_seat() -> None:
 def test_heldout_is_not_the_size_ordered_next_fifty(
     rows: list[dict[str, str]], skipped: dict[str, set[str]]
 ) -> None:
-    # The rejected construction (HELDOUT.md): the published order's next fifty.
+    # The rejected construction (#144): the published order's next fifty.
     unavailable = skipped["published"] | skipped.get("heldout", set())
     next_fifty = walk(select(rows), 2 * DEFAULT_ROSTER, unavailable)[DEFAULT_ROSTER:]
     heldout = heldout_walk(rows, skipped)

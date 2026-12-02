@@ -536,7 +536,7 @@ if(CBLS_BUILD_BENCHMARKS)
     target_include_directories(cbls_cvrp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${json_SOURCE_DIR}/include)
 
     # SCIP's incumbent trajectory on a pinned SCIP build (#442,
-    # benchmarks/common/scip_driver/README.md). Off unless CBLS_SCIP_DIR names
+    # dev/benchmarks.md). Off unless CBLS_SCIP_DIR names
     # that build's prefix, so the gate needs no SCIP.
     set(CBLS_SCIP_DIR "" CACHE PATH "Prefix of the pinned SCIP build for cbls_scip_traj (empty: off)")
     if(CBLS_SCIP_DIR)

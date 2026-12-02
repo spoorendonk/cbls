@@ -1,6 +1,6 @@
 """Independent checker for UC-CHPED solutions (#445), against Pedroso 2014.
 
-Written once from the source formulation (FIDELITY.md section 1), not from
+Written once from the source formulation (docs/uc-chped.md, The problem), not from
 cbls's model: demand with equality, spinning reserve on committed capacity,
 dispatch limits, rolling-window min up/down with the initial conditions, and
 fuel cost a + b p + c p^2 + |d sin(e (Pmin - p))| plus hot/cold startups.

@@ -2,7 +2,7 @@
 
 // CVRP instance data and the TSPLIB `.vrp` reader (#197).
 //
-// Only what CVRPLIB's X set uses is accepted (benchmarks/instances/cvrp/README.md):
+// Only what CVRPLIB's X set uses is accepted (dev/benchmarks.md):
 // `TYPE: CVRP`, `EDGE_WEIGHT_TYPE: EUC_2D`, one depot, and that depot at TSPLIB
 // node 1 -- the numbering CVRPLIB's `.sol` files assume, where customer id `c`
 // is TSPLIB node `c + 1`. Anything else throws rather than being guessed at,

@@ -9,7 +9,7 @@ build (#123) in one invocation:
 which rebuilds the runner, solves the 50-instance roster serially at 60s each
 (~50 minutes of solving), rewrites `comparison.csv` and `anytime_trace.csv`,
 re-merges the **CBLS rows** of `comparison_all.csv`, and prints a summary. See
-`benchmarks/instances/minlplib/README.md` ("Re-running the CBLS rows") for the
+`dev/benchmarks.md` (MINLPLib) for the
 surrounding procedure and the post-run steps.
 
 SEEDS (#141). `comparison.csv` is ONE pre-registered seed, `DEFAULT_SEED`, the
@@ -656,7 +656,7 @@ def _misdirected_output(args: argparse.Namespace, published_out: Path) -> str | 
 def roster_dir_error(args: argparse.Namespace, published_out: Path) -> str | None:
     """Refuse publishing into a roster directory under `INSTANCES_ROOT` other than the default.
 
-    `heldout/` (#144) is a roster no result is published against: HELDOUT.md
+    `heldout/` (#144) is a roster no result is published against: #144
     requires every output to go outside `benchmarks/instances/`. A default-path
     run there would create `heldout/comparison.csv` and its per-seed table.
     """

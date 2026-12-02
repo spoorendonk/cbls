@@ -38,7 +38,7 @@ SetCoverInstance tiny() {
 }
 
 constexpr const char* kScpe1Path = "benchmarks/instances/setcover/scpe1.txt";
-constexpr double kScpe1Optimum = 5.0;  // proven; see benchmarks/instances/setcover/README.md
+constexpr double kScpe1Optimum = 5.0;  // proven; see dev/benchmarks.md
 
 }  // namespace
 
@@ -211,7 +211,7 @@ TEST_CASE("verifier rejects an uncovered assignment", "[setcover]") {
 // structural moves are the same unguided add/remove/swap, so the search stalls
 // at 5 where the Bool encoding below reaches 3. The assertion is therefore the
 // invariant (a real cover, never below the optimum); the gap is measured in
-// benchmarks/instances/setcover/README.md.
+// dev/benchmarks.md.
 //
 // `check.cost >= optimum` is close to vacuous once `check.covered` holds (any
 // genuine cover costs at least the optimum), so it guards a cost-lookup bug in

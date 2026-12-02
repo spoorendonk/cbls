@@ -84,6 +84,32 @@ preview. Final gaps within 0.01 % tie. Rows:
   its best gap there is 0 by construction.
 <!-- uc-chped:end -->
 
+## Instances
+
+- **MIPfeas:** the MIPLIB 2017 benchmark set ([miplib.zib.de](https://miplib.zib.de/))
+  less the instances MIPLIB marks infeasible, 233 in all, as GAMS's
+  [MIPfeas](https://www.gams.com/blog/2026/03/expanding-the-focus-introducing-the-mipfeas-benchmark/)
+  defines it; reference values are MIPLIB's `miplib2017-v36.solu`. The table
+  counts the 211 outside the 22 cbls's settings were tuned on, at 60 s each.
+  MIPLIB states no licence for the files, only a request to cite it; they are
+  downloaded and checked against committed sha256 pins, not redistributed.
+- **MINLPLib:** the 200 names of Mittelmann's
+  [`nontrivial.txt`](https://plato.asu.edu/ftp/nontrivial.txt), the MINLP set
+  of the SCIP 8 paper, read from [MINLPLib](https://www.minlplib.org/)'s NL
+  archive of 2026-11-01: 196 are still there with a known solution and a model
+  cbls reads, and 195 are counted (`elec50`, a documented failure, is left
+  out), at 60 s each. No setting was tuned on this roster.
+  minlplib.org states CC BY 4.0 in its site footer; the roster and bounds are
+  committed, the `.nl` files downloaded.
+- **UC-CHPED:** Pedroso, Kubo and Viana's `ucp13` and `ucp40`, identical field
+  by field to the authors' data, over 1, 3, 6, 12 and 24 periods, and
+  `ucp100` and `ucp200`, built here from `ucp40`, over those and 48 and 168:
+  24 rows, at a budget per horizon from 10 s (1 period) to 600 s (48 and
+  168). The instance files are cbls's
+  own (MIT); the authors' instance code, which they publish under GPL-3, is
+  not vendored, and the SCIP references, a port of their solver, are
+  GPL-3.0-or-later.
+
 ## Reproduce
 
 ```bash

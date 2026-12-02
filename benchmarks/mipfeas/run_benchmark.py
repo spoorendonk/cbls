@@ -1130,7 +1130,7 @@ def check_arguments(args: argparse.Namespace) -> int | None:
     if not 0.0 <= args.fpr_prob <= 1.0:
         print(f"--fpr-prob must be in [0, 1] (got {args.fpr_prob}).", file=sys.stderr)
         return 2
-    # A non-default arm may never write a published table (benchmarks/common/README.md),
+    # A non-default arm may never write a published table (dev/benchmarks.md),
     # so refuse before the budget is spent; the scorer refuses it too (#437).
     # Only when CBLS runs: the flags change nothing else.
     fpr_arm = args.fpr_prob != 0.0 or args.lns_repair_fpr

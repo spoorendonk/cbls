@@ -783,7 +783,7 @@ def check_uniform_configuration(rows: list[Scored]) -> None:
 # This benchmark is admitted because CP-SAT carries the reference implementation
 # of the same jump-based algorithm -- correctness first, then performance against
 # CP-SAT at its defaults, or its fj + ls workers in that mode
-# (benchmarks/README.md, "Benchmark priority").
+# (dev/benchmarks.md).
 # The Primal Integral aggregate answers the second half. Everything below is the
 # first half: who reached feasibility where, what the two engines disagree about,
 # and which rows are defects rather than results (issue #139).
@@ -2011,7 +2011,7 @@ def _is_held_out_table(rows: list[Scored], instances: int, held_out: HeldOut | N
 def non_default_arm_problem(rows: list[Scored], instances: int) -> str | None:
     """Why a full-roster table may not be scored from these rows, or None.
 
-    A non-default arm may never write the published table (benchmarks/common/README.md);
+    A non-default arm may never write the published table (dev/benchmarks.md);
     the driver refuses one only by the roster's file name, and a direct
     `cbls_mipfeas` run is not checked at all (#437). `config_string` drops every
     TUNABLE_DEFAULTS key at its default, so any such key left in a cell is a

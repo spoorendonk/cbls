@@ -14,7 +14,7 @@ loading effect", DCC-2014-05 / arXiv:1404.4944, whose GPL instance code is
 http://www.dcc.fc.up.pt/~jpp/code/valve/ucp_data.py (2013-12-09).
 
 Provenance, checked field by field against that file (#148,
-benchmarks/uc-chped/FIDELITY.md section 7):
+#148, #193):
 
 - ucp13 -- IDENTICAL to the authors' ucp13(): costs, limits, the Kazarlis
   mapping and the demand/reserve profile. The mapping below is theirs (their

@@ -12,7 +12,7 @@ default; `solve()` itself runs none unless given one.
 
 ## The unit-commitment hook
 
-UC-CHPED (`benchmarks/uc-chped/README.md`) decides an on/off commitment
+UC-CHPED ([`benchmarks.md`](benchmarks.md#uc-chped)) decides an on/off commitment
 `y[u][t]` and a dispatch `p[u][t]` per unit and period, with valve-point
 fuel costs. cbls searches both. For a fixed `y` the dispatch is a small
 per-period problem, and for a fixed dispatch rule a commitment local search

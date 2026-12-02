@@ -9,7 +9,7 @@
 // add/remove/swap generators in the structural batch.
 // `Encoding::Bool` is the control: one Bool per column, the linear encoding
 // CP-SAT's LS also takes, searched by GFJ. Both on one instance make Set support
-// a measurement (benchmarks/instances/setcover/README.md).
+// a measurement (dev/benchmarks.md).
 //
 // LIFETIME: the model's lambdas hold pointers into the instance. The instance
 // must outlive the model.

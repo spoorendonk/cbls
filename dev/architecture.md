@@ -86,7 +86,7 @@ A one-screen map of the pipeline, its files, the extension points, build targets
 6. **Inner solver** (`src/inner_solver.cpp`) — `FloatIntensifyHook`: coordinate descent over floats (Newton on violated rows, line search on the objective), run on each new feasible solution. Opt-in: `NlpPolishHook` (`src/nlp_polish.cpp`), a projected-gradient polish on the active rows plus infeasible-point restoration ([Opt-in NLP polish](#opt-in-nlp-polish)).
 7. **LNS** (`src/lns.cpp`) — every N-th diversification kick: SISR ruin-and-recreate on each `ListPartition`, destroy 30% and repair by FJ elsewhere; accepted on a lexicographic (real violation, objective) key.
 8. **Violation & penalty** (`src/violation.cpp`) — `total_violation = Σ W[c]·max(0, viol_c)`; `weighted_violation_delta` is the no-commit counterfactual δ_G; `augmented_objective()` is the inner solver's descent metric.
-9. **Parallel search** (`src/pool.cpp`) — `SolutionPool` + `ParallelSearch`, a cooperative portfolio that shares incumbents and the objective bound. Workers share the frozen model's immutable structure and copy only what a search writes. Nondeterministic; `--threads 1` is the reproducible run. See [Solution Pool & Parallel Search](#solution-pool--parallel-search); the benchmark driver's CPU policy is in `benchmarks/instances/mipfeas/README.md`.
+9. **Parallel search** (`src/pool.cpp`) — `SolutionPool` + `ParallelSearch`, a cooperative portfolio that shares incumbents and the objective bound. Workers share the frozen model's immutable structure and copy only what a search writes. Nondeterministic; `--threads 1` is the reproducible run. See [Solution Pool & Parallel Search](#solution-pool--parallel-search); the benchmark driver's CPU policy is in [`benchmarks.md`](benchmarks.md#mipfeas).
 10. **I/O** (`src/io.cpp`, `src/io/`) — JSONL `.cbls` format; the MPS reader (`mps_reader.cpp` + `mps_to_model.cpp`, gzip, optional bzip2), the AMPL `.nl` reader (`nl_reader.cpp` + `nl_to_model.cpp`) and the MIPLIB `.solu` reader (`solu_reader.cpp`). CLI in `src/cli.cpp`. Load-time reduction for the adapters: implied bounds (`src/bound_propagation.cpp`); see [Implied variable bounds](#implied-variable-bounds). Its search-time, undoable form is `src/domain_propagation.cpp` ([Search-time propagation](#search-time-propagation)), with opt-in HC4 revision of nonlinear monotone rows in `src/dag_propagation.cpp`, which the fix-propagate-repair dive (`src/fpr.cpp`) fixes over ([Fix-propagate-repair](#fix-propagate-repair)). There is no presolve ([Presolve](#presolve)).
 
 ### Key extension points
@@ -160,7 +160,7 @@ Bool, Int and Float are *scalar* (jumpable by GFJ). List and Set are
 > structured variables" is a claim about modelling reach only. `Set` is
 > measured and negative against one Bool per column
 > ([structure-only models](#structure-only-models),
-> `benchmarks/instances/setcover/README.md`); `List` has no benchmark
+> [`benchmarks.md`](benchmarks.md#set-covering)); `List` has no benchmark
 > evidence, and the CVRP benchmark (`benchmarks/cvrp/`) is its worked example.
 
 ### Handle Encoding
@@ -988,7 +988,7 @@ gains nothing from propagation beyond the load-time implied domains
 variables are held fixed for a while is the Novelty compound-move stack, and
 propagating each leg there over the linear rows (later legs drawing inside the
 narrowed box) did not separate from the plain search on the MIPfeas tuning set (pooled PI ratio
-1.142, `benchmarks/instances/mipfeas/README.md`) and the MINLPLib dev sample
+1.142, #120) and the MINLPLib dev sample
 (GM(gap+1) ratio 1.052): both inside the noise floor. So neither propagates; the
 propagator serves fix-propagate-repair (the FPR batch and LNS's FPR repair)
 only ([Search-time propagation](#search-time-propagation)).
@@ -1297,7 +1297,7 @@ inert:
 | `perturb` kick | reaches them (each List/Set variable gets its own pass of `clamp(round(p*|elements|), 1, |elements|)` random structural moves), but the moves are the same unguided ones — see [Diversification](#diversification) |
 | LNS | on an unpartitioned List/Set, destroys the variable wholesale (a List keeps its elements and is reshuffled), then repairs with an FJ that has nothing to jump. A `ListPartition` is ruined and recreated instead (see [LNS](#destroy-phase)): strings of elements leave a few lists and go back in one at a time at their best position, so the membership across lists moves |
 
-The measured consequence is in `benchmarks/instances/setcover/README.md`: on
+The measured consequence is in [`benchmarks.md`](benchmarks.md#set-covering): on
 OR-Library set covering, one `Set` variable costs several times the optimum on
 the weighted instances where one Bool per column is within a few percent, and
 the opt-in guided policies showed no separation from the default.
@@ -2713,7 +2713,7 @@ built from the file as written. Measured against the plain build, a linear
 presolve with postsolve (fixed columns, singleton and redundant rows,
 coefficient tightening, doubleton aggregation) did not separate: on the MIPfeas
 tuning set its pooled PI ratio was 0.934, inside the 1.30 noise floor
-(`benchmarks/instances/mipfeas/README.md`), and on the MINLPLib dev sample it
+(#120), and on the MINLPLib dev sample it
 solved one instance fewer at one seed (23 against 24 of 25), with a GM(gap+1)
 ratio of 1.025, inside the noise floor.
 

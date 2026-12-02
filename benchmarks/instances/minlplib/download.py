@@ -19,7 +19,7 @@ failed fetch is visible. Run with the project venv:
     .venv/bin/python3 benchmarks/instances/minlplib/download.py --force
     .venv/bin/python3 benchmarks/instances/minlplib/download.py --limit 10
 
-The held-out roster (#144, HELDOUT.md) is drawn with ``--heldout``; ``--catalogue``
+The held-out roster (#144) is drawn with ``--heldout``; ``--catalogue``
 reads the metadata CSV from a local file instead of the network:
 
     .venv/bin/python3 benchmarks/instances/minlplib/download.py --heldout \
@@ -80,7 +80,7 @@ SUPPORTED_OP_COLUMNS: frozenset[str] = frozenset(
 )
 
 # Operator columns CBLS cannot express; an instance using any is skipped. Listed
-# explicitly for the README provenance table.
+# explicitly for provenance.
 UNSUPPORTED_OP_COLUMNS: frozenset[str] = frozenset(
     {
         "opcentropy",
@@ -97,7 +97,7 @@ ALL_OP_COLUMNS: frozenset[str] = SUPPORTED_OP_COLUMNS | UNSUPPORTED_OP_COLUMNS
 # The full-library selection (#283, status.py) excludes only these. vcpower
 # (x^c) and cvpower (c^x) reach the NL file as plain OPPOW and are modelled as
 # Pow; the roster filter above still excludes them, because its membership is
-# pinned (HELDOUT.md) and must not change.
+# pinned (#144) and must not change.
 FULL_EXCLUDED_OP_COLUMNS: frozenset[str] = frozenset({"opcentropy", "operrorf", "opgamma", "opmod"})
 
 # Problem types we accept (continuous + mixed-integer nonlinear / quadratic).
@@ -113,7 +113,7 @@ MAX_CONS = 150
 # from the fetched set) silently shrinks the roster the runner reads.
 DEFAULT_ROSTER = 50
 
-# The held-out roster (#144; HELDOUT.md). The seed was fixed before the draw was
+# The held-out roster (#144). The seed was fixed before the draw was
 # looked at and is committed with its membership; changing it re-draws the set,
 # so there is deliberately no flag for it.
 HELDOUT_SEED = 144
@@ -191,7 +191,7 @@ class Instance:
 
 
 def classify_structure(row: dict[str, str]) -> str:
-    """Coarse structure tag used for stratified sampling and the README."""
+    """Coarse structure tag used for stratified sampling."""
     transcendental = any(
         _is_true(row.get(c, "")) for c in ("opexp", "oplog", "oplog10", "opsin", "opcos", "optanh")
     )
@@ -342,7 +342,7 @@ def heldout_key(seed: int, name: str) -> str:
     Not ``random.Random(seed).shuffle``: Python keeps only ``random()`` and
     seeding stable across versions, while sha256 lets any interpreter re-derive
     the committed membership. The key ignores size, which is the point of the
-    draw (HELDOUT.md, "Why not the next fifty").
+    draw (#144, "Why not the next fifty").
     """
     return hashlib.sha256(f"cbls-minlplib-heldout:{seed}:{name}".encode()).hexdigest()
 
@@ -649,7 +649,7 @@ def _fetch_heldout(
 
 
 def build_heldout(here: Path, rows: list[dict[str, str]], limit: int, force: bool) -> int:
-    """Draw the held-out roster into `here/heldout/` (HELDOUT.md has the method).
+    """Draw the held-out roster into `here/heldout/` (#144 has the method).
 
     Refuses to replace a committed held-out roster without --force: the
     membership is fixed before any run, and re-drawing it from a newer catalogue
@@ -766,7 +766,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--heldout",
         action="store_true",
-        help=f"draw the held-out roster into {HELDOUT_DIRNAME}/ (seed {HELDOUT_SEED}; HELDOUT.md)",
+        help=f"draw the held-out roster into {HELDOUT_DIRNAME}/ (seed {HELDOUT_SEED}; #144)",
     )
     parser.add_argument(
         "--catalogue",

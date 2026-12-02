@@ -9,7 +9,7 @@ no staging, resume or assembly.
 
 On success it prints the commit SHA, so the `--commit` the runner records comes
 from the same check that found the tree clean; the documented command in
-`benchmarks/uc-chped/README.md` reads it that way. Otherwise it prints every
+`dev/benchmarks.md` reads it that way. Otherwise it prints every
 refusal to stderr and exits 2, before any solving starts.
 """
 

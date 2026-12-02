@@ -232,7 +232,7 @@ constexpr int kUnproductiveArmDivisor = 20;
 //  - Otherwise `obj - rel_step * (|obj| + 1)`: the step is both the resolution
 //    (a smaller improvement is never asked for) and the pace (FJ's Newton move
 //    lands on the bound; eg_all_s takes 15,892 steps from 1e9 to 14.4, see
-//    benchmarks/instances/minlplib/README.md). So it adapts (#241): starts at
+//    dev/benchmarks.md). So it adapts (#241): starts at
 //    kObjStepMax, a full-period stall divides it by kObjStepShrink down to
 //    kObjStepMin, each recorded incumbent multiplies it by kObjStepGrow back up
 //    to kObjStepMax (twice when the hook improves FJ's point; also on a best

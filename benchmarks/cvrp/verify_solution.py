@@ -20,7 +20,7 @@ A solution passes when:
   caller has one (the record's reported objective).
 
 There is no fleet check: the `k` in an X name is a minimum, not a limit, and
-the BKS themselves use more routes (`benchmarks/instances/cvrp/README.md`).
+the BKS themselves use more routes (`dev/benchmarks.md`).
 
 `read_vrp` and `distance_matrix` are also the shared Python reader the PyVRP
 baseline (#200) builds its distances from, so the test pinning PyVRP's matrix

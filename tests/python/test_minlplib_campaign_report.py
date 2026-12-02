@@ -2,13 +2,11 @@
 
 Two kinds of fixture, and nothing here solves anything:
 
-* The COMMITTED campaign tables under `benchmarks/instances/minlplib/`. The
-  issue's acceptance criterion is that the generator reproduces the numbers the
-  README states, so `test_the_committed_tables_reproduce_the_readme` pins every
-  one of them. When a campaign regenerates the tables (#123) this test goes red
-  ON PURPOSE: update the README from the generator's output and these
-  expectations together, in the same commit -- a README number nothing checks is
-  the drift this module exists to end.
+* The COMMITTED campaign tables under `benchmarks/instances/minlplib/`:
+  `test_the_committed_tables_reproduce_their_numbers` pins every aggregate the
+  generator derives from them, and `campaign_summary.json` is pinned byte for
+  byte. When a campaign regenerates the tables (#123) these go red ON PURPOSE:
+  update the expectations and the summary together, in the same commit.
 * Small SYNTHETIC tables written to `tmp_path`, one per definition, so each
   aggregate's edge cases are pinned without depending on what the published run
   happened to produce.
@@ -27,7 +25,6 @@ from benchmarks.minlplib.campaign_report import (
     AGGREGATION_RULE,
     DEFAULT_INST_DIR,
     NOT_RECORDED,
-    README_RENDERERS,
     RUN_RECORD_SCHEMA,
     SEEDS_TABLE_NAME,
     SUMMARY_JSON_NAME,
@@ -35,10 +32,7 @@ from benchmarks.minlplib.campaign_report import (
     Row,
     RunRecord,
     TracePoint,
-    _pct_cell,
-    _readme_tally,
     anytime_scores,
-    apply_readme_blocks,
     build_report,
     cbls_ahead_of_scip,
     feasibility_profile,
@@ -57,14 +51,11 @@ from benchmarks.minlplib.campaign_report import (
     load_seed_run_records,
     load_trace,
     main,
-    readme_blocks,
-    readme_write_refusal,
     render_seeds_text,
     run_record_path,
     seed_block_hashes,
     seeds_report,
     single_band_false_ties,
-    stale_readme_blocks,
     summarize_results,
     summarize_seeds,
     summarize_trace,
@@ -129,18 +120,14 @@ def infeasible(instance: str) -> Row:
     )
 
 
-# --- the committed tables reproduce the README --------------------------------
+# --- the committed tables reproduce their numbers -----------------------------
 
 
-def test_the_committed_tables_reproduce_the_readme() -> None:
-    """Every run-derived number `benchmarks/instances/minlplib/README.md` states.
+def test_the_committed_tables_reproduce_their_numbers() -> None:
+    """Every aggregate the generator derives from the committed campaign tables.
 
-    Section by section, in README order: these literals pin the GENERATOR, and
-    `test_the_committed_readme_blocks_are_the_generators_rendering` pins the
-    README to the generator, so the two together pin the README. Three drifted
-    README numbers were corrected to the tables, not this test: `ex8_4_5` is 1.20%
-    worse than BKS (not 1.38%), `eg_all_s` walks 15930 steps between 15931
-    incumbents (not "15931 steps"), and the "within 1%" sentence missed `prob09`.
+    These literals pin the GENERATOR (they were once the numbers the retired
+    benchmark README stated, #497).
     """
     report = build_report(DEFAULT_INST_DIR, budget=None, seed=None, machine=None, feas_tol=None)
     res = report.results
@@ -653,23 +640,21 @@ def test_free_variable_split_groups_and_filters() -> None:
     assert split.without_free_within_10pct == 1
 
 
-# --- the README's derived blocks are the generator's ------------------------------
+# --- the committed summary is the generator's ------------------------------------
 
-README = DEFAULT_INST_DIR / "README.md"
-
-#: The command `README.md`'s "After the run" step 2 documents. Change both together.
-README_BUDGET: float | None = None
-README_SEED: int | None = None
-README_MACHINE: str | None = None
+#: The committed tables carry their run record, so no budget, seed or machine is passed.
+COMMITTED_BUDGET: float | None = None
+COMMITTED_SEED: int | None = None
+COMMITTED_MACHINE: str | None = None
 SUMMARY_JSON = DEFAULT_INST_DIR / SUMMARY_JSON_NAME
 
 
 def _committed_report() -> CampaignReport:
     return build_report(
         DEFAULT_INST_DIR,
-        budget=README_BUDGET,
-        seed=README_SEED,
-        machine=README_MACHINE,
+        budget=COMMITTED_BUDGET,
+        seed=COMMITTED_SEED,
+        machine=COMMITTED_MACHINE,
         feas_tol=None,
     )
 
@@ -677,119 +662,6 @@ def _committed_report() -> CampaignReport:
 def test_the_committed_summary_json_is_the_generators() -> None:
     """`campaign_summary.json`, byte for byte: the in-tree machine-readable summary."""
     assert SUMMARY_JSON.read_text() == to_json(_committed_report())
-
-
-def test_the_committed_readme_blocks_are_the_generators_rendering() -> None:
-    """Every `campaign_report` block in the README, byte for byte (#142).
-
-    A hand edit inside a block, or a regenerated table without a regenerated
-    README, names the stale block here. Fix with the README's "After the run"
-    step 2 (`campaign_report.py ... --write-readme`), never by editing a block.
-    """
-    text = README.read_text()
-    blocks = readme_blocks(_committed_report())
-    assert stale_readme_blocks(text, blocks) == []
-    assert apply_readme_blocks(text, blocks) == text
-
-
-@pytest.mark.parametrize(
-    ("block", "old", "new"),
-    [
-        ("improvement", "40% stop improving", "52% stop improving"),
-        (
-            "tally",
-            "| — better than BKS, but inside the tolerance slack | 0 |",
-            "| — better than BKS, but inside the tolerance slack | 1 |",
-        ),
-        ("two-band", "2.6e-4% worse", "2.6e-3% worse"),
-        ("cbls-ahead", "| `eq6_1` | 2.53%", "| `eq6_1` | 25.3%"),
-        (
-            "free-variables",
-            "| ≥1 free variable | 16 | 13 | 6 |",
-            "| ≥1 free variable | 16 | 13 | 7 |",
-        ),
-        ("feasibility", "47 solved instead of 48", "46 solved instead of 48"),
-        (
-            "head-to-head",
-            "| proved optimal | n/a (primal heuristic) | 34 / 50 |",
-            "| proved optimal | n/a (primal heuristic) | 35 / 50 |",
-        ),
-        ("hardware", "proving optimality on 34 instances", "proving optimality on 35 instances"),
-    ],
-)
-def test_editing_a_readme_number_makes_its_block_stale(block: str, old: str, new: str) -> None:
-    """A one-number hand edit inside any of these eight blocks names exactly it as stale."""
-    text = README.read_text()
-    assert text.count(old) == 1, old
-    blocks = readme_blocks(_committed_report())
-    assert stale_readme_blocks(text.replace(old, new), blocks) == [block]
-
-
-@pytest.mark.parametrize(
-    ("late", "expected"),
-    [
-        (
-            {"x": 7.0},
-            "One instance reaches feasibility only after 5s — `x` (7.0s) — so a 5s "
-            "budget would publish it as infeasible, 47 solved instead of 48. Which "
-            "instance varies between draws.",
-        ),
-        (
-            {"x": 7.0, "y": 12.5},
-            "Two instances reach feasibility only after 5s — `x` (7.0s), `y` (12.5s) — "
-            "so a 5s budget would publish both as infeasible, 46 solved instead of 48. "
-            "Which instances vary between draws.",
-        ),
-        (
-            {"x": 7.0, "y": 12.5, "z": 30.0},
-            "Three instances reach feasibility only after 5s — `x` (7.0s), `y` (12.5s), "
-            "`z` (30.0s) — so a 5s budget would publish all three as infeasible, 45 solved "
-            "instead of 48. Which instances vary between draws.",
-        ),
-    ],
-)
-def test_the_late_feasibility_sentence_agrees_in_number(
-    late: dict[str, float], expected: str
-) -> None:
-    """Both branches of the sentence: #123's table has one late instance, the one before it five."""
-    report = _committed_report()
-    fp = report.trace.feasibility
-    at_five = fp.counts[-1] - len(late)
-    counts = [at_five if t <= 5.0 else c for t, c in zip(fp.checkpoints, fp.counts, strict=True)]
-    report = replace(
-        report,
-        trace=replace(report.trace, feasibility=replace(fp, late_feasible=late, counts=counts)),
-    )
-    assert expected in README_RENDERERS["feasibility"](report)
-
-
-def test_a_readme_missing_or_inventing_a_block_is_refused() -> None:
-    blocks = {"a": "x"}
-    with pytest.raises(ValueError, match="missing \\['a'\\]"):
-        apply_readme_blocks("no blocks here\n", blocks)
-    invented = (
-        "<!-- campaign_report:begin a -->\nx\n<!-- campaign_report:end a -->\n"
-        "<!-- campaign_report:begin b -->\ny\n<!-- campaign_report:end b -->\n"
-    )
-    with pytest.raises(ValueError, match="unknown \\['b'\\]"):
-        apply_readme_blocks(invented, blocks)
-
-
-def test_the_cli_checks_and_writes_a_readme(tmp_path: Path) -> None:
-    _write_campaign(tmp_path)
-    readme = tmp_path / "README.md"
-    readme.write_text(
-        "intro\n"
-        + "".join(
-            f"<!-- campaign_report:begin {name} -->\n<!-- campaign_report:end {name} -->\n"
-            for name in README_RENDERERS
-        )
-    )
-    args = ["--inst-dir", str(tmp_path), "--budget", "60"]
-    assert main([*args, "--check-readme", str(readme)]) == 1
-    assert main([*args, "--write-readme", str(readme)]) == 0
-    assert main([*args, "--check-readme", str(readme)]) == 0
-    assert readme.read_text().startswith("intro\n")
 
 
 # --- the aggregation rule, with a FEASIBLE documented failure ---------------------
@@ -913,7 +785,7 @@ def test_the_driver_summary_warns_instead_of_raising(
     assert "not in bounds.csv" in err
 
 
-# --- a feasible documented failure; --write-readme refusals; one seed; pct cells --
+# --- a feasible documented failure; one seed; pct cells ---------------------------
 
 
 def _write_feasible_elec_campaign(directory: Path) -> None:
@@ -928,46 +800,12 @@ def _write_feasible_elec_campaign(directory: Path) -> None:
     )
 
 
-def test_a_feasible_documented_failure_refuses_write_readme(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _write_feasible_elec_campaign(tmp_path)
-    readme = tmp_path / "README.md"
-    readme.write_text("untouched\n")
-    code = main(["--inst-dir", str(tmp_path), "--budget", "60", "--write-readme", str(readme)])
-    assert code == 2
-    assert readme.read_text() == "untouched\n"
-    assert "refusing --write-readme" in capsys.readouterr().err
-
-
 def test_a_feasible_documented_failure_is_reported_in_every_other_mode(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _write_feasible_elec_campaign(tmp_path)
     assert main(["--inst-dir", str(tmp_path), "--budget", "60"]) == 0
     assert f"documented failure {ELEC} came back FEASIBLE" in capsys.readouterr().err
-
-
-def test_the_tally_states_its_claim_set_when_a_documented_failure_is_feasible(
-    tmp_path: Path,
-) -> None:
-    _write_feasible_elec_campaign(tmp_path)
-    report = build_report(tmp_path, budget=60.0, seed=None, machine=None, feas_tol=None)
-    tally = _readme_tally(report)
-    assert "| **feasible** | **2** |" in tally
-    assert "over the 1 feasible claim-set rows" in tally
-    assert f"`{ELEC}` came back feasible" in tally
-
-
-def test_a_budget_the_tables_contradict_refuses_write_readme(tmp_path: Path) -> None:
-    _write_campaign(tmp_path)
-    readme = tmp_path / "README.md"
-    readme.write_text("untouched\n")
-    code = main(["--inst-dir", str(tmp_path), "--budget", "30", "--write-readme", str(readme)])
-    assert code == 2
-    assert readme.read_text() == "untouched\n"
-    report = build_report(tmp_path, budget=60.0, seed=None, machine=None, feas_tol=None)
-    assert readme_write_refusal(report) is None
 
 
 def test_build_report_reads_one_seeds_files_from_any_path(tmp_path: Path) -> None:
@@ -987,20 +825,6 @@ def test_build_report_reads_one_seeds_files_from_any_path(tmp_path: Path) -> Non
         trace_csv=seed_dir / "trace.csv",
     )
     assert report.results.counts.roster == 2
-
-
-@pytest.mark.parametrize(
-    ("value", "cell"),
-    [
-        (99.99999, "100%"),
-        (99.578, "99.6%"),
-        (2324.1, "2324%"),
-        (27.0, "27.0%"),
-        (0.0678, "0.0678%"),
-    ],
-)
-def test_percentage_cells_never_print_a_bare_decimal_point(value: float, cell: str) -> None:
-    assert _pct_cell(value) == cell
 
 
 # --- run records and the per-seed table (#141) ------------------------------------
@@ -1050,9 +874,6 @@ def test_a_run_record_supplies_the_budget_seed_and_machine(tmp_path: Path) -> No
     assert p.machine is not None and "box (Ryzen), 16 CPUs (8 usable), 32.0 GiB RAM" in p.machine
     assert "1 solve(s) at a time" in p.machine
     assert p.warnings == []
-    block = readme_blocks(report)["provenance"]
-    assert "read from `comparison.run.json`" in block
-    assert "stated to the generator" not in block
 
 
 def test_a_stated_value_the_record_contradicts_is_warned_and_the_record_wins(
@@ -1073,7 +894,7 @@ def test_a_record_for_another_commit_than_the_table_is_refused(tmp_path: Path) -
     """What a kill between the driver's table and record writes leaves behind.
 
     Read, it would supply another run's budget (the anytime horizon), seed and
-    machine, and `--write-readme` would publish them as read from the record.
+    machine, and the summary would publish them as read from the record.
     """
     _write_campaign(tmp_path)
     _write_record(tmp_path / "comparison.csv", _record(commit="fff0000"))
@@ -1092,9 +913,9 @@ def test_without_a_record_the_budget_is_still_required(tmp_path: Path) -> None:
 
 
 def test_the_committed_tables_are_read_from_their_run_record() -> None:
-    """#123 published the table with a record: the README renders from it, not from flags."""
+    """#123 published the table with a record: the summary reads it, not flags."""
     assert run_record_path(DEFAULT_INST_DIR / "comparison.csv").exists()
-    assert (README_BUDGET, README_SEED, README_MACHINE) == (None, None, None)
+    assert (COMMITTED_BUDGET, COMMITTED_SEED, COMMITTED_MACHINE) == (None, None, None)
     provenance = _committed_report().provenance
     assert provenance.run_record == "comparison.run.json"
     assert provenance.warnings == []
@@ -1309,12 +1130,12 @@ def test_the_cli_prints_the_seed_spread_at_the_configuration_most_seeds_share(
 
 
 @pytest.mark.parametrize(
-    "flag", [["--check-readme", "x"], ["--json", "x"], ["--budget", "60"], ["--write-readme", "x"]]
+    "flag", [["--json", "x"], ["--budget", "60"], ["--seed", "1"], ["--machine", "x"]]
 )
 def test_seeds_refuses_the_flags_it_would_ignore(
     tmp_path: Path, flag: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`--seeds --check-readme` exiting 0 would read as a passing gate that checked nothing."""
+    """`--seeds --json x` exiting 0 would read as a summary written that was not."""
     _three_seeds(tmp_path)
     assert main(["--inst-dir", str(tmp_path), "--seeds", *flag]) == 2
     assert f"{flag[0]} would be ignored" in capsys.readouterr().err
@@ -1372,30 +1193,6 @@ def test_the_seed_summary_follows_the_configuration_most_seeds_share(tmp_path: P
     summary = seeds_report(tmp_path, None)
     assert (summary.seeds, summary.budget_seconds) == ([1, 2, 3], 60.0)
     assert summary.left_out == {4: "budget 5s, not 60s"}
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "<!-- campaign_report:begin a -->\nhand-written prose\n"
-        "<!-- campaign_report:begin a -->\nold\n<!-- campaign_report:end a -->\n",
-        "<!-- campaign_report:begin a -->\nold\n<!-- campaign_report:end a -->\n"
-        "<!-- campaign_report:end a -->\n",
-    ],
-    ids=["stray-begin", "stray-end"],
-)
-def test_a_stray_readme_marker_is_refused_not_swallowed(text: str) -> None:
-    """A stray begin pairs with the real block's end, so a rewrite would delete the prose."""
-    with pytest.raises(ValueError, match="duplicated \\['a'\\]"):
-        apply_readme_blocks(text, {"a": "x"})
-
-
-def test_check_readme_refuses_output_flags_it_would_not_honour(tmp_path: Path) -> None:
-    _write_campaign(tmp_path)
-    summary = tmp_path / "summary.json"
-    args = ["--inst-dir", str(tmp_path), "--budget", "60", "--json", str(summary)]
-    assert main([*args, "--check-readme", str(tmp_path / "README.md")]) == 2
-    assert not summary.exists()
 
 
 def test_a_roster_directory_without_a_campaign_reports_no_traceback(

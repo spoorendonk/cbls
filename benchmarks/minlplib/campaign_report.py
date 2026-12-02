@@ -1,6 +1,6 @@
-"""Regenerate every run-derived number the MINLPLib README states (issue #142).
+"""Summarise the curated MINLPLib campaign's committed tables as JSON (issue #142).
 
-It derives the README's ~15 derived quantities -- tallies, gap buckets, the
+It derives the campaign's aggregates -- tallies, gap buckets, the
 cumulative-feasibility table, the SCIP head-to-head -- from the campaign's own
 committed outputs and nothing else, so none is recomputed by hand:
 
@@ -13,15 +13,11 @@ committed outputs and nothing else, so none is recomputed by hand:
 It solves nothing. Usage, from the repository root:
 
     .venv/bin/python3 benchmarks/minlplib/campaign_report.py --budget 60 --seed 1 \\
-        [--machine "..."] [--json summary.json] \\
-        [--write-readme README.md | --check-readme README.md]
+        [--machine "..."] [--json summary.json]
 
-THE README IS GENERATOR-OWNED where it states a derived number: each such table
-or paragraph sits between `<!-- campaign_report:begin NAME -->` / `end` markers,
-`README_RENDERERS` renders every block's whole body, `--write-readme` rewrites
-them and `--check-readme` (and the test suite) fails on a stale one.
-
-With neither output flag the summary JSON goes to stdout. `--budget` is
+Without `--json` the summary JSON goes to stdout. The README blocks it once
+wrote went with the benchmark READMEs (#497); `campaign_summary.json` is the
+committed summary. `--budget` is
 required unless `comparison.run.json` records it (#141; the committed table
 predates the record): it is the horizon the anytime
 score integrates over, and the output says it was supplied rather than read. It
@@ -89,7 +85,7 @@ from benchmarks.minlplib.runner import (  # noqa: E402
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
 DEFAULT_INST_DIR = Path(__file__).resolve().parents[1] / "instances" / "minlplib"
 
@@ -121,7 +117,7 @@ GAP_THRESHOLDS_PCT: tuple[float, ...] = (0.01, 1.0, 10.0)
 ZERO_BKS = SAFE_GAP_ABSOLUTE_BELOW
 
 #: The both-solved CBLS/SCIP quality buckets admit only |BKS| at least this: below
-#: it a percentage against the bound is not informative (README, "SCIP baseline").
+#: it a percentage against the bound is not informative (the retired README, #497).
 HEAD_TO_HEAD_MIN_ABS_BKS = 1e-4
 
 #: The runner's default feasibility tolerance (`cbls::kDefaultFeasibilityTolerance`).
@@ -130,7 +126,7 @@ DEFAULT_FEAS_TOL = 1e-6
 
 #: The runner's EARLIER margin rule compared a gap PERCENTAGE against this, i.e.
 #: 1e-8 relative. Rows it would have flagged better-than-bks are listed so the
-#: README's "those are ties, not improvements" example is regenerated too.
+#: retired README's "those are ties, not improvements" example is regenerated too.
 LEGACY_MARGIN_PCT = 1e-6
 
 #: Times (seconds) at which the cumulative-feasibility profile is read. Points
@@ -176,7 +172,7 @@ BUDGET_EVIDENCE_TOLERANCE = 0.05
 NOT_RECORDED = "not recorded"
 
 #: The committed machine-readable summary of the published campaign, beside the
-#: tables it summarises. README step 2 writes it with `--json`.
+#: tables it summarises. `--json` writes it.
 SUMMARY_JSON_NAME = "campaign_summary.json"
 
 
@@ -482,7 +478,7 @@ class RosterCounts:
     verification_failures: int
     #: Documented-failure instances present in the table.
     documented_failures: list[str]
-    #: A documented failure that came back FEASIBLE: README says stop and check
+    #: A documented failure that came back FEASIBLE: stop and check
     #: #110/#116 before publishing anything about it.
     documented_failures_feasible: list[str]
     total_wall_seconds: float
@@ -579,7 +575,7 @@ def gap_buckets(
     A zero-BKS row's gap cell is an absolute residual, so it is excluded -- unless
     `keep_exact_zero` and its objective is exactly zero too, which is an exact
     match whatever the threshold. `keep_exact_zero=False` is the stricter variant
-    the README quotes beside the headline buckets.
+    the retired README (#497) quoted beside the headline buckets.
     """
     feasible = [r for r in rows if r.feasible and not r.excluded and not math.isnan(r.gap_pct)]
     zero = [r for r in feasible if r.zero_bks]
@@ -605,8 +601,9 @@ def legacy_margin_ties(rows: Sequence[Row]) -> list[BandExample]:
     """Feasible claim rows the EARLIER margin rule would have called better-than-bks.
 
     That rule flagged a gap percentage below `-LEGACY_MARGIN_PCT`; every row it
-    catches here is a tie under the current two-band rule, which is the point the
-    README makes with them. Zero-BKS rows are skipped (their cell is not a percent).
+    catches here is a tie under the current two-band rule, the point the retired
+    README (#497) made with them. Zero-BKS rows are skipped (their cell is not a
+    percent).
     """
     return [
         BandExample(r.instance, r.gap_pct, r.primal_bks)
@@ -763,7 +760,7 @@ class ImprovementTiming:
     first_feasible: dict[str, float]
     last_improvement: dict[str, float]
     #: The instance with the most improvements, and its consecutive-incumbent ratio:
-    #: the README's evidence that the trace measures the bound-tightening step.
+    #: the retired README's (#497) evidence that the trace measures the bound-tightening step.
     #: First/last are in the instance's own sense (un-negated on a maximize row).
     most_steps_instance: str | None
     most_steps_incumbents: int
@@ -1132,7 +1129,7 @@ def head_to_head(
 
 #: #107's BEFORE column, from the pre-#107 run, which is not committed: the
 #: within-10% count of each group and the free-variable instances it named. Fixed
-#: constants (the run cannot be regenerated); the README's AFTER - BEFORE
+#: constants (the run cannot be regenerated); the retired README's AFTER - BEFORE
 #: sentences are rendered from these and the generated AFTER column.
 FREE_VARIABLES_BEFORE_WITHIN_10PCT = 1
 NO_FREE_VARIABLES_BEFORE_WITHIN_10PCT = 20
@@ -1700,7 +1697,7 @@ class CampaignReport:
     not_regenerated: list[str]
 
 
-#: Numbers the README states that this report deliberately does NOT regenerate,
+#: Numbers the retired README (#497) stated that this report deliberately does NOT regenerate,
 #: and why. Printed in every output so a reader can tell "not derived" from
 #: "derived and agreeing".
 NOT_REGENERATED: tuple[str, ...] = (
@@ -1951,625 +1948,6 @@ def to_json(report: CampaignReport) -> str:
 
 
 # --------------------------------------------------------------------------
-# Number formatting shared by the README blocks.
-# --------------------------------------------------------------------------
-
-
-def _pct(part: int, whole: int) -> str:
-    return f"{100.0 * part / whole:.0f}%" if whole else "n/a"
-
-
-def _g(value: float, digits: int = 3) -> str:
-    return "NaN" if math.isnan(value) else f"{value:.{digits}g}"
-
-
-def _thresholds(values: Sequence[float]) -> list[str]:
-    return [f"≤{t:g}%" for t in values]
-
-
-# --------------------------------------------------------------------------
-# README blocks: the README's derived text, owned by this module.
-# --------------------------------------------------------------------------
-
-#: Every derived number in the benchmark README lives between a pair of these
-#: markers, and `readme_blocks` renders each block's whole body. A README edit
-#: inside a block that this module would not have written makes
-#: `check_readme` fail; a number left outside the blocks must be one of the
-#: kinds `NOT_REGENERATED` names.
-README_BEGIN = "<!-- campaign_report:begin {name} -->"
-README_END = "<!-- campaign_report:end {name} -->"
-_README_BLOCK = re.compile(
-    r"<!-- campaign_report:begin (?P<name>[a-z0-9-]+) -->\n(?P<body>.*?)"
-    r"<!-- campaign_report:end (?P=name) -->",
-    re.DOTALL,
-)
-#: Any single marker, paired or not: `_README_BLOCK` pairs a begin with the NEXT
-#: end of its name, so a stray or repeated marker would otherwise be swallowed
-#: into a block body -- and `--write-readme` would delete the text after it.
-_README_MARKER = re.compile(r"<!-- campaign_report:(?:begin|end) (?P<name>[a-z0-9-]+) -->")
-
-_WORDS = [
-    "zero",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-]
-
-
-def _word(n: int, *, capital: bool = False) -> str:
-    """A small count spelled out, as the README's prose writes it."""
-    text = _WORDS[n] if 0 <= n < len(_WORDS) else str(n)
-    return text.capitalize() if capital else text
-
-
-def _sci(value: float, digits: int = 2) -> str:
-    """Scientific notation without exponent padding: 8.3e-5, 3.07e-4."""
-    mantissa, exponent = f"{value:.{digits - 1}e}".split("e")
-    return f"{mantissa}e{int(exponent)}"
-
-
-def _plain(value: float) -> str:
-    """`:g` without the exponent padding: 1e-6, 1e9, 8.46."""
-    return re.sub(
-        r"e([+-])0*(\d)", lambda m: "e" + ("-" if m[1] == "-" else "") + m[2], f"{value:g}"
-    )
-
-
-def _pct_cell(value: float) -> str:
-    # Decided on the ROUNDED value: 99.96 at three significant digits is 100, and
-    # `:#.3g` would print it as "100.".
-    if abs(float(f"{value:.3g}")) >= 100:
-        return f"{value:.0f}%"
-    if abs(value) >= 0.01:
-        return f"{value:#.3g}%"
-    return f"{_sci(value)}%"
-
-
-def _and_list(items: Sequence[str]) -> str:
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " and " + items[-1]
-
-
-def _tick(names: Iterable[str]) -> list[str]:
-    return [f"`{n}`" for n in names]
-
-
-def _readme_provenance(r: CampaignReport) -> str:
-    p = r.provenance
-    seed = f"seed {p.seed}" if p.seed is not None else "seed not recorded"
-    machine = p.machine if p.machine else "not recorded"
-    where = (
-        f"the budget, the seed and the machine are read from `{p.run_record}`, which the "
-        "driver writes at publish time"
-        if p.run_record
-        else "the budget and the seed are recorded in no table and are stated to the generator"
-    )
-    return (
-        f"Latest run: **{p.budget_seconds:g}s per instance, {seed}, feasibility tolerance "
-        f"{_plain(p.feas_tol)}**, engine commit `{p.engine_commit}` (recorded per row in "
-        f"`comparison.csv`; {where}; machine: "
-        f"{machine})."
-    )
-
-
-def _readme_tally(r: CampaignReport) -> str:
-    c, v = r.results.counts, r.results.verdicts
-    return "\n".join(
-        [
-            "| | count |",
-            "|---|---|",
-            f"| roster | {c.roster} |",
-            f"| parsed and built (closed-model rate) | {c.built} ({c.built_pct:.0f}%) |",
-            f"| of which mixed-integer (integrality enforced) | {c.mixed_integer} |",
-            f"| **feasible** | **{c.feasible}** |",
-            f"| — matching BKS (within the tie band) | {v.matches_bks} |",
-            f"| — better than BKS, but inside the tolerance slack | {v.within_tolerance} |",
-            f"| — worse than BKS | {v.worse} |",
-            f"| — better than BKS | {v.better} |",
-            f"| infeasible | {c.infeasible} |",
-            f"| unsupported / read errors / non-finite | "
-            f"{c.coverage_gaps + c.errors + c.non_finite} |",
-            f"| integrality mismatches vs catalogue | {c.integrality_mismatches} |",
-            f"| verification failures | {c.verification_failures} |",
-            "",
-            _claim_set_sentence(r),
-        ]
-    )
-
-
-def _claim_set_sentence(r: CampaignReport) -> str:
-    c, v = r.results.counts, r.results.verdicts
-    text = (
-        f"The four verdict rows are over the {v.denominator} feasible claim-set rows; "
-        f"{_and_list(_tick(c.documented_failures)) or 'no instance'} "
-        "are excluded from them per the aggregation rule below"
-    )
-    if c.documented_failures_feasible:
-        text += (
-            f", and {_and_list(_tick(c.documented_failures_feasible))} came back feasible, "
-            "so the feasible row counts it and the verdict rows do not"
-        )
-    if v.no_bks:
-        text += f". {v.no_bks} feasible rows have no published bound"
-    if v.unclassified:
-        text += f". Unclassified verdicts: {_and_list(_tick(v.unclassified))}"
-    if c.errors:
-        text += f". No search completed on: {_and_list(_tick(c.error_instances))}"
-    return text + "."
-
-
-def _readme_rule(r: CampaignReport) -> str:
-    return f"**Aggregation rule.** {r.results.rule}"
-
-
-def _readme_gap_buckets(r: CampaignReport) -> str:
-    res = r.results
-    gb, gs = res.gap_buckets, res.gap_buckets_strict
-    buckets = ", ".join(
-        f"{n} within {t:g}%{' of BKS' if i == 0 else ''}"
-        for i, (n, t) in enumerate(zip(gb.counts, gb.thresholds_pct, strict=True))
-    )
-    zero = _tick(res.zero_bks_instances)
-    excluded = _tick(gb.excluded_zero_bks)
-    retained = _tick(gb.retained_zero_bks)
-    by_name = {f.instance: f for f in r.per_instance}
-    one_pct = gb.thresholds_pct.index(1.0) if 1.0 in gb.thresholds_pct else None
-    inside = [
-        f"`{n}` (gap cell {_g(by_name[n].gap_pct, 4)})"
-        for n in gb.excluded_zero_bks
-        if one_pct is not None and by_name[n].gap_pct <= 1.0
-    ]
-    lines = [
-        f"Gap distribution over {gb.denominator} of the {res.verdicts.denominator} feasible "
-        f"claim-set instances: **{buckets}.**",
-        "",
-        f"{_word(len(zero), capital=True)} rows have a numerically zero BKS "
-        f"(`|BKS| < {_plain(ZERO_BKS)}`), for which the runner writes an *absolute* residual into "
-        "the `gap_to_bks%` column rather than a meaningless percentage against zero: "
-        f"{_and_list(zero)}. Those values are not percentages. The buckets above exclude "
-        f"{_and_list(excluded) or 'none of them'}, whose residual is non-zero, and retain "
-        f"{_and_list(retained) or 'none'}, where objective and BKS are both exactly 0 and "
-        "so are exact matches at any threshold. Excluding all of them instead gives "
-        f"{' / '.join(str(n) for n in gs.counts)} over {gs.denominator} rows.",
-    ]
-    if inside:
-        lines[-1] += (
-            " Counting the excluded rows *as* percentages would have put "
-            f'{_and_list(inside)} inside the "within 1%" bucket.'
-        )
-    return "\n".join(lines)
-
-
-def _readme_two_band(r: CampaignReport) -> str:
-    res = r.results
-    v = res.verdicts
-    if v.better == 0:
-        opening = "Nothing in this roster beats a published bound."
-    else:
-        opening = f"{_word(v.better, capital=True)} rows beat a published bound."
-    ties = sorted(res.legacy_margin_ties, key=lambda e: -e.gap_pct)
-    if ties:
-        listed = _and_list([f"`{e.instance}` at {_sci(-e.gap_pct)} percent" for e in ties])
-        legacy = (
-            " Under the runner's earlier margin rule — which compared a *percentage* "
-            f"against {_plain(LEGACY_MARGIN_PCT)}, i.e. 1e-8 relative — {_word(len(ties))} "
-            f"rows of this run would have been flagged `better-than-bks`: {listed}. "
-            "Those are ties, not improvements."
-        )
-    else:
-        legacy = ""
-    false_ties = res.single_band_false_ties
-    if false_ties:
-        example = _and_list(
-            [
-                f"`{e.instance}` (BKS {_sci(e.primal_bks, 3)}) as matching BKS when it was "
-                f"{_pct_cell(e.gap_pct)} worse"
-                for e in false_ties
-            ]
-        )
-    else:
-        example = "a small-objective row worse than BKS as matching it"
-    return "\n".join(
-        [
-            opening + legacy,
-            "",
-            "Two bands are used, deliberately different. An improvement is only *claimed* "
-            "when it exceeds `max(1e-6·(|BKS|+1), 10·feas_tol)`: we accept solutions "
-            "violating a constraint by up to `feas_tol`, and that slack itself buys a small "
-            "objective gain. A *tie* requires the much tighter, purely relative "
-            f"`1e-6·(|BKS|+1)` — using one band for both would have published {example}, "
-            "because at that magnitude the absolute floor dwarfs the relative tie band. A "
-            "row that improves on BKS by more than the tie band but less than the claim "
-            "threshold falls between the two and is labelled `within-tolerance-of-bks` "
-            "rather than being miscounted as worse.",
-        ]
-    )
-
-
-def _readme_anytime(r: CampaignReport) -> str:
-    at = r.trace.anytime
-    zero_in = [
-        n
-        for n in r.results.gap_buckets.excluded_zero_bks
-        if any(a.instance == n and math.isfinite(a.primal_integral) for a in at.per_instance)
-    ]
-    excluded = _and_list(_tick(r.results.counts.documented_failures)) or "none"
-    text = (
-        "**Anytime score.** The MIPfeas Primal Integral "
-        "(`benchmarks/common/primal_integral.py`) of the committed trace against BKS over "
-        f'the {at.budget_seconds:g}s budget — 0 is "at BKS from the first instant", '
-        f'{NO_SOLUTION_GAP:g} is "never feasible" — over the {at.denominator} instances '
-        f"outside the documented failures ({excluded}): **mean {at.mean:.3f}, median "
-        f"{at.median:.3f}, shifted geometric mean {at.shifted_geometric_mean:.3g}**. A "
-        "maximize row's trace is negated, so its reference is −BKS (at catalogue "
-        "precision, from `bounds.csv`). BKS is not a proven optimum, so an incumbent "
-        "past it scores a positive gap"
-    )
-    if zero_in:
-        text += (
-            f"; and the zero-BKS rows left out of the gap buckets ({_and_list(_tick(zero_in))}) "
-            "are *in* this score, because the scorer's own zero test is 1e-6 absolute"
-        )
-    if at.unscored:
-        text += f". Unscored: {_and_list(_tick(at.unscored))}"
-    return text + (
-        ". The per-instance scores, with the reference each was scored against, are in "
-        f"`{SUMMARY_JSON_NAME}`; with one seed, each is one draw."
-    )
-
-
-def _readme_feasibility(r: CampaignReport) -> str:
-    fp = r.trace.feasibility
-    late = list(fp.late_feasible.items())
-    at_late = (
-        fp.counts[fp.checkpoints.index(LATE_FEASIBLE_AFTER)]
-        if LATE_FEASIBLE_AFTER in fp.checkpoints
-        else None
-    )
-    lines = [
-        "Measured from the committed trace, not assumed. Cumulative instances with a "
-        f"feasible solution by time t (of {fp.roster}):",
-        "",
-        "| by | " + " | ".join(f"{t:g}s" for t in fp.checkpoints) + " |",
-        "|----|" + "|".join("----" for _ in fp.checkpoints) + "|",
-        "| feasible | " + " | ".join(str(n) for n in fp.counts) + " |",
-        "",
-    ]
-    if late and at_late is not None:
-        names = ", ".join(f"`{k}` ({t:.1f}s)" for k, t in late)
-        one = len(late) == 1
-        them = "both" if len(late) == 2 else f"all {_word(len(late))}"
-        lines.append(
-            f"**What a {LATE_FEASIBLE_AFTER:g}s budget would lose.** "
-            f"{_word(len(late), capital=True)} instance{'' if one else 's'} "
-            f"reach{'es' if one else ''} feasibility only after {LATE_FEASIBLE_AFTER:g}s — "
-            f"{names} — so a {LATE_FEASIBLE_AFTER:g}s budget would publish "
-            f"{'it' if one else them} as infeasible, {at_late} solved instead of "
-            f"{fp.counts[-1]}. Which instance{' varies' if one else 's vary'} between draws."
-        )
-    else:
-        lines.append(f"No instance reaches feasibility after {LATE_FEASIBLE_AFTER:g}s in this run.")
-    return "\n".join(lines)
-
-
-def _readme_improvement(r: CampaignReport) -> str:
-    it = r.trace.improvement
-    d = it.denominator
-    text = (
-        "Solution *quality* over time is a weaker argument than it first appears, and is "
-        f"recorded here with that caveat. Of the {d} claim-set instances that become "
-        "feasible, "
-        f"{_pct(it.stopped_early, d)} stop improving within the first "
-        f"{'second' if EARLY_STOP_SECONDS == 1.0 else f'{EARLY_STOP_SECONDS:g}s'} while "
-        f"{_pct(it.still_improving, d)} are still improving in the final "
-        f"{LATE_WINDOW_SECONDS:g} seconds — reading an improvement as a strict decrease of "
-        "the trace's *printed*, six-significant-digit objective. Read off the engine's own "
-        f"`new_best` flag instead, the split is {_pct(it.new_best_stopped_early, d)} / "
-        f"{_pct(it.new_best_still_improving, d)}. The two part because "
-        f"{it.sub_resolution_new_best_rows} of the trace's `new_best` rows print the same "
-        "objective as the row before: improvements below the trace's print resolution, "
-        "which the printed reading cannot see and the flag counts."
-    )
-    if it.sub_resolution_by_instance:
-        top, count = max(it.sub_resolution_by_instance.items(), key=lambda kv: (kv[1], kv[0]))
-        text += f" {count} of the {it.sub_resolution_new_best_rows} are on `{top}`."
-    if it.most_steps_instance is not None:
-        text += (
-            "\n\nBut the incumbent trace cannot be read as pure search progress: "
-            "`record_best` tightens the objective bound by `1e-3·(|obj|+1)` per accepted "
-            "solution — the relative step was fixed at 1e-3 until #241, which shrinks it "
-            "toward 1e-6 only at a stall — so improvements are *floored* at roughly 0.1% "
-            "steps. The measured "
-            f"median consecutive-incumbent ratio on `{it.most_steps_instance}` (the instance "
-            f"with the most improvements) is {it.most_steps_median_ratio:.7f} — "
-            f"1 − {1 - it.most_steps_median_ratio:.4g}, against the bound step's 1 − 1e-3 — "
-            f"and it takes {it.most_steps_incumbents - 1} such steps "
-            f"({it.most_steps_incumbents} incumbents) to walk from "
-            f"{_plain(float(f'{it.most_steps_first:.3g}'))} down to "
-            f"{_plain(float(f'{it.most_steps_last:.3g}'))}."
-        )
-    return text
-
-
-def _readme_infeasible(r: CampaignReport) -> str:
-    c = r.results.counts
-    return (
-        f"Left infeasible in this table: {_and_list(_tick(c.infeasible_instances)) or 'none'} "
-        f"({c.infeasible} of {c.roster})."
-    )
-
-
-def _readme_scip_verification(r: CampaignReport) -> str:
-    n = r.head_to_head.scip.verification_failures
-    return f"{_word(n, capital=True)} rows in this run failed that check."
-
-
-def _readme_scip_read(r: CampaignReport) -> str:
-    return (
-        "SCIP's `.nl` reads total "
-        f"{r.head_to_head.scip.total_read_seconds:.3f}s across the roster (`read_seconds`)."
-    )
-
-
-def _readme_hardware(r: CampaignReport) -> str:
-    cb, sc = r.head_to_head.cbls, r.head_to_head.scip
-    budget = r.provenance.budget_seconds
-    if cb.hit_limit == cb.roster:
-        cbls = (
-            f"CBLS never terminates early — its {cb.total_wall_seconds:.0f}s is "
-            f"{cb.roster} × {budget:g}s by construction, and is therefore independent of "
-            "the machine entirely."
-        )
-    else:
-        cbls = (
-            f"CBLS stopped before its budget on {cb.roster - cb.hit_limit} instances; its "
-            f"total is {cb.total_wall_seconds:.0f}s."
-        )
-    return "\n".join(
-        [
-            f"- The **wall-clock totals are the robust number.** {cbls} SCIP's "
-            f"{sc.total_wall_seconds:.0f}s is dominated by proving optimality on "
-            f"{sc.proved_optimal} instances and stopping, not by clock rate; even a 2x "
-            f"hardware advantage would leave {sc.total_wall_seconds / 2:.0f}s against "
-            f"{cb.total_wall_seconds:.0f}s.",
-            "- The **counts are what a hardware difference would actually move.** Both",
-            '  "feasible within the budget" and "proved optimal within the budget" scale with',
-            "  machine speed, so those are the numbers a faster or slower box would change — in",
-            "  either direction, for either solver.",
-        ]
-    )
-
-
-def _readme_head_to_head(r: CampaignReport) -> str:
-    cb, sc = r.head_to_head.cbls, r.head_to_head.scip
-    budget = r.provenance.budget_seconds
-    return "\n".join(
-        [
-            "| | CBLS | SCIP |",
-            "|---|---|---|",
-            f"| feasible | {cb.feasible} / {cb.roster} | **{sc.feasible} / {sc.roster}** |",
-            f"| proved optimal | n/a (primal heuristic) | {sc.proved_optimal} / {sc.roster} |",
-            f"| hit the {budget:g}s limit | {cb.hit_limit} | {sc.hit_limit} |",
-            f"| total wall over the roster | {cb.total_wall_seconds:.0f}s | "
-            f"{sc.total_wall_seconds:.0f}s (median {sc.median_wall_seconds:.2f}s; "
-            f"{sc.under_one_second} instances under 1s) |",
-            f"| integrality mismatches vs catalogue | {cb.integrality_mismatches} | "
-            f"{sc.integrality_mismatches} |",
-            f"| verification failures | {cb.verification_failures} | {sc.verification_failures} |",
-        ]
-    )
-
-
-def _readme_disjoint(r: CampaignReport) -> str:
-    h = r.head_to_head
-    budget = r.provenance.budget_seconds
-    cbls_failed = h.cbls.roster - h.cbls.feasible
-    scip_rescues = [d for d in h.disjoint_failures if d.scip_feasible]
-    quick = [d for d in scip_rescues if d.scip_status == "optimal" and d.scip_wall_seconds < 0.25]
-    other_way = [d for d in h.disjoint_failures if d.cbls_feasible]
-    howmany = (
-        ("both" if cbls_failed == 2 else f"all {_word(cbls_failed)}")
-        if len(scip_rescues) == cbls_failed
-        else f"{_word(len(scip_rescues))} of the {_word(cbls_failed)}"
-    )
-    lead = (
-        "**The failures are almost disjoint, and that is the useful part.** SCIP reaches a "
-        f"feasible solution on {howmany} instances CBLS did not solve in this run"
-    )
-    if quick:
-        lead += f" — {_word(len(quick))} of them proved optimal in under a quarter of a second"
-    lead += "."
-    if other_way:
-        lead += (
-            f" {_word(len(other_way), capital=True)} row{'s go' if len(other_way) > 1 else ' goes'}"
-            " the other way: CBLS feasible where SCIP found no feasible solution in "
-            f"{budget:g}s."
-        )
-    rows = ["| Instance | CBLS | SCIP |", "|---|---|---|"]
-    for d in h.disjoint_failures:
-        cbls_cell = (
-            f"{_g(d.cbls_objective, 6)} ({d.cbls_gap_pct:.2f}% from BKS)"
-            if d.cbls_feasible
-            else "infeasible"
-        )
-        if d.scip_feasible:
-            status = "proved optimal" if d.scip_status == "optimal" else d.scip_status
-            scip_cell = (
-                f"{_g(d.scip_objective, 6)} ({d.scip_gap_pct:.2f}% from BKS), {status} in "
-                f"{d.scip_wall_seconds:.2f}s"
-            )
-        else:
-            scip_cell = (
-                f"**no feasible solution in {budget:g}s** ({d.scip_status}); dual bound "
-                f"{_g(d.scip_dual_bound, 4)}"
-            )
-        rows.append(f"| `{d.instance}` | {cbls_cell} | {scip_cell} |")
-    return "\n".join([lead, "", *rows])
-
-
-def _readme_quality(r: CampaignReport) -> str:
-    h = r.head_to_head
-    return "\n".join(
-        [
-            "**Solution quality where both are feasible.** Buckets over the "
-            f"{h.quality_denominator} instances that both solve and whose "
-            f"`|BKS| >= {_plain(HEAD_TO_HEAD_MIN_ABS_BKS)}` (below that a percentage against the "
-            "bound is not informative — see the zero-BKS discussion above), outside the "
-            "documented failures:",
-            "",
-            "| | " + " | ".join(_thresholds(h.quality_thresholds_pct)) + " |",
-            "|---|" + "|".join("---" for _ in h.quality_thresholds_pct) + "|",
-            "| CBLS | " + " | ".join(str(n) for n in h.cbls_quality) + " |",
-            "| SCIP | " + " | ".join(str(n) for n in h.scip_quality) + " |",
-        ]
-    )
-
-
-def _readme_cbls_ahead(r: CampaignReport) -> str:
-    ahead = r.head_to_head.cbls_ahead
-    budget = r.provenance.budget_seconds
-    if not ahead:
-        return "No instance goes the other way by more than the claim band and the cell resolution."
-    lead = (
-        f"{_word(len(ahead), capital=True)} instances go the other way by a margin larger "
-        "than both the claim band and the table's six-significant-digit resolution"
-    )
-    if all(a.scip_status == "timelimit" for a in ahead):
-        lead += f", and every one is a row where SCIP exhausted the {budget:g}s budget"
-    rows = ["| Instance | CBLS gap | SCIP gap | SCIP status |", "|---|---|---|---|"]
-    for a in sorted(ahead, key=lambda a: -a.scip_gap_pct):
-        cbls = "**matches BKS**" if a.cbls_verdict == "matches-bks" else _pct_cell(a.cbls_gap_pct)
-        rows.append(f"| `{a.instance}` | {cbls} | {_pct_cell(a.scip_gap_pct)} | {a.scip_status} |")
-    return "\n".join([lead + ":", "", *rows])
-
-
-def _readme_free_variables(r: CampaignReport) -> str:
-    fv = r.free_variables
-    if fv is None:
-        return "Not derivable: a roster `.nl` file is missing."
-    return "\n".join(
-        [
-            "| | instances | eligible | within 10% |",
-            "|---|---|---|---|",
-            f"| ≥1 free variable | {fv.with_free} | {fv.with_free_eligible} | "
-            f"{fv.with_free_within_10pct} |",
-            f"| no free variables | {fv.without_free} | {fv.without_free_eligible} | "
-            f"{fv.without_free_within_10pct} |",
-            "",
-            "Within 10% with at least one free variable: "
-            f"{_and_list(_tick(fv.with_free_within_10pct_instances)) or 'none'}.",
-            "",
-            _free_variable_delta(fv),
-        ]
-    )
-
-
-def _free_variable_delta(fv: FreeVariableSplit) -> str:
-    """The generated column beside the fixed pre-#107 constants, each over its own
-    eligible count.
-
-    The difference is #107's effect only while the committed table is #107's own
-    AFTER run (`21086c2+107`); against any later table it spans every engine change
-    since, so the sentence says that rather than crediting #107. The eligible
-    counts can differ between the two tables (an instance that becomes feasible
-    joins them), so the counts are never subtracted across denominators.
-    """
-    joined = [
-        n
-        for n in fv.with_free_within_10pct_instances
-        if n not in FREE_VARIABLES_BEFORE_WITHIN_10PCT_INSTANCES
-    ]
-    before = _and_list(_tick(FREE_VARIABLES_BEFORE_WITHIN_10PCT_INSTANCES))
-    return (
-        "**Before #107** — a table that is not committed, so these counts are fixed "
-        "constants in `campaign_report.py` — within 10% were "
-        f"{FREE_VARIABLES_BEFORE_WITHIN_10PCT} of {FREE_VARIABLES_BEFORE_ELIGIBLE} eligible "
-        f"rows with a free variable ({before} only) and {NO_FREE_VARIABLES_BEFORE_WITHIN_10PCT} "
-        f"of {NO_FREE_VARIABLES_BEFORE_ELIGIBLE} without. Against this table: "
-        f"**{FREE_VARIABLES_BEFORE_WITHIN_10PCT} of {FREE_VARIABLES_BEFORE_ELIGIBLE} → "
-        f"{fv.with_free_within_10pct} of {fv.with_free_eligible}** with a free variable "
-        f"({_and_list(_tick(joined)) or 'none'} join{'s' if len(joined) == 1 else ''} "
-        f"{before}), and {NO_FREE_VARIABLES_BEFORE_WITHIN_10PCT} of "
-        f"{NO_FREE_VARIABLES_BEFORE_ELIGIBLE} → {fv.without_free_within_10pct} of "
-        f"{fv.without_free_eligible} without. That difference spans every engine change "
-        "between the pre-#107 table and this table's commit, not #107 alone."
-    )
-
-
-#: Block name -> renderer, in README order.
-README_RENDERERS: dict[str, Callable[[CampaignReport], str]] = {
-    "provenance": _readme_provenance,
-    "tally": _readme_tally,
-    "rule": _readme_rule,
-    "gap-buckets": _readme_gap_buckets,
-    "two-band": _readme_two_band,
-    "anytime": _readme_anytime,
-    "feasibility": _readme_feasibility,
-    "improvement": _readme_improvement,
-    "infeasible": _readme_infeasible,
-    "scip-verification": _readme_scip_verification,
-    "scip-read": _readme_scip_read,
-    "hardware": _readme_hardware,
-    "head-to-head": _readme_head_to_head,
-    "disjoint": _readme_disjoint,
-    "quality": _readme_quality,
-    "cbls-ahead": _readme_cbls_ahead,
-    "free-variables": _readme_free_variables,
-}
-
-
-def readme_blocks(report: CampaignReport) -> dict[str, str]:
-    """Every README block's body, rendered from the report."""
-    return {name: render(report) for name, render in README_RENDERERS.items()}
-
-
-def apply_readme_blocks(text: str, blocks: Mapping[str, str]) -> str:
-    """`text` with every block's body replaced by its rendering.
-
-    Refuses a README missing a block, carrying a block twice, or carrying one this
-    module does not render: each would let a derived number escape the check.
-    """
-    found = [m.group("name") for m in _README_BLOCK.finditer(text)]
-    markers = [m.group("name") for m in _README_MARKER.finditer(text)]
-    duplicates = sorted({n for n in markers if markers.count(n) != 2 or found.count(n) != 1})
-    unknown = sorted(set(found) - set(blocks))
-    missing = sorted(set(blocks) - set(found))
-    if duplicates or unknown or missing:
-        raise ValueError(
-            f"README blocks: duplicated {duplicates}, unknown {unknown}, missing {missing}"
-        )
-
-    def body(match: re.Match[str]) -> str:
-        name = match.group("name")
-        return (
-            README_BEGIN.format(name=name)
-            + "\n"
-            + blocks[name]
-            + "\n"
-            + README_END.format(name=name)
-        )
-
-    return _README_BLOCK.sub(body, text)
-
-
-def stale_readme_blocks(text: str, blocks: Mapping[str, str]) -> list[str]:
-    """The names of the blocks whose committed body differs from the rendering."""
-    current = {m.group("name"): m.group("body") for m in _README_BLOCK.finditer(text)}
-    apply_readme_blocks(text, blocks)  # the structural refusals
-    return [name for name in blocks if current[name] != blocks[name] + "\n"]
-
-
-# --------------------------------------------------------------------------
 # CLI.
 # --------------------------------------------------------------------------
 
@@ -2593,38 +1971,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help=f"print the multi-seed summary of {SEEDS_TABLE_NAME} instead (#141)",
     )
-    readme = parser.add_mutually_exclusive_group()
-    readme.add_argument(
-        "--write-readme",
-        type=Path,
-        default=None,
-        help="rewrite this README's campaign_report blocks from the tables",
-    )
-    readme.add_argument(
-        "--check-readme",
-        type=Path,
-        default=None,
-        help="exit 1 naming every campaign_report block in this README that is stale",
-    )
     return parser.parse_args(argv)
-
-
-def readme_write_refusal(report: CampaignReport) -> str | None:
-    """Why the README may not be rewritten from this report, or None.
-
-    A documented failure that came back feasible is a result to check (#110,
-    #116), not a table refresh; and a budget the tables contradict would publish
-    blocks computed over the wrong horizon. Both are refused, not warned about.
-    """
-    feasible = report.results.counts.documented_failures_feasible
-    if feasible:
-        return (
-            f"documented failure(s) {', '.join(feasible)} came back FEASIBLE; check "
-            "#110/#116 before publishing anything about them"
-        )
-    if report.provenance.warnings:
-        return "; ".join(report.provenance.warnings)
-    return None
 
 
 def _print_warnings(report: CampaignReport) -> None:
@@ -2636,27 +1983,6 @@ def _print_warnings(report: CampaignReport) -> None:
             "before publishing anything about it",
             file=sys.stderr,
         )
-
-
-def _readme_action(args: argparse.Namespace, report: CampaignReport) -> int | None:
-    """Run --check-readme / --write-readme; an exit status ends `main`, None continues."""
-    blocks = readme_blocks(report)
-    if args.check_readme is not None:
-        stale = stale_readme_blocks(args.check_readme.read_text(), blocks)
-        if stale:
-            print(f"stale README blocks: {', '.join(stale)}", file=sys.stderr)
-            return 1
-        print("README blocks are current")
-        return 0
-    if args.write_readme is not None:
-        refusal = readme_write_refusal(report)
-        if refusal:
-            print(f"refusing --write-readme: {refusal}", file=sys.stderr)
-            return 2
-        text = args.write_readme.read_text()
-        args.write_readme.write_text(apply_readme_blocks(text, blocks))
-        print(f"rewrote {len(blocks)} blocks in {args.write_readme}")
-    return None
 
 
 def _host(record: RunRecord) -> str | None:
@@ -2722,8 +2048,6 @@ def _usage_error(args: argparse.Namespace) -> str | None:
                 ("--seed", args.seed),
                 ("--machine", args.machine),
                 ("--json", args.json),
-                ("--write-readme", args.write_readme),
-                ("--check-readme", args.check_readme),
             )
             if value is not None
         ]
@@ -2731,9 +2055,6 @@ def _usage_error(args: argparse.Namespace) -> str | None:
             return (
                 f"--seeds prints the multi-seed summary only; {', '.join(ignored)} would be ignored"
             )
-    if args.check_readme is not None and args.json is not None:
-        # `_readme_action` returns the check's status before anything is written.
-        return "--check-readme only checks; --json would not be written"
     record = run_record_path(args.inst_dir / "comparison.csv")
     if not args.seeds and args.budget is None and not record.exists():
         return f"--budget is required: {record} does not exist to record the budget"
@@ -2770,12 +2091,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"no report: {exc}", file=sys.stderr)
         return 2
     _print_warnings(report)
-    status = _readme_action(args, report)
-    if status is not None:
-        return status
     if args.json is not None:
         args.json.write_text(to_json(report))
-    elif args.write_readme is None:
+    else:
         sys.stdout.write(to_json(report))
     return 0
 

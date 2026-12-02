@@ -951,7 +951,7 @@ def _budget_and_threads(ap: argparse.ArgumentParser, args: argparse.Namespace) -
     ):
         ap.error(f"--driver-grace {args.driver_grace} is not a non-negative number")
     if not os.access(args.driver, os.X_OK):
-        ap.error(f"no cbls_scip_traj at {args.driver}: benchmarks/common/scip_driver/README.md")
+        ap.error(f"no cbls_scip_traj at {args.driver}: dev/benchmarks.md")
     return budget, threads
 
 

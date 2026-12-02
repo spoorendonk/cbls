@@ -1878,7 +1878,7 @@ PUBLISHED_DIR = REPO_ROOT / "benchmarks" / "instances" / "minlplib"
     ids=["default-paths", "no-merge", "another-seed", "scratch-out-defaulted-staging"],
 )
 def test_the_heldout_roster_publishes_nothing(tmp_path: Path, overrides: dict[str, object]) -> None:
-    """HELDOUT.md: every output of a held-out run goes outside benchmarks/instances/."""
+    """#144: every output of a held-out run goes outside benchmarks/instances/."""
     paths = {k: tmp_path / v for k, v in overrides.items() if isinstance(v, str)}
     args = make_args(tmp_path, **{"inst_dir": HELDOUT_DIR, **overrides, **paths})
     message = usage_error(args, HELDOUT_DIR / "comparison.csv")

@@ -899,7 +899,7 @@ def render_scip(campaign: Campaign, scip: Scip, pairs: Sequence[Pair]) -> list[s
         + (
             "so does cbls (--demand-equality, search config demand=eq)."
             if "demand=eq" in campaign.search_config.split(";")
-            else "cbls's has demand >= (FIDELITY.md section 1.4)."
+            else "cbls's has demand >= (the source's is =)."
         ),
         f"- pwl LB not a bound (some unit breaks c <= e*f^2/2), starred: {len(no_bound)}",
         *[f"  - {line}" for line in no_bound],

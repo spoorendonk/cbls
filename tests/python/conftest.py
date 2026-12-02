@@ -199,7 +199,7 @@ def scip_driver(request: pytest.FixtureRequest) -> Path:
     path = scip_driver_path()
     if os.access(path, os.X_OK):
         return path
-    why = f"no cbls_scip_traj at {path} (benchmarks/common/scip_driver/README.md)"
+    why = f"no cbls_scip_traj at {path} (dev/benchmarks.md)"
     if os.environ.get("CBLS_REQUIRE_SCIP_DRIVER") == "1":
         pytest.fail(f"CBLS_REQUIRE_SCIP_DRIVER=1, but {why}")
     _skipped_scip_driver_tests.append(request.node.nodeid)

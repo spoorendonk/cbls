@@ -1,7 +1,7 @@
 """#148/#193: the Table 2 bounds describe this repository's ucp13 and ucp40.
 
-#148 checked the instances against the authors' GPL `ucp_data.py` (FIDELITY.md
-section 7; its script, `instance_identity.py`, is in git history) and found
+#148 checked the instances against the authors' GPL `ucp_data.py` (its script,
+`instance_identity.py`, is in git history) and found
 ucp40's units 19-20 capped at 500 MW where the source has 550; #193 corrected the
 data (now `benchmarks/uc-chped/chped_data.py`). Pinned: the committed instances
 carry the source's limits, and the runner scores ucp40 against its own Table 2

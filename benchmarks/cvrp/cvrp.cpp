@@ -14,7 +14,7 @@
 // the driver's `default` arm): with one, the engine's default selection is
 // granular best improvement (#203); without one it is first_improving, which
 // is not feasible within 10 s on the largest smoke instances (see
-// benchmarks/instances/cvrp/README.md, "Search arm for the smoke check").
+// dev/benchmarks.md, CVRP).
 
 #include "cvrp_model.h"
 #include "data.h"

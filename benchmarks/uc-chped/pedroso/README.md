@@ -7,7 +7,7 @@ MIT instance data in `benchmarks/instances/uc-chped/data.py` and writes JSON
 lines, which other tools may read as data.
 
 It replaces `benchmarks/uc-chped/reference_solve.py` (a 50-segment
-piecewise-linear MIP that was not a bound in either direction; FIDELITY.md §4).
+piecewise-linear MIP that was not a bound in either direction; #148).
 
 ## Two methods
 
@@ -18,7 +18,7 @@ piecewise-linear MIP that was not a bound in either direction; FIDELITY.md §4).
 
 Both use `ucp_valve.py`'s unit-commitment model (`ucp_base`): demand as an
 equality, its hot/cold startup logic and initial conditions. That is the source's
-problem, not cbls's model (which has demand `>=`, FIDELITY.md §1.4).
+problem, not cbls's model (which has demand `>=` unless `--demand-equality` is passed).
 
 ```sh
 .venv/bin/python benchmarks/uc-chped/pedroso/ucp_valve_scip.py \
@@ -26,14 +26,14 @@ problem, not cbls's model (which has demand `>=`, FIDELITY.md §1.4).
 ```
 
 Instances: `ucp13`, `ucp40` (identical to the authors' `ucp_data.py`,
-FIDELITY.md §7), and cbls's own `ucp100`, `ucp200`; `--periods` above 24 uses
+#148, #193), and cbls's own `ucp100`, `ucp200`; `--periods` above 24 uses
 `extend_horizon()`. Timed runs go under `xk lock`.
 
 ## Deviations from `ucp_valve.py`
 
 Source: <http://www.dcc.fc.up.pt/~jpp/code/valve/ucp_valve.py>, 2013-12-09,
 17563 bytes, sha256 `c1f6e8d9ba316c6291e0eab447a3df65a773adacb1c996a610f68c62d46d9104`
-(the copy FIDELITY.md §7.1 records).
+(the copy `dev/benchmarks.md` records).
 
 1. **Solver.** SCIP through PySCIPOpt, not Gurobi 5.0.1. SOS2 by `addConsSOS2`.
 2. **Gap limits.** Outside strict mode `ucp_valve.py` runs at Gurobi's defaults
@@ -57,7 +57,7 @@ Source: <http://www.dcc.fc.up.pt/~jpp/code/valve/ucp_valve.py>, 2013-12-09,
    never sees it: an `exact` solve at a 60 s limit took 93 CPU-s, and at
    3600 s none stopped before a 3900 s wall stop (#441).
 5. **Data.** From cbls's `data.py`, not `ucp_data.py`; identical for `ucp13` and
-   `ucp40` (FIDELITY.md §7). Off-horizon indices are clipped where `ucp_valve.py`
+   `ucp40` (#148, #193). Off-horizon indices are clipped where `ucp_valve.py`
    would raise; no instance here reaches them.
 6. **Reporting.** `ucp_valve.py` prints each iteration's LB and UB. The port
    records every iteration, and reports `lb`/`ub` as the best over them (each

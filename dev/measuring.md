@@ -22,7 +22,7 @@ Measurement is still required for three things, and a plausible argument is
 never a substitute: any number that goes into a doc, a README or a published
 table; any choice of a *parameter*, which is never fitted on the instances it
 is reported on (fit on one roster, report on a held-out one, as
-`benchmarks/instances/minlplib/HELDOUT.md` does); and any claim that a change made something faster,
+#144 does); and any claim that a change made something faster,
 which means an A/B at one budget on one idle machine, not two runs at different
 budgets compared to each other.
 
@@ -83,7 +83,7 @@ UC-CHPED) and docs/uc-chped.md's per-row table (`tests/python/test_readme_result
 `benchmarks/readme_results.py --check`, #485, #495). Every other committed table drifts silently and is caught only
 when someone re-measures. Prefer stating
 results in a benchmark README with the engine commit named in the text — the
-shape `benchmarks/instances/setcover/README.md` uses — unless a test is actually
+shape the setcover check uses ([`benchmarks.md`](benchmarks.md#set-covering)) — unless a test is actually
 going to read the table.
 
 **A comparison table is an OUTPUT; the reference values are the artifact.**

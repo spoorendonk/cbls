@@ -85,7 +85,7 @@ SMOKE_INSTANCES: tuple[str, ...] = (
     "X-n1001-k43",
 )
 
-#: The held-out split (see README.md, "Dev and report rosters"). Fixed before
+#: The held-out split (see dev/benchmarks.md, CVRP). Fixed before
 #: any membership was computed, and before any CVRP result existed.
 HELDOUT_SEED = 196
 #: Hexaly's size bands, by customer count: [lo, hi). The last band is closed.
@@ -324,7 +324,7 @@ MANIFEST_FIELDS = ("instance", "n", "capacity", "k_min", "sha256", "bytes")
 def manifest_row(instance: str, vrp: bytes, k_min: int) -> dict[str, str]:
     """`k_min` is CVRPLIB's listed minimum fleet, which the `.vrp` does not carry.
     It is NOT always the `k` in the name: CVRPLIB lists X-n247-k50, X-n524-k153
-    and X-n670-k130 with 47, 137 and 126 (see README.md)."""
+    and X-n670-k130 with 47, 137 and 126 (see dev/benchmarks.md)."""
     header = parse_vrp_header(vrp.decode())
     return {
         "instance": instance,

@@ -41,7 +41,7 @@ cbls, and the tests import the module the build puts in `build/python/cbls`):
 uv sync --extra dev
 cmake -B build -DCBLS_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
 cmake --build build
-.venv/bin/pytest          # 2028 tests, 365 of them for the bindings
+.venv/bin/pytest          # 2003 tests, 365 of them for the bindings
 ```
 
 Tests of the benchmark baselines skip themselves when `ortools` or `pyscipopt` is
@@ -220,7 +220,7 @@ agree:
 1. this section,
 2. the comment above `catch_discover_tests` in `tests/CMakeLists.txt`,
 3. **Building from source** above, the `ctest` line,
-4. the `.venv/bin/pytest` line there for the Python side (2028 tests, 365
+4. the `.venv/bin/pytest` line there for the Python side (2003 tests, 365
    of them binding tests, echoed in prose by `pyproject.toml`),
 5. the `-LE slow` guidance and the ~25s/~490s figures in `dev/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
@@ -289,7 +289,7 @@ compiled). It also writes `llms.txt` and `llms-full.txt`. The UC-CHPED
 application page, `docs/uc-chped.md`, summarises and links the results tables
 and says how to run the runner; `tests/python/test_docs_uc_chped.py` runs its
 `bash` blocks as written, but checks the build block rather than run it.
-Contributor notes live in `dev/` and next to the code (`benchmarks/README.md`),
+Contributor notes live in `dev/` (benchmarks: `dev/benchmarks.md`),
 off the site; every Markdown file under `docs/` is a site page and must be in
 `docs/index.md`'s toctree. So a site page or the README links them by
 absolute GitHub URL, as it does any other repository file. Build it with `doxygen` on PATH:

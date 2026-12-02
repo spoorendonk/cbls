@@ -476,7 +476,7 @@ def test_scip_table_gives_each_methods_bounds_and_cbls_gaps_to_the_best(tmp_path
 @pytest.mark.parametrize(
     ("config", "sentence"),
     [
-        (CONFIG, "cbls's has demand >= (FIDELITY.md section 1.4)."),
+        (CONFIG, "cbls's has demand >= (the source's is =)."),
         (CONFIG + ";demand=eq", "so does cbls (--demand-equality, search config demand=eq)."),
     ],
 )
