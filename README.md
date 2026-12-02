@@ -75,7 +75,7 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
 | MINLPLib: 195 nontrivial instances, 60 s | SCIP 10.0.2 at its defaults | 169 feasible, GM(gap+1) 3.60 | 187 feasible, GM(gap+1) 2.15 | SCIP ahead: ratio 1.68 (95% CI 1.18-2.38), cbls wins/losses/ties 27/62/76 over the 165 in the pool |
 | UC-CHPED: 24 unit-commitment rows, 10-600 s | Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP | lowest primal integral on 23 of 24, best or tied final gap (to 0.01 %) on 6 of 24 | Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; SCIP's MINLP: 0 and 3 of 24 | cbls first to good solutions, Pedroso's method ends better |
 
-- Run November 2026 on AMD Ryzen 9 3950X (16 cores, 32 threads): cbls on 16 threads, one run
+- Run November 2026: cbls on 16 threads on AMD Ryzen 9 3950X (16 cores, 32 threads), one run
   (UC-CHPED: the median of 3 seeds on 20 rows); CP-SAT started 32 workers; SCIP single-threaded, 16
   at once (MINLPLib), on 16 threads (UC-CHPED).
 - Primal integral: the gap to the best known, averaged over the time limit; 0 (best known from the

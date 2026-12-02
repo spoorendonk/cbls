@@ -150,7 +150,8 @@ class RefusedError(ValueError):
 #: A run record's `hardware`: the CPU, its physical cores and hardware threads, and
 #: anything after (its memory), as the record's `hardware_source` gives them (#491).
 HARDWARE = re.compile(
-    r"(?P<cpu>[^,\s][^,]*), (?P<cores>[1-9]\d*) cores / (?P<threads>[1-9]\d*) threads(, .+)?"
+    r"(?P<cpu>[^,\s][^,\n]*), (?P<cores>[1-9]\d*) cores / (?P<threads>[1-9]\d*) threads"
+    r"(, [^\n]+)?"
 )
 
 
@@ -162,6 +163,22 @@ class RunRecord:
     hardware: str
     #: The whole record, for a set's own fields (UC-CHPED's `cbls_seeds`).
     fields: dict[str, object] = field(default_factory=dict, compare=False)
+
+
+def _record_hardware(record: dict[str, object], path: Path) -> str:
+    """The record's `hardware`, refused unless in `HARDWARE`'s form and cited by its
+    `hardware_source`: the values come from a record, never from memory (#491)."""
+    hardware = record.get("hardware")
+    match = HARDWARE.fullmatch(hardware) if isinstance(hardware, str) else None
+    if match is None or int(match["threads"]) < int(match["cores"]):
+        raise RefusedError(
+            f"{path}: hardware {hardware!r} is not 'CPU, N cores / M threads[, memory]'"
+            " with threads >= cores"
+        )
+    source = record.get("hardware_source")
+    if not isinstance(source, str) or not source.strip():
+        raise RefusedError(f"{path}: hardware has no hardware_source naming its record")
+    return match.string
 
 
 def load_run_record(directory: Path, files: Sequence[str]) -> RunRecord:
@@ -190,11 +207,7 @@ def load_run_record(directory: Path, files: Sequence[str]) -> RunRecord:
         raise RefusedError(f"{path}: run_date {run_date!r} is not YYYY-MM-DD")
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise RefusedError(f"{path}: engine_commit {commit!r} is not a full sha")
-    hardware = record.get("hardware")
-    if not isinstance(hardware, str) or not HARDWARE.fullmatch(hardware):
-        raise RefusedError(
-            f"{path}: hardware {hardware!r} is not 'CPU, N cores / M threads[, memory]'"
-        )
+    hardware = _record_hardware(record, path)
     return RunRecord(run_date=run_date, engine_commit=commit, hardware=hardware, fields=record)
 
 
@@ -901,17 +914,18 @@ def _setup(r: Results) -> str:
     else:
         cbls = ", ".join(f"{_threads(n)} on {name}" for name, n in threads.items())
     when = _run_when({mf.record.run_date, ml.record.run_date, ml.scip.run_date, uc.record.run_date})
-    hardware = {
-        "MIPfeas": mf.record.hardware,
-        "MINLPLib": ml.record.hardware,
-        "UC-CHPED": uc.record.hardware,
+    # cbls's records name its hardware; MINLPLib's reused SCIP run has no record of its own.
+    on = {
+        "MIPfeas": _on(mf.record.hardware),
+        "MINLPLib": _on(ml.record.hardware),
+        "UC-CHPED": _on(uc.record.hardware),
     }
-    if len(set(hardware.values())) == 1:
-        head = f"Run {when} {_on(mf.record.hardware)}:"
+    if len(set(on.values())) == 1:
+        where = on["MIPfeas"]
     else:
-        head = f"Run {when}: " + ", ".join(f"{n} {_on(h)}" for n, h in hardware.items()) + ";"
+        where = "(" + ", ".join(f"{n} {h}" for n, h in on.items()) + ")"
     return (
-        f"{head} cbls {cbls}, one run{_uc_seed_words(uc)}; "
+        f"Run {when}: cbls {cbls} {where}, one run{_uc_seed_words(uc)}; "
         f"CP-SAT started {mf.cpsat_workers} workers; SCIP {_threads(ml.scip.threads)}, "
         f"{ml.scip.concurrent_solves} at once (MINLPLib), "
         f"{_threads(uc.scip_threads)} (UC-CHPED)."

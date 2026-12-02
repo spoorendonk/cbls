@@ -676,6 +676,7 @@ Machine read_machine() {
     std::string physical;
     std::string core;
     std::string line;
+    bool model_seen = false;
     // A processor's block ends at a line with no colon (a blank one), or at the end.
     while (cpuinfo) {
         const bool more = static_cast<bool>(std::getline(cpuinfo, line));
@@ -691,8 +692,12 @@ Machine read_machine() {
         const std::string_view text(line);
         const auto key = trimmed(text.substr(0, colon));
         const std::string value(trimmed(text.substr(colon + 1)));
-        if (key == "model name" && m.cpu_model == "unknown" && !value.empty()) {
-            m.cpu_model = value;
+        // The first "model name" line only, as provenance.py's `cpu_model` reads it.
+        if (key == "model name" && !model_seen) {
+            model_seen = true;
+            if (!value.empty()) {
+                m.cpu_model = value;
+            }
         } else if (key == "physical id") {
             physical = value;
         } else if (key == "core id") {
@@ -777,9 +782,9 @@ void write_header_comment(std::ostream& csv, const Args& args) {
     }
     csv << ".\n";
     const Machine machine = read_machine();
-    csv << "# Machine: host " << csv_text(machine.host) << ", CPU " << csv_text(machine.cpu_model)
-        << ", " << machine.cores << " physical cores, " << machine.threads
-        << " hardware threads.\n";
+    // A comment line, so the model is written as /proc/cpuinfo spells it, not csv_text'd.
+    csv << "# Machine: host " << machine.host << ", CPU " << machine.cpu_model << ", "
+        << machine.cores << " physical cores, " << machine.threads << " hardware threads.\n";
 }
 
 std::string base_name(const std::string& filename) {

@@ -140,7 +140,7 @@ ON_3950X = "on AMD Ryzen 9 3950X (16 cores, 32 threads)"
 def test_the_setup_gives_each_sides_threads_and_run_month(results: rr.Results) -> None:
     """MINLPLib's SCIP rows were run 2026-11-01 and reused: the month covers SCIP's date too."""
     assert _bullet(rr.render(results), "Run") == (
-        f"Run November 2026 {ON_3950X}: cbls on 16 threads, one run (UC-CHPED: the median of "
+        f"Run November 2026: cbls on 16 threads {ON_3950X}, one run (UC-CHPED: the median of "
         "3 seeds on 20 rows); CP-SAT started 32 workers; SCIP single-threaded, 16 at once "
         "(MINLPLib), on 16 threads (UC-CHPED)."
     )
@@ -150,7 +150,7 @@ def test_runs_across_months_give_the_first_and_last_date(results: rr.Results) ->
     scip = replace(results.minlplib.scip, run_date="2026-10-30")
     body = rr.render(replace(results, minlplib=replace(results.minlplib, scip=scip)))
     assert _bullet(body, "Run").startswith(
-        f"Run 2026-10-30 to 2026-11-28 {ON_3950X}: cbls on 16 threads,"
+        f"Run 2026-10-30 to 2026-11-28: cbls on 16 threads {ON_3950X},"
     )
 
 
@@ -158,8 +158,8 @@ def test_cbls_threads_that_differ_are_named_per_benchmark(results: rr.Results) -
     mf = replace(results.mipfeas, cbls_threads=8)
     body = rr.render(replace(results, mipfeas=mf))
     assert _bullet(body, "Run").startswith(
-        f"Run November 2026 {ON_3950X}: cbls on 8 threads on MIPfeas, on 16 threads on "
-        "MINLPLib, on 16 threads on UC-CHPED, one run"
+        "Run November 2026: cbls on 8 threads on MIPfeas, on 16 threads on MINLPLib, "
+        f"on 16 threads on UC-CHPED {ON_3950X}, one run"
     )
 
 
@@ -167,9 +167,16 @@ def test_hardware_that_differs_is_named_per_benchmark(results: rr.Results) -> No
     record = replace(results.uc_chped.record, hardware="Ryzen 5 5600H, 6 cores / 12 threads")
     body = rr.render(replace(results, uc_chped=replace(results.uc_chped, record=record)))
     assert _bullet(body, "Run").startswith(
-        f"Run November 2026: MIPfeas {ON_3950X}, MINLPLib {ON_3950X}, UC-CHPED on Ryzen 5 "
-        "5600H (6 cores, 12 threads); cbls on 16 threads,"
+        f"Run November 2026: cbls on 16 threads (MIPfeas {ON_3950X}, MINLPLib {ON_3950X}, "
+        "UC-CHPED on Ryzen 5 5600H (6 cores, 12 threads)), one run"
     )
+
+
+def test_hardware_that_differs_only_past_the_threads_is_named_once(results: rr.Results) -> None:
+    # The memory is not printed, so a record without it names the same hardware.
+    record = replace(results.uc_chped.record, hardware="AMD Ryzen 9 3950X, 16 cores / 32 threads")
+    body = rr.render(replace(results, uc_chped=replace(results.uc_chped, record=record)))
+    assert _bullet(body, "Run").startswith(f"Run November 2026: cbls on 16 threads {ON_3950X},")
 
 
 def test_each_page_setup_names_its_runs_hardware(results: rr.Results) -> None:
@@ -709,7 +716,16 @@ def test_a_uc_chped_scip_version_other_than_the_rows_is_refused(
 
 @pytest.mark.parametrize(
     "value",
-    [None, "", 16, "AMD Ryzen 9 3950X", "AMD Ryzen 9 3950X, 32 threads", ", 1 cores / 1 threads"],
+    [
+        None,
+        "",
+        16,
+        "AMD Ryzen 9 3950X",
+        "AMD Ryzen 9 3950X, 32 threads",
+        ", 1 cores / 1 threads",
+        "AMD\nRyzen, 16 cores / 32 threads",
+        "AMD Ryzen 9 3950X, 32 cores / 16 threads",
+    ],
 )
 @pytest.mark.parametrize(
     ("source", "summary"),
@@ -725,6 +741,24 @@ def test_a_run_record_that_does_not_name_its_hardware_is_refused(
     directory = _copy(source, tmp_path)
     _set_record_field(directory, "hardware", value)
     with pytest.raises(rr.RefusedError, match="hardware"):
+        summary(directory)
+
+
+@pytest.mark.parametrize("value", [None, " "])
+@pytest.mark.parametrize(
+    ("source", "summary"),
+    [
+        (rr.MIPFEAS_DIR, rr.mipfeas_summary),
+        (rr.MINLPLIB_DIR, rr.minlplib_summary),
+        (rr.UC_CHPED_DIR, rr.uc_chped_summary),
+    ],
+)
+def test_hardware_without_a_source_record_is_refused(
+    tmp_path: Path, source: Path, summary: Callable[[Path], object], value: object
+) -> None:
+    directory = _copy(source, tmp_path)
+    _set_record_field(directory, "hardware_source", value)
+    with pytest.raises(rr.RefusedError, match="hardware_source"):
         summary(directory)
 
 
