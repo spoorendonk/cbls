@@ -59,7 +59,9 @@ inner solver.
    $V_w$. The weights start at 1; at a local minimum they decay by
    $\rho \in \lbrace 0.95, 1 \rbrace$ and violated rows gain 1; a new best or a kick resets them.
 4. **An inner solver**, if asked for (`intensify=True`), polishes the Floats at
-   each feasible point with Newton steps and line search.
+   each feasible point with Newton steps and line search. In C++ a problem's own
+   inner solver plugs in at the same points (`InnerSolverHook`), so the search
+   specialises without changes to the engine, as the unit-commitment hook does.
 5. **On stagnation the search kicks:** it perturbs, runs large neighbourhood
    search if asked for (`lns=`), or adopts a state from the workers' shared pool.
 

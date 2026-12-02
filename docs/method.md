@@ -2,12 +2,17 @@
 
 cbls follows ViolationLS [1]: Feasibility Jump (FJ) under guided-local-search
 (GLS) row weights, Novelty Jump compound moves, and the objective as one more
-row. New here: Float, List and Set variables in a nonlinear expression DAG,
-structural moves, an adaptive objective step, an inner solver for Floats, large
-neighbourhood search (LNS), and a portfolio sharing incumbents and the
-objective bound. Two deviations: the batch kind is drawn every batch, and a
-kick starts from the incumbent. The algorithms leave out guards, tolerances
-and caps.
+row. New here:
+
+- Float, List and Set variables in a nonlinear expression DAG;
+- structural moves for List and Set;
+- an adaptive objective step;
+- an inner solver for Floats, and hooks for a problem's own inner solver;
+- large neighbourhood search (LNS);
+- a portfolio of workers sharing incumbents and the objective bound.
+
+Two deviations: the batch kind is drawn every batch, and a kick starts from the
+incumbent. The algorithms below leave out guards, tolerances and caps.
 
 | Name | Default | Options |
 |---|---|---|
@@ -250,6 +255,13 @@ $\Delta x = -v_c \nabla v_c / \lVert \nabla v_c \rVert^2$.
 \end{algorithmic}
 \end{algorithm}
 ```
+
+This polish is one `InnerSolverHook`, the generic one. In C++ a hook of your own
+takes its place: problem-specific code the search calls at the same points,
+which may change any value and is recorded only if the point stays feasible and
+improves. That is how cbls specialises to a problem without changing the
+engine; the [UC-CHPED page](uc-chped.md#a-problem-specific-inner-solver) shows
+one, and the [C++ reference](cpp.md#inner-solver-hooks) the contract.
 
 ## Diversification
 

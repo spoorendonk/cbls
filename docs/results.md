@@ -2,7 +2,6 @@
 
 ## Known issues
 
-- cbls proves nothing: no bound, so no optimality or infeasibility proof; a gap is to the best known value.
 - `Set` variables are expressible, not competitive: on weighted OR-Library set covering the `Set` encoding lands at 3.4-5.1 times the optimum, the same model in Bools within 4-9 % of it.
 - `List` variables have no published result: CVRP is an example only.
 - UC-CHPED's `ucp100` and `ucp200` are built here from `ucp40`, with no published bounds: their gaps are to the best result any method found.
@@ -22,7 +21,9 @@
   non-convex, transcendental or non-smooth), when a good solution early matters
   more than a proof. On a MILP, CP-SAT is ahead; on MINLPLib's general roster,
   SCIP is; on unit commitment with valve-point costs, cbls reaches good
-  solutions first.
+  solutions first. A problem's own search code plugs into cbls as an
+  [inner-solver hook](cpp.md#inner-solver-hooks); CP-SAT takes no such code,
+  and SCIP takes it as a heuristic plugin. The published rows run without one.
 
 Every comparison solver runs at its own defaults. The metrics (primal integral,
 GM(gap+1), wins, losses and ties) are defined under the

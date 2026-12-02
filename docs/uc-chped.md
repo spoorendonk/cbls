@@ -37,25 +37,50 @@ spinning reserve.
 
 ## The problem
 
-Units $u \in \mathcal{U}$, periods $t \in \{1, \ldots, T\}$. The commitment
-$y_{u,t} \in \{0, 1\}$ and the dispatch $p_{u,t} \geq 0$ are the decisions.
+Units $u \in \mathcal{U}$, periods $t \in \mathcal{T} = \{1, \ldots, T\}$.
+The commitment $y_{u,t}$ and the dispatch $p_{u,t}$ are the decisions:
 
-$$\min \sum_{u, t} \left[ y_{u,t} F_u(p_{u,t}) + SC_{u,t} \right], \qquad
-F_u(P) = a_u + b_u P + c_u P^2 + \left| d_u \sin\big(e_u (P_u^{\min} - P)\big) \right|$$
+$$
+\begin{aligned}
+\min\ & \sum_{u \in \mathcal{U}} \sum_{t \in \mathcal{T}} \big[\, y_{u,t}\, F_u(p_{u,t}) + SC_{u,t} \,\big] \\
+\text{s.t.}\ & \textstyle\sum_{u} p_{u,t} = D_t, && t \in \mathcal{T}, \\
+& \textstyle\sum_{u} P_u^{\max}\, y_{u,t} \geq D_t + R_t, && t \in \mathcal{T}, \\
+& P_u^{\min}\, y_{u,t} \leq p_{u,t} \leq P_u^{\max}\, y_{u,t}, && u \in \mathcal{U},\ t \in \mathcal{T}, \\
+& y_{u,t} - y_{u,t-1} \leq y_{u,\tau}, && \tau = t+1, \ldots, t + UT_u - 1, \\
+& y_{u,t-1} - y_{u,t} \leq 1 - y_{u,\tau}, && \tau = t+1, \ldots, t + DT_u - 1, \\
+& y_{u,t} \in \{0, 1\},\ p_{u,t} \geq 0, && u \in \mathcal{U},\ t \in \mathcal{T},
+\end{aligned}
+$$
 
-subject to:
+with the fuel and start-up costs
 
-- **demand:** $\sum_u p_{u,t} = D_t$ in every period $t$;
-- **spinning reserve:** $\sum_u P_u^{\max} y_{u,t} \geq D_t + R_t$ in every
-  period $t$, on committed capacity, not on dispatch;
-- **dispatch limits:** $P_u^{\min} y_{u,t} \leq p_{u,t} \leq P_u^{\max} y_{u,t}$;
-- **minimum up and down times**, including what each unit's state before the
-  horizon still owes;
-- **start-up cost** $SC_{u,t}$: hot if the unit ran within its last
-  $\tau_u^{\text{cold}}$ periods, cold otherwise (every start-up is cold on
-  these instances).
+$$
+\begin{aligned}
+F_u(P) &= a_u + b_u P + c_u P^2 + \left| d_u \sin\big(e_u (P_u^{\min} - P)\big) \right|, \\
+SC_{u,t} &= \max(0,\ y_{u,t} - y_{u,t-1}) \cdot
+\begin{cases}
+A_u^{\text{hot}} & \text{if } y_{u,\tau} = 1 \text{ for some } t - \tau_u^{\text{cold}} \leq \tau < t, \\
+A_u^{\text{cold}} & \text{otherwise.}
+\end{cases}
+\end{aligned}
+$$
 
-There are no ramp rates, in the source or here.
+- **Objective:** fuel while a unit is committed, plus start-ups. The
+  valve-point term $\lvert d_u \sin(\cdot) \rvert$ makes each unit's fuel cost
+  non-convex and non-smooth in its dispatch.
+- **Demand:** the units' output meets each period's demand $D_t$ exactly.
+- **Spinning reserve:** the *committed capacity*, not the dispatch, covers
+  demand plus the reserve $R_t$.
+- **Dispatch limits:** a committed unit runs between $P_u^{\min}$ and
+  $P_u^{\max}$; a unit that is off produces nothing.
+- **Minimum up and down times:** a unit that starts stays on for $UT_u$
+  periods, and one that stops stays off for $DT_u$. The windows end at $T$, and
+  $y_{u,t}$ for $t \leq 0$ is the unit's state before the horizon, whose
+  remaining up or down time still binds.
+- **Start-up cost:** hot if the unit ran within its last
+  $\tau_u^{\text{cold}}$ periods, cold otherwise; every start-up on these
+  instances is cold.
+- There are no ramp rates, in the source or here.
 
 | Instance | Units | Periods | Source |
 |---|---:|---:|---|
@@ -72,22 +97,6 @@ In cbls, each $y_{u,t}$ is a `Bool` and each $p_{u,t}$ a `Float`; the fuel cost
 is an expression over `sin` and `abs`, the start-up price an `if_then_else`
 over a `max` of past commitments
 ([`uc_model.h`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/uc_model.h)).
-
-## Fidelity
-
-The model matches the source equation by equation, and `ucp13` and `ucp40`
-match Pedroso et al.'s data field by field: an exact solve reproduces their
-proven optima. Two differences remain:
-
-- **Demand is `>=` unless `--demand-equality` is passed.** With a valve-point
-  cost, producing more than demand can cost less, so `>=` is a relaxation. The
-  results solve the source's `=`.
-- **`ucp100` and `ucp200` are this repository's**, built from `ucp40`; nothing
-  published bounds them, so their gaps are to the best result any method
-  found.
-
-The audit, with the checks behind it, is
-[FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md).
 
 ## A problem-specific inner solver
 
