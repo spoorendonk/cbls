@@ -3,8 +3,8 @@
 Unit commitment decides which thermal generators run in each hour of a horizon
 and how much each one produces, so that demand and a spinning reserve are met at
 the least fuel and start-up cost. With the valve-point effect, each unit's fuel
-cost carries a term $\lvert d \sin(e (P^{\min} - P)) \rvert$, non-convex and non-smooth in the
-dispatch, which CP-SAT cannot state. This page solves the formulation and
+cost carries a term $\lvert d_u \sin(e_u (P_u^{\min} - P)) \rvert$, non-convex
+and non-smooth in the dispatch, which CP-SAT cannot state. This page solves the formulation and
 instances of Pedroso, Kubo and Viana,
 [*Unit commitment with valve-point loading effect*](https://arxiv.org/abs/1404.4944)
 (2014).
@@ -116,11 +116,16 @@ The engine knows nothing about unit commitment. A C++ subclass of
 `InnerSolverHook` adds what it knows, as a plugin the search calls on its
 points ([C++ reference](cpp.md#inner-solver-hooks)). The runner ships one,
 [`uc_hook.h`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/uc_hook.h).
-It reads the commitment $y$ and dispatch $p$ at the search's point and works in
-two layers.
+It reads the commitment $y$ and dispatch $p$ at the search's point. It acts only
+on a commitment that meets the minimum up and down times and the initial state
+and can be dispatched in every period: committed $\sum P_u^{\max}$ covers
+$D_t + R_t$ and committed $\sum P_u^{\min}$ does not exceed $D_t$. With
+`--uc-repair` it first repairs one that does not, by switching units on;
+otherwise it skips the point. It then works in two layers.
 
 **Dispatch.** For a fixed commitment the cost separates by period, and each
-period is an economic dispatch over the units that are on:
+period is an economic dispatch over the units that are on, balanced to $D_t$
+exactly whatever demand row the model uses:
 
 $$
 ED_t(y) = \min_{p} \sum_{u : y_{u,t} = 1} F_u(p_u)
@@ -128,30 +133,34 @@ ED_t(y) = \min_{p} \sum_{u : y_{u,t} = 1} F_u(p_u)
 P_u^{\min} \leq p_u \leq P_u^{\max}.
 $$
 
-$F_u$ has its local minima at the valve points
-$P_u^{\min} + k\pi / e_u$, $k = 0, 1, \ldots$ The hook solves the quadratic
-part by $\lambda$-dispatch ($b_u + 2 c_u p_u = \lambda$, clamped to the limits,
-with $\lambda$ set so the output meets $D_t$), snaps each unit to a valve point,
-rebalances by whole valve steps and lets one unit close the balance. A descent
-then moves one unit onto another valve point while a second unit absorbs the
-difference, as long as the cost drops.
+The $\lvert \sin \rvert$ term is zero, a kink of $F_u$, at the valve points
+$P_u^{\min} + k\pi / e_u$, $k = 0, 1, \ldots$; these and $P_u^{\max}$ are each
+unit's candidate outputs. The fast dispatch solves the quadratic part by
+$\lambda$-dispatch ($b_u + 2 c_u p_u = \lambda$, clamped to the limits, with
+$\lambda$ set so the output meets $D_t$), snaps each unit to its nearest
+candidate and rebalances by whole steps between candidates; one unit closes the
+remaining residual where it can, else units are filled to their limits in turn.
+The polish, at most 4 sweeps, moves one unit onto another candidate while a
+second unit absorbs the difference, when that lowers the cost.
 
-**Commitment.** Over commitments that satisfy the minimum up and down times, the
-initial state and the reserve, it minimises
+**Commitment.** With `full`, over such commitments it minimises
 
 $$
-C(y) = \sum_{t} ED_t(y) + \sum_{u,t} SC_{u,t}(y)
+C(y) = \sum_{t} ED_t(y) + \sum_{u,t} SC_{u,t}(y),
 $$
 
-by first-improvement descent: per unit, drop, shrink or extend a block of on
-periods, fill a gap between two blocks, or add a block of $UT_u$ periods; then
-switch a block of one unit off and an idle unit on over the same periods. A move re-dispatches only the periods it
-changes. Optionally, an iterated local search kicks the commitment with random
-moves and descends again, keeping the better.
+each $ED_t$ priced by the fast dispatch, by first-improvement descent: per unit,
+drop, shrink or extend a block of on periods, fill a gap between two blocks, or
+add a block of $UT_u$ periods (cut at the horizon) at a few sampled off periods;
+then switch a block of one unit off and an idle unit on over the same periods.
+A move re-dispatches only the periods it changes. Optionally, an iterated local
+search kicks the commitment with random moves and descends again, keeping the
+better. The polish then runs on the final commitment's dispatch.
 
 The hook writes $(y, p)$ back only if the model finds it feasible and cheaper
-than the point it read (at an infeasible point, if asked to run there: cheaper
-than the best it has seen); otherwise it restores the point.
+than the point it read; at an infeasible point (if asked to run there), cheaper
+than the best it has seen, or any feasible one before it has seen one.
+Otherwise it restores the point.
 
 `--uc-hook ed` runs the dispatch only; `--uc-hook full` adds the commitment
 search. The hook is off by default, and the results below are without it.
