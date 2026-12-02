@@ -211,7 +211,7 @@ each. In bold: the strictly lowest PI, and every gap tied for lowest at 0.01 %;
 | `ucp200-168p` | 600 | **0.0079** | 2.0000 | 2.0000 | **0.00** | - | - |
 
 On `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the reference is cbls's own
-best final result, so its gap there is 0 by construction.
+best final result, so its best seed's gap there is 0 by construction.
 <!-- uc-chped-rows:end -->
 
 ## How to run it

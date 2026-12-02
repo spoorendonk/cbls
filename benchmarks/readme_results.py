@@ -1283,7 +1283,7 @@ def render_uc_rows(uc: UcChped) -> str:
             "",
             _paragraph(
                 f"On {rows} the reference is cbls's own best final result, "
-                "so its gap there is 0 by construction."
+                "so its best seed's gap there is 0 by construction."
             ),
         ]
     return "\n".join(lines)
