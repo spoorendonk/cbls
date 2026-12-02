@@ -1,8 +1,8 @@
-"""The Python and CLI halves of the docs' example pages run as the pages show (#470, #471).
+"""The example programs, the docs' CLI lines and modelling.md's blocks run (#470, #471, #492).
 
-Each case is a page's command line, or a runnable `python` block of
-modelling.md, run from the repository root in a child process, as a reader
-would run it.
+Each case is an example program the quick reference or the modelling page links,
+a command line one of them shows, or a runnable `python` block of modelling.md,
+run from the repository root in a child process, as a reader would run it.
 """
 
 from __future__ import annotations
@@ -46,13 +46,13 @@ def _assert_near(objective: float, reference: float) -> None:
     ("command", "reference"),
     [
         ("examples/minlplib.py benchmarks/instances/minlplib/st_e38.nl", ST_E38_BEST),
-        # MIPLIB's optimum is 15; the page asks for a feasible point only.
+        # MIPLIB's optimum is 15; the program asks for a feasible point only.
         ("examples/mip.py benchmarks/instances/miplib-fj/neos5.mps.gz", None),
         # The script checks its own routes; no List result is published (#469).
         ("examples/cvrp.py benchmarks/instances/cvrp/X/X-n115-k10.vrp", None),
     ],
 )
-def test_an_example_page_command_runs_as_written(command: str, reference: float | None) -> None:
+def test_an_example_program_runs_and_verifies(command: str, reference: float | None) -> None:
     if command.startswith("examples/cvrp.py"):  # the one the modelling page shows
         assert f"\npython {command}\n" in (ROOT / "docs" / "examples" / "modelling.md").read_text()
     result = _run(command.split())

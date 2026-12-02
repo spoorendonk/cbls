@@ -6,8 +6,9 @@ first two models as written; the third is the model part of a whole program.
 ## What a model can use
 
 In Python, with `m = cbls.Model()`, `x` and `y` expressions and `h` an
-expression's `.handle`. C++ has the same operations under the same names in
-`namespace cbls` and on `Model`.
+expression's `.handle`. C++ has the same operations in `namespace cbls` and on
+`Model`, except the two table sums, which are Python's: C++ passes callables to
+`lambda_sum` and `pair_lambda_sum`. C++ spells `x ** y` as `x.pow(y)`.
 
 | Kind | Python |
 |---|---|

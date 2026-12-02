@@ -161,7 +161,8 @@ No ramp-rate constraint, as in the source (§1.7). **Not a deviation.**
 `FloatIntensifyHook` does not zero `p[u][t]` when `y[u][t]` flips to 0 (#32,
 closed as not planned). The coupling `p − P_max · y ≤ 0` is a scored
 constraint, so an engine-feasible point has `p ≤ 1e-6` wherever `y = 0`,
-inside the verifier's `1e-4`; a probe of 55 feasible rows found no verifier
+inside the verifier's `1e-4`; a probe at `6f9d419` (`ucp40`, `ucp100`, `ucp200`, horizons
+1-24, five seeds, pre-#193 data; not `ucp13`) found 55 feasible rows and no verifier
 rejection. A published row still carries a `--verify` verdict rather than the
 engine's `feasible` flag alone. The SA-era issues #33-#36 are closed (git
 history of this file before #492).
@@ -191,8 +192,8 @@ at 1e-6.
 `benchmarks/uc-chped/reference_solve.py` (removed; in git history) was a
 50-segment piecewise-linear MIP on SCIP. It was not a bound in either
 direction: `|sin|` has a cusp at every valve point, uniform breakpoints
-straddle the cusps, and the chord error reached 1.8 % of a 1-period `ucp13`
-at 50 segments (§7.4); it also priced `t_cold = 0` startups hot. The SCIP
+straddle the cusps, and the chord error could reach 1.8 % of a 1-period `ucp13`
+at 50 segments (worst case, §7.4); it also priced `t_cold = 0` startups hot. The SCIP
 references in `pedroso/` replace it: Pedroso et al.'s own method, which
 refines breakpoints until its bounds meet at the true cost, and SCIP's MINLP
 with the true valve-point term.

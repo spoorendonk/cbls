@@ -185,7 +185,7 @@ ctest script, not pytest: a test that builds a whole project belongs in the
 configure finds doxygen and a Python with the `docs` group (**Documentation
 site** below) — plus **3 example tests**, `example_minlplib`, `example_mip`
 and `example_cvrp`, registered in the root `CMakeLists.txt` with the examples:
-each runs a docs example page's C++ program as the page shows (#470, #469). Of the 901,
+each runs the C++ version of an example program the docs link (#470, #469). Of the 901,
 **4 carry the
 Catch2 `[slow]` tag** — the UC-CHPED benchmark solves. `tests/CMakeLists.txt` discovers them in a second
 `catch_discover_tests` call with `LABELS "slow"`, so:

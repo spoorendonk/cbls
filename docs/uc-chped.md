@@ -77,13 +77,14 @@ over a `max` of past commitments
 
 The model matches the source equation by equation, and `ucp13` and `ucp40`
 match Pedroso et al.'s data field by field: an exact solve reproduces their
-proven optima. Two differences remain, and neither touches the results:
+proven optima. Two differences remain:
 
 - **Demand is `>=` unless `--demand-equality` is passed.** With a valve-point
   cost, producing more than demand can cost less, so `>=` is a relaxation. The
   results solve the source's `=`.
 - **`ucp100` and `ucp200` are this repository's**, built from `ucp40`; nothing
-  published bounds them.
+  published bounds them, so their gaps are to the best result any method
+  found.
 
 The audit, with the checks behind it, is
 [FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md).
@@ -99,7 +100,9 @@ each unit's on/off blocks, and writes back a better schedule.
 
 - `--uc-hook ed` only re-dispatches; `--uc-hook full` adds the commitment
   search. It is off by default, and the results below are without it.
-- With `full` on the same 24 rows (engine `037743a9`), cbls had the lowest
+- With `--uc-hook full` and tuned settings (`--uc-infeasible --uc-repair
+  --uc-ils 0.05` and more, listed in the record) on the same 24 rows (engine
+  `037743a9`), cbls had the lowest
   primal integral on all 24. On the 15 rows where Pedroso et al.'s method alone
   ended best, cbls's median final gap fell to 0.09-0.87 %, from 0.96-6.04 %
   without the hook. The hook's settings were tuned on these rows, so this is

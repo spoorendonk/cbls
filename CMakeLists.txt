@@ -466,8 +466,8 @@ if(CBLS_BUILD_EXAMPLES)
     target_link_libraries(cbls_simple PRIVATE cbls_lib)
     cbls_enable_warnings(cbls_simple)
 
-    # The C++ halves of the docs' example pages (docs/examples/, #470); each
-    # page's command runs as written in example_<name>.
+    # The C++ versions of the example programs the quick reference and the
+    # modelling page link (#470, #492); each runs in example_<name>.
     foreach(_example minlplib mip cvrp)
         add_executable(cbls_example_${_example} examples/${_example}.cpp)
         target_link_libraries(cbls_example_${_example} PRIVATE cbls_lib)
