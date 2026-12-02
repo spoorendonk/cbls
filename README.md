@@ -93,8 +93,6 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
   unit-commitment rows it has the lowest primal integral on 23 of 24.
 <!-- results:end -->
 
-On UC-CHPED's largest rows the reference is cbls's own final result, so its gap and
-primal integral there are self-referenced; the results page names the rows.
 Per-benchmark tables and known issues: [results](https://spoorendonk.dk/cbls/results.html).
 
 ## Usage
