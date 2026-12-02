@@ -257,9 +257,9 @@ $\Delta x = -v_c \nabla v_c / \lVert \nabla v_c \rVert^2$.
 ```
 
 This polish is one `InnerSolverHook`, the generic one. In C++ a hook of your own
-takes its place: problem-specific code the search calls at the same points,
-which may change any value and is recorded only if the point stays feasible and
-improves. That is how cbls specialises to a problem without changing the
+takes its place: problem-specific code the search calls after each feasible
+batch, and after every batch if it asks, which may change any value and is
+recorded only if the point is feasible and improves. That is how cbls specialises to a problem without changing the
 engine; the [UC-CHPED page](uc-chped.md#a-problem-specific-inner-solver) shows
 one, and the [C++ reference](cpp.md#inner-solver-hooks) the contract.
 

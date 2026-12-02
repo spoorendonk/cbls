@@ -46,8 +46,9 @@ $$
 \text{s.t.}\ & \textstyle\sum_{u} p_{u,t} = D_t, && t \in \mathcal{T}, \\
 & \textstyle\sum_{u} P_u^{\max}\, y_{u,t} \geq D_t + R_t, && t \in \mathcal{T}, \\
 & P_u^{\min}\, y_{u,t} \leq p_{u,t} \leq P_u^{\max}\, y_{u,t}, && u \in \mathcal{U},\ t \in \mathcal{T}, \\
-& y_{u,t} - y_{u,t-1} \leq y_{u,\tau}, && \tau = t+1, \ldots, t + UT_u - 1, \\
-& y_{u,t-1} - y_{u,t} \leq 1 - y_{u,\tau}, && \tau = t+1, \ldots, t + DT_u - 1, \\
+& y_{u,t} - y_{u,t-1} \leq y_{u,\tau}, && u \in \mathcal{U},\ t, \tau \in \mathcal{T},\ t < \tau < t + UT_u, \\
+& y_{u,t-1} - y_{u,t} \leq 1 - y_{u,\tau}, && u \in \mathcal{U},\ t, \tau \in \mathcal{T},\ t < \tau < t + DT_u, \\
+& y_{u,t} = y_{u,0}, && u \in \mathcal{U},\ t = 1, \ldots, L_u, \\
 & y_{u,t} \in \{0, 1\},\ p_{u,t} \geq 0, && u \in \mathcal{U},\ t \in \mathcal{T},
 \end{aligned}
 $$
@@ -65,18 +66,29 @@ A_u^{\text{cold}} & \text{otherwise.}
 \end{aligned}
 $$
 
+The data: demand $D_t$ and reserve $R_t$ per period; per unit, the output
+limits $P_u^{\min}$ and $P_u^{\max}$, the fuel coefficients $a_u, \ldots, e_u$,
+the hot and cold start-up costs $A_u^{\text{hot}}$ and $A_u^{\text{cold}}$, the
+cold-start time $\tau_u^{\text{cold}}$, the minimum up and down times $UT_u$
+and $DT_u$, and the state $y_{u,0}$ the unit has held for $n_u$ periods before
+the horizon.
+
 - **Objective:** fuel while a unit is committed, plus start-ups. The
   valve-point term $\lvert d_u \sin(\cdot) \rvert$ makes each unit's fuel cost
   non-convex and non-smooth in its dispatch.
 - **Demand:** the units' output meets each period's demand $D_t$ exactly.
+  The runner's default is $\geq$, a relaxation (with a valve-point cost,
+  producing more can cost less); `--demand-equality` solves the $=$, as the
+  published rows do.
 - **Spinning reserve:** the *committed capacity*, not the dispatch, covers
   demand plus the reserve $R_t$.
 - **Dispatch limits:** a committed unit runs between $P_u^{\min}$ and
   $P_u^{\max}$; a unit that is off produces nothing.
 - **Minimum up and down times:** a unit that starts stays on for $UT_u$
-  periods, and one that stops stays off for $DT_u$. The windows end at $T$, and
-  $y_{u,t}$ for $t \leq 0$ is the unit's state before the horizon, whose
-  remaining up or down time still binds.
+  periods, and one that stops stays off for $DT_u$, up to the horizon's end. A
+  unit keeps its state before the horizon for what it still owes:
+  $L_u = UT_u - n_u$ periods if it was on, $DT_u - n_u$ if it was off (none if
+  negative).
 - **Start-up cost:** hot if the unit ran within its last
   $\tau_u^{\text{cold}}$ periods, cold otherwise; every start-up on these
   instances is cold.
