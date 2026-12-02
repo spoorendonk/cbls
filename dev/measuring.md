@@ -78,7 +78,7 @@ per-row `commit_sha` column; a header comment naming the commit does the job too
 (`tests/python/test_minlplib_scip_baseline.py`, and
 `tests/python/test_minlplib_campaign_report.py`, which pins the README's
 generator-owned blocks and `campaign_summary.json` to the committed tables,
-#142) and the rows behind the README results table (MIPfeas, MINLPLib,
+#142) and the rows behind the README results table and docs/results.md (MIPfeas, MINLPLib,
 UC-CHPED: `tests/python/test_readme_results.py`, `benchmarks/readme_results.py
 --check`, #485). Every other committed table drifts silently and is caught only
 when someone re-measures. Prefer stating

@@ -264,8 +264,8 @@ Full rules: `dev/measuring.md`.
 - A published table's runner loads its roster first, refuses it incomplete,
   writes a temp path, renames.
 - **A search-trajectory change invalidates every published table**: record the
-  engine commit with any regenerated result. Test-checked: the README results
-  table (Quick reference) and MINLPLib's tables.
+  engine commit with any regenerated result. Test-checked: the results
+  tables (Quick reference) and MINLPLib's tables.
 - Reference values (best-known, optimal) are derived once, pinned;
   engine-vs-engine comparisons are regenerated, not defended.
 

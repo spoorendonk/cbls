@@ -41,7 +41,7 @@ cbls, and the tests import the module the build puts in `build/python/cbls`):
 uv sync --extra dev
 cmake -B build -DCBLS_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
 cmake --build build
-.venv/bin/pytest          # 1990 tests, 366 of them for the bindings
+.venv/bin/pytest          # 1992 tests, 367 of them for the bindings
 ```
 
 Tests of the benchmark baselines skip themselves when `ortools` or `pyscipopt` is
@@ -111,7 +111,7 @@ evaluates each fence under `set -e`. Keep the fences runnable in both places.
 **The gated build turns the Python bindings on, and the gated test run requires
 them.** `CBLS_BUILD_PYTHON` defaults to `OFF` and `tests/python/conftest.py`
 skips every test that imports `cbls` when its compiled `cbls._cbls_core` is missing, so a build
-without the flag would leave 366 binding tests silently unrun.
+without the flag would leave 367 binding tests silently unrun.
 `CBLS_REQUIRE_BINDINGS=1` turns that skip into a hard error, and does the same
 for a test whose build target is missing (`build/cbls`, a benchmark runner): it
 asks through `require_built` in `tests/python/support.py`, never a bare skip
@@ -220,14 +220,14 @@ agree:
 1. this section,
 2. the comment above `catch_discover_tests` in `tests/CMakeLists.txt`,
 3. **Building from source** above, the `ctest` line,
-4. the `.venv/bin/pytest` line there for the Python side (1990 tests, 366
+4. the `.venv/bin/pytest` line there for the Python side (1992 tests, 367
    of them binding tests, echoed in prose by `pyproject.toml`),
 5. the `-LE slow` guidance and the ~25s/~490s figures in `dev/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
    named commit**, not a current count — it says so inline. Leave it alone
    apart from the parenthetical restating the current fast-set size.
 6. the binding count in **Build & Test, in detail** above, in the paragraph explaining
-   why the gated build turns `CBLS_BUILD_PYTHON` on ("366 binding tests silently
+   why the gated build turns `CBLS_BUILD_PYTHON` on ("367 binding tests silently
    unrun"). It is in this file, but not in this section, so a search that stops
    at this enumeration misses it.
 

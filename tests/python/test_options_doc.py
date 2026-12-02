@@ -64,3 +64,29 @@ def test_page_names_every_solve_keyword() -> None:
     keywords = [name for name in inspect.signature(cbls.solve).parameters if name != "model"]
 
     assert [k for k in keywords if f"`{k}=" not in page] == []
+
+
+def _help_default(text: str) -> object:
+    """A `(default: ...)` as Python: `off` is None for a value flag, False for a switch."""
+    word = text.split(" = ")[0]
+    if word == "off":
+        return None
+    try:
+        return int(word)
+    except ValueError:
+        return float(word)
+
+
+def test_page_maps_flags_to_keywords_with_the_same_defaults() -> None:
+    page = PAGE.read_text()
+    mapping = re.findall(r"`(--[a-z-]+)` → `([a-z_]+)=", page)
+    defaults = dict(
+        re.findall(r"^  (--[a-z-]+)\b.*\(default: ([^)]*)\)$", _help_block("Python CLI"), re.M)
+    )
+    signature = inspect.signature(cbls.solve).parameters
+
+    assert mapping, "a flag → keyword bullet on the page"
+    for flag, keyword in mapping:
+        want = _help_default(defaults[flag])
+        got = signature[keyword].default
+        assert got == want or (want is None and got is False), f"{flag} → {keyword}="

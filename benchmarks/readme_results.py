@@ -548,6 +548,8 @@ class UcRow:
     primal_integral: dict[str, float]
     #: The same, of the final primal gap in percent; None with no incumbent.
     final_gap: dict[str, float | None]
+    #: cbls's best seed's final gap: 0 there when that seed set the row's reference.
+    lowest_cbls_gap: float | None
     seeds: int
 
 
@@ -590,11 +592,12 @@ class UcChped:
         )
 
     def self_referenced(self) -> list[UcRow]:
-        """Rows whose reference is cbls's own final result: its gap 0, no other arm's."""
+        """Rows whose reference is cbls's own final result: its best seed's gap 0, no
+        other arm's (`score.py` takes the lowest objective any run or the source reached)."""
         return [
             r
             for r in self.rows
-            if r.final_gap["cbls"] == 0.0
+            if r.lowest_cbls_gap == 0.0
             and all(r.final_gap[m] != 0.0 for m in UC_METHODS if m != "cbls")
         ]
 
@@ -678,9 +681,12 @@ def _uc_row(
     if len(budgets) != 1:
         raise RefusedError(f"{where} at budgets {sorted(budgets)}")
 
+    def gaps(group: list[dict[str, str]]) -> list[float]:
+        return [float(c["final_gap_pct"]) for c in group if c["final_gap_pct"]]
+
     def median_gap(group: list[dict[str, str]]) -> float | None:
-        gaps = [float(c["final_gap_pct"]) for c in group if c["final_gap_pct"]]
-        return statistics.median(gaps) if gaps else None
+        found = gaps(group)
+        return statistics.median(found) if found else None
 
     return UcRow(
         instance=instance,
@@ -691,6 +697,7 @@ def _uc_row(
             for m in UC_METHODS
         },
         final_gap={m: median_gap(by_method[m]) for m in UC_METHODS},
+        lowest_cbls_gap=min(gaps(by_method["cbls"]), default=None),
         seeds=len(by_method["cbls"]),
     )
 
@@ -1158,7 +1165,13 @@ def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
     own = uc.self_referenced()
     if own:
         rows = _and([_uc_row_name(r) for r in own])
-        lines += ["", _bullet(f"On {rows} the reference is cbls's own final result.")]
+        lines += [
+            "",
+            _bullet(
+                f"On {rows} the reference is cbls's own best final result, "
+                "so its best gap there is 0 by construction."
+            ),
+        ]
     return "\n".join(lines)
 
 
@@ -1246,7 +1259,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             return EXIT_STALE if stale else 0
         if args.write:
-            # Every file is rendered before any is written, so a refusal writes nothing.
+            # Every file is rendered before any is written, so a refusal from the rows or a
+            # block writes nothing; each file is then replaced atomically on its own.
             texts = {path: path.read_text() for path in args.write}
             new = {path: apply_blocks(text, bodies, path) for path, text in texts.items()}
             for path, text in new.items():

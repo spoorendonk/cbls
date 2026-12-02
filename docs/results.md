@@ -59,7 +59,8 @@ Rows:
 | Pedroso's method (`pwl`) | 1 | **21** | **18** |
 | SCIP's MINLP (`exact`) | 0 | 3 | 0 |
 
-- On `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the reference is cbls's own final result.
+- On `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the reference is cbls's own best final result, so
+  its best gap there is 0 by construction.
 <!-- uc-chped:end -->
 
 ## Reproduce
@@ -82,10 +83,13 @@ cp benchmarks/instances/minlplib/nontrivial/bounds.csv runs/minlplib/nl/
 taskset -c 0-15 .venv/bin/python benchmarks/minlplib/run_benchmark.py --inst-dir runs/minlplib/nl --threads 16 --no-merge --staging-dir runs/cbls --out runs/comparison.csv --trace-out runs/trace.csv
 .venv/bin/python benchmarks/minlplib/gm_ratio.py --bounds runs/minlplib/nl/bounds.csv --cbls runs/comparison.csv --scip-shards runs/scip
 
-# UC-CHPED: rerun cbls at seeds 1, 2 and 42, each SCIP method once per row (ucp13 at T=1 shown), then score
-for seed in 1 2 42; do
-  build/cbls_uc_chped --demand-equality --threads 16 --seed $seed --verify --out runs/uc/seed$seed.csv --trace runs/uc/trace$seed.csv
+# UC-CHPED: rerun cbls at seed 42 on every row and seeds 1 and 2 up to 24 periods, each SCIP method once per row (ucp13 at T=1 shown), then score
+build/cbls_uc_chped --demand-equality --threads 16 --seed 42 --verify --out runs/uc/seed42.csv --trace runs/uc/trace42.csv
+for seed in 1 2; do
+  build/cbls_uc_chped --demand-equality --threads 16 --seed $seed --periods 1 --periods 3 --periods 6 --periods 12 --periods 24 --verify --out runs/uc/seed$seed.csv --trace runs/uc/trace$seed.csv
 done
-.venv/bin/python benchmarks/uc-chped/pedroso/ucp_valve_scip.py --backend driver --threads 16 --method pwl --instance ucp13 --periods 1 --time-limit 10 --out runs/uc/pwl.jsonl
+for method in pwl exact; do
+  .venv/bin/python benchmarks/uc-chped/pedroso/ucp_valve_scip.py --backend driver --threads 16 --method $method --instance ucp13 --periods 1 --time-limit 10 --out runs/uc/$method.jsonl
+done
 .venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed*.csv --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv
 ```

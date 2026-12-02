@@ -704,6 +704,7 @@ def _row(cbls: float, pwl: float, cbls_gap: float, pwl_gap: float) -> rr.UcRow:
         budget_seconds=10.0,
         primal_integral={"cbls": cbls, "pwl": pwl, "exact": 1.0},
         final_gap={"cbls": cbls_gap, "pwl": pwl_gap, "exact": None},
+        lowest_cbls_gap=cbls_gap,
         seeds=1,
     )
 
@@ -739,6 +740,13 @@ def _uc(*rows: rr.UcRow) -> rr.UcChped:
 )
 def test_the_uc_reading_follows_the_counts(uc: rr.UcChped, reading: str) -> None:
     assert rr.uc_reading(uc) == reading
+
+
+def test_a_row_is_self_referenced_by_cbls_best_seed_not_its_median() -> None:
+    # score.py's reference is the lowest objective any run reached: the best seed's.
+    median_above = replace(_row(0.1, 0.2, 0.4, 1.0), lowest_cbls_gap=0.0, seeds=3)
+    pwl_at_reference = replace(median_above, final_gap={"cbls": 0.4, "pwl": 0.0, "exact": None})
+    assert _uc(median_above, pwl_at_reference).self_referenced() == [median_above]
 
 
 @pytest.mark.parametrize(
