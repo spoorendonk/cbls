@@ -2,9 +2,27 @@
 
 ## Known issues
 
-- Benchmark models can be simplified from their source papers, so a gap to a best-known value is not always like for like; UC-CHPED's deviations are in [FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md).
-- `Set` variables are expressible, not competitive: on weighted OR-Library set covering the `Set` encoding lands at 3.4-5.1 times the optimum, the same model in Bools within 4-9 % of it ([evidence](https://github.com/spoorendonk/cbls/blob/main/benchmarks/README.md#structured-variables)).
+- cbls proves nothing: no bound, so no optimality or infeasibility proof; a gap is to the best known value.
+- `Set` variables are expressible, not competitive: on weighted OR-Library set covering the `Set` encoding lands at 3.4-5.1 times the optimum, the same model in Bools within 4-9 % of it.
 - `List` variables have no published result: CVRP is an example only.
+- UC-CHPED's `ucp100` and `ucp200` are built here from `ucp40`, with no published bounds: their gaps are to the best result any method found.
+
+## The solvers compared
+
+- **CP-SAT** (OR-Tools) runs a portfolio of workers: a constraint-programming
+  search over a clause-learning SAT core, LP relaxations with cuts, large
+  neighbourhood search, and local-search workers (`fj`, `ls`) that run the same
+  ViolationLS as cbls. Its variables are integers: it scales a MIPLIB file's
+  continuous columns to integers, and it has no `sin`, `exp` or `log`.
+- **SCIP** solves a nonlinear model by spatial branch-and-bound: LP relaxations
+  of the nonlinear terms, tightened by branching on continuous variables, with
+  local NLP solves by Ipopt (an interior-point method) as a heuristic. It proves
+  bounds and optimality; cbls proves neither.
+- **Where cbls fits:** models whose terms CP-SAT cannot state (continuous,
+  non-convex, transcendental or non-smooth), when a good solution early matters
+  more than a proof. On a MILP, CP-SAT is ahead; on MINLPLib's general roster,
+  SCIP is; on unit commitment with valve-point costs, cbls reaches good
+  solutions first.
 
 Every comparison solver runs at its own defaults. The metrics (primal integral,
 GM(gap+1), wins, losses and ties) are defined under the

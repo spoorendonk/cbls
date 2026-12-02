@@ -1,5 +1,5 @@
 // Find a feasible point of a MIPLIB instance (.mps.gz) and verify it
-// (docs/examples/mip.md).
+// (docs/quickref.md).
 //
 // Usage: build/cbls_example_mip benchmarks/instances/miplib-fj/neos5.mps.gz
 #include <cbls/cbls.h>

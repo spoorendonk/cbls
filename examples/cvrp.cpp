@@ -1,5 +1,5 @@
 // Model a CVRP with List variables, solve it and read the routes
-// (docs/examples/cvrp.md).
+// (docs/examples/modelling.md).
 //
 // Usage: build/cbls_example_cvrp benchmarks/instances/cvrp/X/X-n115-k10.vrp
 #include <cbls/cbls.h>

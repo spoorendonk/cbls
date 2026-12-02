@@ -1,4 +1,4 @@
-"""Model a CVRP with List variables, solve it and read the routes (docs/examples/cvrp.md).
+"""Model a CVRP with List variables, solve it and read the routes (docs/examples/modelling.md).
 
 Needs NumPy beside cbls (`pip install . numpy`).
 Usage: python examples/cvrp.py benchmarks/instances/cvrp/X/X-n115-k10.vrp

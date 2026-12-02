@@ -1,4 +1,4 @@
-"""Find a feasible point of a MIPLIB instance (.mps.gz) and verify it (docs/examples/mip.md).
+"""Find a feasible point of a MIPLIB instance (.mps.gz) and verify it (docs/quickref.md).
 
 Usage: python examples/mip.py benchmarks/instances/miplib-fj/neos5.mps.gz
 """

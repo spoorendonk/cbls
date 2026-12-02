@@ -20,7 +20,16 @@ cbls examples/simple.cbls --time-limit 1
 cbls --help
 ```
 
-- **Output.** `--format human`: progress rows (`*` on a new best), then `Status:`, `Objective:`, `Time:` and `Solution:` lines. `--format jsonl`: one JSON object per line, `start`, `progress`, then `result` with `status`, `feasible`, `objective` (null when none), `termination`, `time`, `iterations` and `solution`.
+A MINLPLib `.nl` file (`st_e38`, a pressure-vessel design, optimum 7197.727149)
+and a MIPLIB `.mps.gz` file (`neos5`, 63 columns), from a clone's root; the
+test suite runs both lines:
+
+```bash
+cbls benchmarks/instances/minlplib/st_e38.nl --time-limit 2 --threads 1 --seed 42 --quiet
+cbls benchmarks/instances/miplib-fj/neos5.mps.gz --time-limit 2 --threads 1 --seed 42 --format jsonl --quiet
+```
+
+- **Output.** `--format human`: progress rows (`*` on a new best), then `Status:`, `Objective:`, `Time:` and `Solution:` lines. `--format jsonl`: one JSON object per line, `start`, `progress`, then `result` with `status`, `feasible`, `objective` (null when none), `termination`, `time`, `iterations` and `solution` (its names sorted as text: `d1`, `d10`, `d11`, ...).
 - **Exit status.** 0 when a feasible point was found; 1 when not, and on a bad argument or model file (the message on stderr).
 
 ## Python
@@ -39,9 +48,23 @@ print(result.feasible, result.objective, result.value(x))
 
 # Load a file, one loader per format (paths from a clone's root)
 model = cbls.load_model("examples/simple.cbls")
-# model = cbls.mps_to_model(cbls.read_mps("a.mps.gz")).model
-# model = cbls.nl_to_model(cbls.read_nl("a.nl")).model
+converted = cbls.nl_to_model(cbls.read_nl("benchmarks/instances/minlplib/st_e38.nl"))
+# converted = cbls.mps_to_model(cbls.read_mps("benchmarks/instances/miplib-fj/neos5.mps.gz"))
+result = cbls.solve(converted.model, time_limit=2)
+print(result.feasible, converted.original_values())  # one value per file column
 ```
+
+- **`.nl` files.** Solve one only if `converted.supported`; else
+  `converted.skipped_reasons` names the operators cbls does not model. A
+  maximisation keeps its sense in `result.objective`; `result.search.objective`
+  is the engine's minimised value.
+- **`.mps` files.** Infinite bounds are derived from the rows where they can be,
+  else clamped to 1e9, which can cut off solutions (`converted.n_clamped_columns`
+  counts them). `OBJSENSE MAX` is refused: negate the costs.
+- **Whole programs** that solve a file and verify the point independently:
+  [`examples/minlplib.py`](https://github.com/spoorendonk/cbls/blob/main/examples/minlplib.py),
+  [`examples/mip.py`](https://github.com/spoorendonk/cbls/blob/main/examples/mip.py),
+  and their C++ versions beside them.
 
 ## C++
 

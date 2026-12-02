@@ -1,7 +1,8 @@
 """The Python and CLI halves of the docs' example pages run as the pages show (#470, #471).
 
-Each case is a page's command line, or a `python` block of modelling.md, run
-from the repository root in a child process, as a reader would run it.
+Each case is a page's command line, or a runnable `python` block of
+modelling.md, run from the repository root in a child process, as a reader
+would run it.
 """
 
 from __future__ import annotations
@@ -52,6 +53,8 @@ def _assert_near(objective: float, reference: float) -> None:
     ],
 )
 def test_an_example_page_command_runs_as_written(command: str, reference: float | None) -> None:
+    if command.startswith("examples/cvrp.py"):  # the one the modelling page shows
+        assert f"\npython {command}\n" in (ROOT / "docs" / "examples" / "modelling.md").read_text()
     result = _run(command.split())
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -64,14 +67,15 @@ def test_an_example_page_command_runs_as_written(command: str, reference: float 
 
 
 MODELLING = ROOT / "docs" / "examples" / "modelling.md"
-N_MODELLING_SNIPPETS = 2
+N_MODELLING_SNIPPETS = 2  # runnable; the CVRP block after them is a program's model part
 
 
 @pytest.mark.parametrize("index", range(N_MODELLING_SNIPPETS))
 def test_a_modelling_page_snippet_runs_and_is_feasible(index: int) -> None:
     blocks = re.findall(r"^```python\n(.*?)^```$", MODELLING.read_text(), re.M | re.S)
     # A block lost to a fence typo would otherwise drop out of the run unseen.
-    assert len(blocks) == N_MODELLING_SNIPPETS
+    assert len(blocks) == N_MODELLING_SNIPPETS + 1
+    assert blocks[-1].startswith("routes = ")
     result = _run(["-c", blocks[index] + "\nassert result.feasible\n"])
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -97,18 +101,16 @@ def _human_result(names: list[str]) -> str:
 @pytest.mark.parametrize(
     ("page", "command", "names", "reference"),
     [
-        ("minlplib.md", f"{_ST_E38_CLI} --quiet", _ST_E38_NAMES, ST_E38_BEST),
-        ("minlplib.md", f"{_ST_E38_CLI} --format jsonl --quiet", _ST_E38_NAMES, ST_E38_BEST),
-        ("mip.md", f"{_NEOS5_CLI} --quiet", _NEOS5_NAMES, None),
-        ("mip.md", f"{_NEOS5_CLI} --format jsonl --quiet", _NEOS5_NAMES, None),
+        ("quickref.md", f"{_ST_E38_CLI} --quiet", _ST_E38_NAMES, ST_E38_BEST),
+        ("quickref.md", f"{_NEOS5_CLI} --format jsonl --quiet", _NEOS5_NAMES, None),
     ],
-    ids=["st_e38-human", "st_e38-jsonl", "neos5-human", "neos5-jsonl"],
+    ids=["st_e38-human", "neos5-jsonl"],
 )
 def test_an_example_page_cli_command_runs_as_written(
     page: str, command: str, names: list[str], reference: float | None
 ) -> None:
     # The page shows this exact line; `python -m cbls` is the console script's entry.
-    assert f"\n{command}\n" in (ROOT / "docs" / "examples" / page).read_text()
+    assert f"\n{command}\n" in (ROOT / "docs" / page).read_text()
     result = _run(["-m", *command.split()])
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -132,7 +134,7 @@ def test_an_example_page_cli_command_runs_as_written(
             "feasible",
         )
         assert record["termination"] == "time_limit"
-        assert list(record["solution"]) == sorted(names)  # sorted as text, as mip.md says
+        assert list(record["solution"]) == sorted(names)  # sorted as text, as quickref.md says
         objective = float(record["objective"])
     else:
         found = re.fullmatch(_human_result(names), result.stdout)

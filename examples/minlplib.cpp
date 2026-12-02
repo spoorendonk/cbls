@@ -1,5 +1,5 @@
 // Solve a MINLPLib instance (.nl), print the point and verify it
-// (docs/examples/minlplib.md).
+// (docs/quickref.md).
 //
 // Usage: build/cbls_example_minlplib benchmarks/instances/minlplib/st_e38.nl
 #include <cbls/cbls.h>

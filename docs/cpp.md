@@ -105,6 +105,7 @@ A problem-specific algorithm runs on the search's points through a subclass of
 - **Stop**: the call cannot be pre-empted; a hook whose work can outlast the budget polls `stop.requested()` and returns promptly. `stop` is valid only during the call; a hook that reads no clock keeps an iteration-budgeted run bit-reproducible.
 - **Pass one** to `solve` as a pointer (`cbls::solve(model, time_limit, seed, &hook)`), or to `ParallelSearch::solve` as a factory returning a distinct `std::shared_ptr` per worker. A worker keeps its hook across pool restarts, so its state must stay valid then.
 - **C++ only**: a Python subclass is never called (no nanobind trampoline). `SearchCounters::inner_solver_calls` counts the calls.
+- **Worked example**: the unit-commitment hook, [`uc_hook.h`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/uc_hook.h), on the [application page](uc-chped.md#a-problem-specific-inner-solver).
 
 ```{doxygenclass} cbls::InnerSolverHook
 ```

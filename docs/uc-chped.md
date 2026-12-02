@@ -75,15 +75,36 @@ over a `max` of past commitments
 
 ## Fidelity
 
-[FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md)
-audits the model equation by equation against the source:
+The model matches the source equation by equation, and `ucp13` and `ucp40`
+match Pedroso et al.'s data field by field: an exact solve reproduces their
+proven optima. Two differences remain, and neither touches the results:
 
-- The objective, start-up costs, reserve and minimum up and down times match.
-- Demand is `>=` by default, a relaxation: a valve-point cost is not monotone,
-  so producing more than demand can cost less. It leaves the proven 1- and
-  3-period optima unchanged.
-- `--demand-equality` solves the source's `=`; the verifier then rejects supply
-  above demand too, and each row records `demand=eq`. The results use it.
+- **Demand is `>=` unless `--demand-equality` is passed.** With a valve-point
+  cost, producing more than demand can cost less, so `>=` is a relaxation. The
+  results solve the source's `=`.
+- **`ucp100` and `ucp200` are this repository's**, built from `ucp40`; nothing
+  published bounds them.
+
+The audit, with the checks behind it, is
+[FIDELITY.md](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/FIDELITY.md).
+
+## A problem-specific inner solver
+
+The engine knows nothing about unit commitment. A C++ subclass of
+`InnerSolverHook` adds what it knows, as a plugin the search calls on its
+points ([C++ reference](cpp.md#inner-solver-hooks)). The runner ships one,
+[`uc_hook.h`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/uc-chped/uc_hook.h):
+for the commitment the search found, it re-dispatches each period, searches
+each unit's on/off blocks, and writes back a better schedule.
+
+- `--uc-hook ed` only re-dispatches; `--uc-hook full` adds the commitment
+  search. It is off by default, and the results below are without it.
+- With `full` on the same 24 rows (engine `037743a9`), cbls had the lowest
+  primal integral on all 24. On the 15 rows where Pedroso et al.'s method alone
+  ended best, cbls's median final gap fell to 0.09-0.87 %, from 0.96-6.04 %
+  without the hook. The hook's settings were tuned on these rows, so this is
+  not a held-out result
+  ([record](https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734)).
 
 ## How to run it
 

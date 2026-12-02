@@ -1,4 +1,4 @@
-"""Solve a MINLPLib instance (.nl), print the point and verify it (docs/examples/minlplib.md).
+"""Solve a MINLPLib instance (.nl), print the point and verify it (docs/quickref.md).
 
 Usage: python examples/minlplib.py benchmarks/instances/minlplib/st_e38.nl
 """

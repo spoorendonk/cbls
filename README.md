@@ -127,7 +127,18 @@ More: [quick reference](https://spoorendonk.dk/cbls/quickref.html) · [options](
 
 ## Citing
 
-GitHub's *Cite this repository* reads [`CITATION.cff`](https://github.com/spoorendonk/cbls/blob/main/CITATION.cff).
+```bibtex
+@software{spoorendonk2026cbls,
+  title   = {cbls: constraint-based local search over an expression DAG},
+  author  = {Spoorendonk, Simon},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/spoorendonk/cbls}
+}
+```
+
+- Zenodo archives each release; the DOI joins this block with the first one.
+- GitHub's *Cite this repository* reads [`CITATION.cff`](https://github.com/spoorendonk/cbls/blob/main/CITATION.cff).
 
 ## License
 

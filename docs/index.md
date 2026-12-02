@@ -45,11 +45,8 @@ Quick reference <quickref>
 Options <options>
 Results <results>
 Method <method>
-uc-chped
 examples/modelling
-examples/minlplib
-examples/mip
-examples/cvrp
+uc-chped
 C++ reference <cpp>
 Python reference <autoapi/cbls/index>
 ```

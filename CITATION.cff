@@ -9,6 +9,7 @@ abstract: >-
 authors:
   - family-names: Spoorendonk
     given-names: Simon
+    orcid: "https://orcid.org/0009-0007-4304-6956"
 license: MIT
 repository-code: "https://github.com/spoorendonk/cbls"
 url: "https://spoorendonk.dk/cbls/"
