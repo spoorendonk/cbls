@@ -41,7 +41,7 @@ cbls, and the tests import the module the build puts in `build/python/cbls`):
 uv sync --extra dev
 cmake -B build -DCBLS_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
 cmake --build build
-.venv/bin/pytest          # 1986 tests, 366 of them for the bindings
+.venv/bin/pytest          # 1990 tests, 366 of them for the bindings
 ```
 
 Tests of the benchmark baselines skip themselves when `ortools` or `pyscipopt` is
@@ -220,7 +220,7 @@ agree:
 1. this section,
 2. the comment above `catch_discover_tests` in `tests/CMakeLists.txt`,
 3. **Building from source** above, the `ctest` line,
-4. the `.venv/bin/pytest` line there for the Python side (1986 tests, 366
+4. the `.venv/bin/pytest` line there for the Python side (1990 tests, 366
    of them binding tests, echoed in prose by `pyproject.toml`),
 5. the `-LE slow` guidance and the ~25s/~490s figures in `dev/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
