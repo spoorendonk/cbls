@@ -1,7 +1,7 @@
-"""docs/options.md shows both CLIs' `--help` verbatim and `cbls.solve`'s defaults.
+"""docs/options.md shows both CLIs' `--help` verbatim and names every `cbls.solve` keyword.
 
 The page is the options reference; `--help` and the signature are the source,
-so a changed option or default fails here until the page follows.
+so a changed option, default or keyword fails here until the page follows.
 """
 
 from __future__ import annotations
@@ -59,8 +59,8 @@ def test_page_shows_the_python_clis_help() -> None:
     assert _help_block("Python CLI") == run.stdout
 
 
-def test_page_lists_every_solve_keyword_with_its_default() -> None:
-    rows = re.findall(r"^\| `(\w+)` \| `([^`]*)` \|", PAGE.read_text(), re.M)
-    params = inspect.signature(cbls.solve).parameters
+def test_page_names_every_solve_keyword() -> None:
+    page = PAGE.read_text()
+    keywords = [name for name in inspect.signature(cbls.solve).parameters if name != "model"]
 
-    assert dict(rows) == {name: repr(p.default) for name, p in params.items() if name != "model"}
+    assert [k for k in keywords if f"`{k}=" not in page] == []

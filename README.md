@@ -46,8 +46,9 @@ $\log$, $\sqrt{\cdot}$ and fractional powers add rows $g_i$, held exactly, for t
 
 ## Method
 
-The search follows ViolationLS; new here are Float, List and Set variables in a
-nonlinear expression DAG, and an inner solver.
+The search follows ViolationLS ([Davies et al., 2024](https://doi.org/10.1007/978-3-031-60597-0_16));
+new here are Float, List and Set variables in a nonlinear expression DAG, and an
+inner solver.
 
 1. **An expression DAG:** a one-variable move re-evaluates only that variable's
    cone, and undoes from a log.
@@ -121,24 +122,11 @@ print(result.feasible, result.objective, result.value(x), result.value(y))
 ```
 
 More: [quick reference](https://spoorendonk.dk/cbls/quickref.html) · [options](https://spoorendonk.dk/cbls/options.html) ·
-[examples](https://spoorendonk.dk/cbls/examples/modelling.html) · [C++ reference](https://spoorendonk.dk/cbls/cpp.html) ·
-[Python reference](https://spoorendonk.dk/cbls/autoapi/cbls/index.html)
+[results](https://spoorendonk.dk/cbls/results.html) · [method](https://spoorendonk.dk/cbls/method.html)
 
 ## Citing
 
-```bibtex
-@inproceedings{davies2024violationls,
-  author    = {Davies, Toby O. and Didier, Fr{\'e}d{\'e}ric and Perron, Laurent},
-  title     = {{ViolationLS}: Constraint-Based Local Search in {CP-SAT}},
-  booktitle = {Integration of Constraint Programming, Artificial Intelligence, and Operations Research (CPAIOR 2024)},
-  volume    = {14742},
-  pages     = {243--258},
-  year      = {2024},
-  doi       = {10.1007/978-3-031-60597-0_16}
-}
-```
-
-GitHub's *Cite this repository* reads `CITATION.cff`.
+GitHub's *Cite this repository* reads [`CITATION.cff`](https://github.com/spoorendonk/cbls/blob/main/CITATION.cff).
 
 ## License
 

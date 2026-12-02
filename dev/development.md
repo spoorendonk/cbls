@@ -309,8 +309,7 @@ is one short (919, and 907 in the fast set). A push that changes
 the README or a file under `docs/` runs the gate. The `docs` workflow
 (`.github/workflows/docs.yml`) builds and deploys the site to GitHub Pages on a
 push to `main` that changes what the site is built from (`docs/`, the README,
-`CMakeLists.txt`, `include/cbls/`, `python/cbls/`, `pyproject.toml`, the
-workflow), on a release tag (`v[0-9]*`), or by hand (`gh workflow run
+`include/cbls/`, `python/cbls/`, `pyproject.toml`, the workflow), on a release tag (`v[0-9]*`), or by hand (`gh workflow run
 docs.yml`). It runs no tests, and never on another branch or a pull request. A
 tag deploys only because the `github-pages` environment has a `v*` tag rule
 beside its default-branch one (set when Pages was enabled, #466); without it

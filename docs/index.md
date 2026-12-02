@@ -51,6 +51,5 @@ examples/minlplib
 examples/mip
 examples/cvrp
 C++ reference <cpp>
-Inner-solver hooks <inner-solver-hooks>
 Python reference <autoapi/cbls/index>
 ```

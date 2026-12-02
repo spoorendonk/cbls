@@ -5,24 +5,19 @@ How to call cbls, as a command or a library, and what it prints.
 ## Terminal
 
 ```bash
-# Install for Python: import cbls, and the cbls command (needs a C++17 compiler and zlib)
-pip install git+https://github.com/spoorendonk/cbls
-# or from a clone
-pip install .
-
 # Build the C++ CLI, ./build/cbls, from a clone
 git clone https://github.com/spoorendonk/cbls && cd cbls
 cmake -B build
 cmake --build build -j4
 
-# Solve a file: .cbls with either command, .mps, .mps.gz and .nl with the Python one
-cbls examples/simple.cbls --time-limit 1
-./build/cbls examples/simple.cbls --time-limit 1 --threads 1 --format jsonl
+# Install for Python: import cbls, and the cbls command (needs a C++17 compiler and zlib)
+pip install git+https://github.com/spoorendonk/cbls
 
-# Every option and default, and the exit status (also the Options page)
+# Solve a file: .cbls, .mps, .mps.gz or .nl (also python -m cbls; ./build/cbls: .cbls only)
+cbls examples/simple.cbls --time-limit 1
+
+# Every option and default, and the exit status (the same for python -m cbls and ./build/cbls)
 cbls --help
-python -m cbls --help
-./build/cbls --help
 ```
 
 - **Output.** `--format human`: progress rows (`*` on a new best), then `Status:`, `Objective:`, `Time:` and `Solution:` lines. `--format jsonl`: one JSON object per line, `start`, `progress`, then `result` with `status`, `feasible`, `objective` (null when none), `termination`, `time`, `iterations` and `solution`.

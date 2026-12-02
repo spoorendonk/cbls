@@ -94,6 +94,18 @@ The hooks that `solve`, `SearchConfig` and the portfolio take:
 | `Tracer` | a record of the search | [`tracer.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/tracer.h) |
 | `ExecutorRef` | the caller's thread pool for the portfolio | [`executor.h`](https://github.com/spoorendonk/cbls/blob/main/include/cbls/executor.h) |
 
+### Inner-solver hooks
+
+A problem-specific algorithm runs on the search's points through a subclass of
+`InnerSolverHook`; the engine stays problem-blind.
+
+- **Subclass** `InnerSolverHook` and override `solve(model, vm, last_changed_vars, stop)`; it reads the point from `model`, may change any value, and returns with the model fully evaluated (after bulk writes: `full_evaluate(model)`, then `vm.invalidate_cache()`).
+- **Called** after every batch that ends real-feasible (`vm.max_real_violation()` within `SearchConfig::feasibility_tolerance`; the objective-bound row does not count). With `wants_infeasible()` true, also after every other batch, uncapped: such a hook budgets itself. Not started once the run is stopping.
+- **Result**: recorded only if real-feasible and strictly better than the worker's incumbent (or its first feasible point). The search never rolls the point back, so a hook that cannot improve it leaves it as found.
+- **Stop**: the call cannot be pre-empted; a hook whose work can outlast the budget polls `stop.requested()` and returns promptly. `stop` is valid only during the call; a hook that reads no clock keeps an iteration-budgeted run bit-reproducible.
+- **Pass one** to `solve` as a pointer (`cbls::solve(model, time_limit, seed, &hook)`), or to `ParallelSearch::solve` as a factory returning a distinct `std::shared_ptr` per worker. A worker keeps its hook across pool restarts, so its state must stay valid then.
+- **C++ only**: a Python subclass is never called (no nanobind trampoline). `SearchCounters::inner_solver_calls` counts the calls.
+
 ```{doxygenclass} cbls::InnerSolverHook
 ```
 

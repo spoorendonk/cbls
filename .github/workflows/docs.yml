@@ -12,14 +12,13 @@ on:
     # Release tags, the ones docs/conf.py names the version from. GitHub
     # does not apply the path filter below to tag pushes.
     tags: ["v[0-9]*"]
-    # What the site is built from: the pages, the README they include,
-    # CMakeLists.txt (conf.py's fallback version), the C++ headers
-    # (conf.py's CPP_HEADERS, read from cbls.h), the Python package autoapi
-    # reads, pyproject.toml (the docs group), and this file.
+    # What the site is built from: the pages, the README they include, the
+    # C++ headers (conf.py's CPP_HEADERS, read from cbls.h), the Python
+    # package autoapi reads, pyproject.toml (the docs group, and conf.py's
+    # fallback version), and this file.
     paths:
       - "docs/**"
       - "README.md"
-      - "CMakeLists.txt"
       - "include/cbls/**"
       - "python/cbls/**"
       - "pyproject.toml"

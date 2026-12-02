@@ -108,7 +108,7 @@ mv benchmarks/instances/uc-chped/comparison.log.tmp benchmarks/instances/uc-chpe
 | `--commit SHA` | the engine commit recorded on every row |
 | `--solution-out FILE` | one JSON line of `(y, p)` per row with an objective; needs `--demand-equality` and `--feas-tol` at most 1e-6 |
 | `--trace FILE` | the anytime trace below |
-| `--uc-hook ed\|full` | the unit-commitment inner solver ([inner-solver-hooks.md](../../docs/inner-solver-hooks.md)); `ed` re-dispatches, `full` adds a commitment search; refuses `--no-time-limit` |
+| `--uc-hook ed\|full` | the unit-commitment inner solver ([inner-solver-hooks.md](../../dev/inner-solver-hooks.md)); `ed` re-dispatches, `full` adds a commitment search; refuses `--no-time-limit` |
 
 `cbls_uc_chped --help` lists every flag, the `--uc-*` hook knobs too; each is
 recorded in the row's `search_config`.

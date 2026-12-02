@@ -1,17 +1,9 @@
 # Options
 
-Both command lines take the options below; `cbls.solve` takes them as keywords, with the same defaults.
+Both command lines take the options in their `--help` below; `cbls.solve` takes them as keywords, with the same defaults.
 
-| Keyword | Default | Meaning |
-|---|---|---|
-| `time_limit` | `10.0` | seconds (`--time-limit`) |
-| `seed` | `42` | random seed (`--seed`) |
-| `threads` | `0` | 0: one portfolio worker per core; 1: the single-threaded search (`--threads`) |
-| `lns` | `None` | LNS destroy fraction, > 0; `None`: off (`--lns`) |
-| `intensify` | `False` | float intensification hook (`--intensify`) |
-| `callback` | `None` | a `SolveCallback`; its `on_progress` gets the CLI's progress rows as `SolveProgress` |
-| `stop` | `None` | a `StopToken` that ends the solve from another thread |
-| `config` | `None` | a `SearchConfig`; its `lns_interval` is `--lns-interval` (default 3) |
+- **Flag to keyword**: `--time-limit` → `time_limit=`, `--seed` → `seed=`, `--threads` → `threads=`, `--lns` → `lns=`, `--intensify` → `intensify=True`, `--lns-interval` → `config.lns_interval`; `--format` and `--quiet` have no keyword.
+- **Python only**: `callback=` (a `SolveCallback`, whose `on_progress` gets the progress rows as `SolveProgress`), `stop=` (a `StopToken` that ends the solve from another thread), `config=` (a `SearchConfig`).
 
 ## Input formats
 
