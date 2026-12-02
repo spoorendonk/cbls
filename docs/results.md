@@ -14,9 +14,10 @@ under `benchmarks/instances/<benchmark>/`.
 ## MIPfeas
 
 <!-- mipfeas:begin -->
-Run 2026-11-02: 211 held-out MIPLIB instances (`roster.csv` less 22 tuning
-ones), 60 s each; cbls seed 1 on 16 threads; CP-SAT (OR-Tools 9.15.6755) at its
-defaults, 32 workers, on its presolved model. Rows:
+Run 2026-11-02 on AMD Ryzen 9 3950X (16 cores, 32 threads): 211 held-out MIPLIB
+instances (`roster.csv` less 22 tuning ones), 60 s each; cbls seed 1 on 16
+threads; CP-SAT (OR-Tools 9.15.6755) at its defaults, 32 workers, on its
+presolved model. Rows:
 [`benchmarks/instances/mipfeas/comparison.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/mipfeas/comparison.csv).
 
 | Solver | Feasible | Matched the MIPLIB reference | Primal integral, SGM | mean | median | Did not search |
@@ -29,9 +30,10 @@ defaults, 32 workers, on its presolved model. Rows:
 
 <!-- minlplib:begin -->
 Mittelmann's nontrivial roster, 195 instances counted, 60 s each. cbls seed 1 on
-16 threads at its defaults, run 2026-11-26; SCIP 10.0.2 at its defaults,
-single-threaded, 16 solves at once, run 2026-11-01. The pool is the 165
-instances both solve with a finite best known. Rows:
+16 threads at its defaults, run 2026-11-26 on AMD Ryzen 9 3950X (16 cores, 32
+threads); SCIP 10.0.2 at its defaults, single-threaded, 16 solves at once, run
+2026-11-01. The pool is the 165 instances both solve with a finite best known.
+Rows:
 [`benchmarks/instances/minlplib/nontrivial/`](https://github.com/spoorendonk/cbls/tree/main/benchmarks/instances/minlplib/nontrivial).
 
 | Solver | Feasible | Feasible, only this solver | GM(gap+1) on the pool | Wins on the pool |
@@ -45,12 +47,12 @@ instances both solve with a finite best known. Rows:
 ## UC-CHPED
 
 <!-- uc-chped:begin -->
-Run 2026-11-28: the 24 rows of [the application page](uc-chped.md), demand as
-the source's equality, an equal wall budget per horizon (10-600 s), 16 threads
-for every method. cbls is the median of seeds 1, 2 and 42, seed 42 alone on the
-4 rows of 48 and 168 periods; Pedroso et al.'s method (`pwl`) and SCIP's MINLP
-(`exact`) run once each on SCIP 11.0.0 preview. Final gaps within 0.01 % tie.
-Rows:
+Run 2026-11-28 on AMD Ryzen 9 3950X (16 cores, 32 threads): the 24 rows of [the
+application page](uc-chped.md), demand as the source's equality, an equal wall
+budget per horizon (10-600 s), 16 threads for every method. cbls is the median
+of seeds 1, 2 and 42, seed 42 alone on the 4 rows of 48 and 168 periods; Pedroso
+et al.'s method (`pwl`) and SCIP's MINLP (`exact`) run once each on SCIP 11.0.0
+preview. Final gaps within 0.01 % tie. Rows:
 [`benchmarks/instances/uc-chped/equal-time/primal_integral.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time/primal_integral.csv).
 
 | Method | Lowest primal integral (of 24) | Best or tied final gap (of 24) | Best final gap alone (of 24) |

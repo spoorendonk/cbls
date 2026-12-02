@@ -227,6 +227,30 @@ def cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
     return None
 
 
+def cpu_cores(cpuinfo: Path = Path("/proc/cpuinfo")) -> int | None:
+    """Physical cores: the distinct (physical id, core id) pairs of /proc/cpuinfo's blocks.
+
+    None where no block names both, as off Linux and on many ARM kernels.
+    `os.cpu_count()` counts hardware threads, twice this on an SMT machine (#491).
+    """
+    try:
+        text = cpuinfo.read_text()
+    except (OSError, ValueError):  # ValueError: a non-UTF-8 file (UnicodeDecodeError)
+        return None
+    cores: set[tuple[str, str]] = set()
+    ids: dict[str, str] = {}
+    # A processor's block ends at a line with no colon (a blank one), or at the end.
+    for line in [*text.splitlines(), ""]:
+        key, sep, value = line.partition(":")
+        if not sep:
+            if ids.get("physical id") and ids.get("core id"):
+                cores.add((ids["physical id"], ids["core id"]))
+            ids = {}
+        elif key.strip() in ("physical id", "core id"):
+            ids[key.strip()] = value.strip()
+    return len(cores) or None
+
+
 def machine_record() -> dict[str, object]:
     """What produced a wall-clock-limited result, beyond the code that ran.
 
@@ -241,6 +265,7 @@ def machine_record() -> dict[str, object]:
         "machine": platform.machine(),
         "processor": platform.processor(),
         "cpu_model": cpu_model(),
+        "cpu_cores": cpu_cores(),
         "cpu_count": os.cpu_count(),
         "cpu_affinity": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
         "memory_total_kib": memory_total_kib(),

@@ -5,6 +5,8 @@
   },
   "run_date": "2026-11-28",
   "engine_commit": "2eb272782c8affab23fd8f3bb92b4a4475398064",
+  "hardware": "AMD Ryzen 9 3950X, 16 cores / 32 threads, 121.5 GiB",
+  "hardware_source": "simon-workstation, the host the run report (https://github.com/spoorendonk/cbls/issues/445) and the SCIP unit logs name, whose CPU that host's run-time records of 2026-11-02 and 2026-11-26 and lscpu on 2026-12-02 give.",
   "scip_version": "11.0.0 preview",
   "cbls_seeds": {
     "1": [1, 2, 42],

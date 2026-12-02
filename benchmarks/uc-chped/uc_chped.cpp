@@ -40,10 +40,14 @@
 #include <mutex>
 #include <optional>
 #include <ostream>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
+#include <unistd.h>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -639,6 +643,68 @@ void write_row(std::ostream& csv, const Row& r) {
         << csv_text(r.commit_sha) << "," << csv_text(r.search_config) << "\n";
 }
 
+/// The hardware a run ran on (#491), each fact read here or "unknown"; never a
+/// guess. Cores are the distinct (physical id, core id) pairs of /proc/cpuinfo,
+/// as benchmarks/common/provenance.py's `cpu_cores` counts them.
+struct Machine {
+    std::string host = "unknown";
+    std::string cpu_model = "unknown";
+    std::string cores = "unknown";
+    std::string threads = "unknown";
+};
+
+std::string_view trimmed(std::string_view s) {
+    const auto first = s.find_first_not_of(" \t");
+    if (first == std::string_view::npos) {
+        return {};
+    }
+    return s.substr(first, s.find_last_not_of(" \t") - first + 1);
+}
+
+Machine read_machine() {
+    Machine m;
+    std::array<char, 256> host{};
+    if (gethostname(host.data(), host.size() - 1) == 0 && host[0] != '\0') {
+        m.host = host.data();
+    }
+    // 0 is the standard's "cannot tell".
+    if (const unsigned n = std::thread::hardware_concurrency(); n > 0) {
+        m.threads = std::to_string(n);
+    }
+    std::ifstream cpuinfo("/proc/cpuinfo");
+    std::set<std::pair<std::string, std::string>> cores;
+    std::string physical;
+    std::string core;
+    std::string line;
+    // A processor's block ends at a line with no colon (a blank one), or at the end.
+    while (cpuinfo) {
+        const bool more = static_cast<bool>(std::getline(cpuinfo, line));
+        const auto colon = line.find(':');
+        if (!more || colon == std::string::npos) {
+            if (!physical.empty() && !core.empty()) {
+                cores.emplace(physical, core);
+            }
+            physical.clear();
+            core.clear();
+            continue;
+        }
+        const std::string_view text(line);
+        const auto key = trimmed(text.substr(0, colon));
+        const std::string value(trimmed(text.substr(colon + 1)));
+        if (key == "model name" && m.cpu_model == "unknown" && !value.empty()) {
+            m.cpu_model = value;
+        } else if (key == "physical id") {
+            physical = value;
+        } else if (key == "core id") {
+            core = value;
+        }
+    }
+    if (!cores.empty()) {
+        m.cores = std::to_string(cores.size());
+    }
+    return m;
+}
+
 /// The provenance block. Emitted by the generator so that regenerating the table
 /// cannot lose it; the copy committed alongside the cited rows says the same
 /// thing.
@@ -710,6 +776,10 @@ void write_header_comment(std::ostream& csv, const Args& args) {
         }
     }
     csv << ".\n";
+    const Machine machine = read_machine();
+    csv << "# Machine: host " << csv_text(machine.host) << ", CPU " << csv_text(machine.cpu_model)
+        << ", " << machine.cores << " physical cores, " << machine.threads
+        << " hardware threads.\n";
 }
 
 std::string base_name(const std::string& filename) {

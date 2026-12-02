@@ -12,11 +12,14 @@ import csv
 import json
 import math
 import os
+import socket
 import subprocess
 from pathlib import Path
 
 import pytest
 from support import require_built
+
+from benchmarks.common.provenance import cpu_cores, cpu_model
 
 CBLS_BINARY = Path(__file__).resolve().parents[2] / "build" / "cbls"
 MODEL = Path(__file__).resolve().parents[2] / "examples" / "simple.cbls"
@@ -382,6 +385,15 @@ def test_uc_chped_records_the_arm_on_every_measured_row(tmp_path: Path) -> None:
         timeout=300,
     )
     assert result.returncode == 0, result.stderr
+
+    # The header names the machine as provenance.py reads it (#491).
+    machine = (
+        f"# Machine: host {socket.gethostname()}, CPU {cpu_model() or 'unknown'}, "
+        f"{cpu_cores() or 'unknown'} physical cores, {os.cpu_count() or 'unknown'} "
+        "hardware threads."
+    )
+    comments = [ln for ln in out.read_text().splitlines() if ln.startswith("#")]
+    assert machine in comments, comments[-2:]
 
     lines = [ln for ln in out.read_text().splitlines() if not ln.startswith("#")]
     header = lines[0].split(",")

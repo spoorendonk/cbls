@@ -133,28 +133,53 @@ def test_the_uc_chped_cells_read_across_with_each_arms_counts(results: rr.Result
     )
 
 
+#: Every committed record's hardware, as the setup lines print it.
+ON_3950X = "on AMD Ryzen 9 3950X (16 cores, 32 threads)"
+
+
 def test_the_setup_gives_each_sides_threads_and_run_month(results: rr.Results) -> None:
     """MINLPLib's SCIP rows were run 2026-11-01 and reused: the month covers SCIP's date too."""
     assert _bullet(rr.render(results), "Run") == (
-        "Run November 2026: cbls on 16 threads, one run (UC-CHPED: the median of 3 seeds on "
-        "20 rows); CP-SAT started 32 workers; SCIP single-threaded, 16 at once (MINLPLib), "
-        "on 16 threads (UC-CHPED)."
+        f"Run November 2026 {ON_3950X}: cbls on 16 threads, one run (UC-CHPED: the median of "
+        "3 seeds on 20 rows); CP-SAT started 32 workers; SCIP single-threaded, 16 at once "
+        "(MINLPLib), on 16 threads (UC-CHPED)."
     )
 
 
 def test_runs_across_months_give_the_first_and_last_date(results: rr.Results) -> None:
     scip = replace(results.minlplib.scip, run_date="2026-10-30")
     body = rr.render(replace(results, minlplib=replace(results.minlplib, scip=scip)))
-    assert _bullet(body, "Run").startswith("Run 2026-10-30 to 2026-11-28: cbls on 16 threads,")
+    assert _bullet(body, "Run").startswith(
+        f"Run 2026-10-30 to 2026-11-28 {ON_3950X}: cbls on 16 threads,"
+    )
 
 
 def test_cbls_threads_that_differ_are_named_per_benchmark(results: rr.Results) -> None:
     mf = replace(results.mipfeas, cbls_threads=8)
     body = rr.render(replace(results, mipfeas=mf))
     assert _bullet(body, "Run").startswith(
-        "Run November 2026: cbls on 8 threads on MIPfeas, on 16 threads on MINLPLib, "
-        "on 16 threads on UC-CHPED, one run"
+        f"Run November 2026 {ON_3950X}: cbls on 8 threads on MIPfeas, on 16 threads on "
+        "MINLPLib, on 16 threads on UC-CHPED, one run"
     )
+
+
+def test_hardware_that_differs_is_named_per_benchmark(results: rr.Results) -> None:
+    record = replace(results.uc_chped.record, hardware="Ryzen 5 5600H, 6 cores / 12 threads")
+    body = rr.render(replace(results, uc_chped=replace(results.uc_chped, record=record)))
+    assert _bullet(body, "Run").startswith(
+        f"Run November 2026: MIPfeas {ON_3950X}, MINLPLib {ON_3950X}, UC-CHPED on Ryzen 5 "
+        "5600H (6 cores, 12 threads); cbls on 16 threads,"
+    )
+
+
+def test_each_page_setup_names_its_runs_hardware(results: rr.Results) -> None:
+    for body in (
+        rr.render_mipfeas(results.mipfeas),
+        rr.render_minlplib(results.minlplib),
+        rr.render_uc_chped(results.uc_chped),
+    ):
+        setup = " ".join(body.split("\n\n")[0].split())
+        assert ON_3950X in setup, setup
 
 
 def test_the_gm_definition_is_gm_ratios_measure(results: rr.Results) -> None:
@@ -192,7 +217,8 @@ def test_below_the_table_the_block_is_short_bullets(results: rr.Results) -> None
     lines = rr.render(results).splitlines()
     prose = [line for line in lines if line and not line.startswith("|")]
     assert prose, "no bullets below the table"
-    assert len(prose) <= 8, "setup, each metric and the claim in two lines each"
+    # The setup bullet names the hardware too (#491), so it takes a third line.
+    assert len(prose) <= 9, "setup in three lines, each metric and the claim in two"
     for line in prose:
         assert line.startswith(("- ", "  ")), line
         assert len(line) <= rr.BULLET_WIDTH, line
@@ -681,6 +707,27 @@ def test_a_uc_chped_scip_version_other_than_the_rows_is_refused(
         rr.uc_chped_summary(directory)
 
 
+@pytest.mark.parametrize(
+    "value",
+    [None, "", 16, "AMD Ryzen 9 3950X", "AMD Ryzen 9 3950X, 32 threads", ", 1 cores / 1 threads"],
+)
+@pytest.mark.parametrize(
+    ("source", "summary"),
+    [
+        (rr.MIPFEAS_DIR, rr.mipfeas_summary),
+        (rr.MINLPLIB_DIR, rr.minlplib_summary),
+        (rr.UC_CHPED_DIR, rr.uc_chped_summary),
+    ],
+)
+def test_a_run_record_that_does_not_name_its_hardware_is_refused(
+    tmp_path: Path, source: Path, summary: Callable[[Path], object], value: object
+) -> None:
+    directory = _copy(source, tmp_path)
+    _set_record_field(directory, "hardware", value)
+    with pytest.raises(rr.RefusedError, match="hardware"):
+        summary(directory)
+
+
 def test_cpsat_rows_with_more_than_one_worker_count_are_refused(tmp_path: Path) -> None:
     def mixed(rows: Rows) -> Rows:
         next(r for r in rows if r["engine"] == "cpsat" and r["threads_used"])["threads_used"] = "8"
@@ -710,7 +757,9 @@ def _row(cbls: float, pwl: float, cbls_gap: float, pwl_gap: float) -> rr.UcRow:
 
 
 def _uc(*rows: rr.UcRow) -> rr.UcChped:
-    record = rr.RunRecord(run_date="2026-01-01", engine_commit="0" * 40)
+    record = rr.RunRecord(
+        run_date="2026-01-01", engine_commit="0" * 40, hardware="cpu, 1 cores / 1 threads"
+    )
     return rr.UcChped(
         rows=list(rows), scip_version="v", cbls_threads=1, scip_threads=1, record=record
     )

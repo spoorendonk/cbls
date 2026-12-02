@@ -32,7 +32,9 @@ from benchmarks.common.provenance import (
     build_dir_problems,
     cmake_cache,
     commit_sha,
+    cpu_cores,
     cpu_model,
+    machine_record,
     modified_paths,
 )
 from benchmarks.common.records import (
@@ -577,6 +579,50 @@ def test_the_cpu_model_is_read_from_cpuinfo_and_absent_off_linux(tmp_path: Path)
     assert cpu_model(tmp_path / "absent") is None
     cpuinfo.write_text("processor\t: 0\n")
     assert cpu_model(cpuinfo) is None
+
+
+def _cpuinfo_block(processor: int, physical: int, core: int) -> str:
+    return (
+        f"processor\t: {processor}\nmodel name\t: AMD Ryzen 9 3950X 16-Core Processor\n"
+        f"physical id\t: {physical}\nsiblings\t: 4\ncore id\t\t: {core}\ncpu cores\t: 2\n"
+    )
+
+
+def test_cpu_cores_counts_each_physical_core_once_across_sockets(tmp_path: Path) -> None:
+    """Two sockets of two cores, each core with two SMT siblings: 8 threads, 4 cores."""
+    blocks = [
+        _cpuinfo_block(p, physical, core)
+        for p, (physical, core) in enumerate(
+            [(0, 0), (0, 1), (1, 0), (1, 1), (0, 0), (0, 1), (1, 0), (1, 1)]
+        )
+    ]
+    cpuinfo = tmp_path / "cpuinfo"
+    # The last block has no blank line after it: the file's end closes it too.
+    cpuinfo.write_text("\n".join(blocks))
+    assert cpu_cores(cpuinfo) == 4
+    cpuinfo.write_text("\n".join(blocks[:5]) + "\n")
+    assert cpu_cores(cpuinfo) == 4
+    cpuinfo.write_text("\n".join(blocks[:3]) + "\n")
+    assert cpu_cores(cpuinfo) == 3
+
+
+def test_cpu_cores_is_absent_without_a_topology_or_a_file(tmp_path: Path) -> None:
+    cpuinfo = tmp_path / "cpuinfo"
+    # Many ARM kernels: processor blocks with no physical id or core id.
+    cpuinfo.write_text("processor\t: 0\nBogoMIPS\t: 48.00\n\nprocessor\t: 1\nBogoMIPS\t: 48.00\n")
+    assert cpu_cores(cpuinfo) is None
+    # A core id in one block and a physical id in another is no pair.
+    cpuinfo.write_text("processor\t: 0\ncore id\t: 0\n\nprocessor\t: 1\nphysical id\t: 0\n")
+    assert cpu_cores(cpuinfo) is None
+    assert cpu_cores(tmp_path / "absent") is None
+    cpuinfo.write_bytes(b"physical id\t: \xff\n")
+    assert cpu_cores(cpuinfo) is None
+
+
+def test_the_machine_record_counts_cores_and_threads_apart() -> None:
+    record = machine_record()
+    assert record["cpu_cores"] == cpu_cores()
+    assert record["cpu_count"] == os.cpu_count()
 
 
 # --- the machine-wide wall-clock lock ---------------------------------------------

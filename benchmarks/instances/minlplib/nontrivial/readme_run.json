@@ -9,6 +9,8 @@
   },
   "run_date": "2026-11-26",
   "engine_commit": "02c78adeb5bda90d90f0b3daa77497d64810a3c1",
+  "hardware": "AMD Ryzen 9 3950X, 16 cores / 32 threads, 121.5 GiB",
+  "hardware_source": "simon-workstation, as the machine records of the per-instance run.json files give it, 2026-11-25/26 (https://github.com/spoorendonk/cbls/issues/256#issuecomment-7181284914).",
   "scip_run_date": "2026-11-01",
   "scip_threads": 1,
   "scip_concurrent_solves": 16,

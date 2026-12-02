@@ -16,7 +16,8 @@ benchmark, through that benchmark's own scorer:
 * UC-CHPED: `instances/uc-chped/equal-time/primal_integral.csv`, one row per
   (row, method, seed) as `score.py` computes it, on `score.py`'s roster.
 
-Each set's `readme_run.json` names its run date, engine commit and the sha256 of
+Each set's `readme_run.json` names its run date, engine commit, hardware (the
+CPU, its cores and threads, as its `hardware_source` gives them) and the sha256 of
 every file read here, plus what the rows omit (MINLPLib's SCIP run date and
 threads, UC-CHPED's full SCIP version), format-checked fields whose only source
 is the record; a record that no
@@ -146,10 +147,19 @@ class RefusedError(ValueError):
 # --------------------------------------------------------------------------
 
 
+#: A run record's `hardware`: the CPU, its physical cores and hardware threads, and
+#: anything after (its memory), as the record's `hardware_source` gives them (#491).
+HARDWARE = re.compile(
+    r"(?P<cpu>[^,\s][^,]*), (?P<cores>[1-9]\d*) cores / (?P<threads>[1-9]\d*) threads(, .+)?"
+)
+
+
 @dataclass(frozen=True)
 class RunRecord:
     run_date: str
     engine_commit: str
+    #: `HARDWARE`'s form.
+    hardware: str
     #: The whole record, for a set's own fields (UC-CHPED's `cbls_seeds`).
     fields: dict[str, object] = field(default_factory=dict, compare=False)
 
@@ -180,7 +190,12 @@ def load_run_record(directory: Path, files: Sequence[str]) -> RunRecord:
         raise RefusedError(f"{path}: run_date {run_date!r} is not YYYY-MM-DD")
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise RefusedError(f"{path}: engine_commit {commit!r} is not a full sha")
-    return RunRecord(run_date=run_date, engine_commit=commit, fields=record)
+    hardware = record.get("hardware")
+    if not isinstance(hardware, str) or not HARDWARE.fullmatch(hardware):
+        raise RefusedError(
+            f"{path}: hardware {hardware!r} is not 'CPU, N cores / M threads[, memory]'"
+        )
+    return RunRecord(run_date=run_date, engine_commit=commit, hardware=hardware, fields=record)
 
 
 def record_date(record: RunRecord, key: str, where: Path) -> str:
@@ -861,8 +876,16 @@ def _run_when(dates: set[str]) -> str:
     return f"{min(dates)} to {max(dates)}"
 
 
+def _on(hardware: str) -> str:
+    """A record's `HARDWARE` as `on CPU (N cores, M threads)`; the memory is left to the record."""
+    match = HARDWARE.fullmatch(hardware)
+    if match is None:
+        raise RefusedError(f"hardware {hardware!r} is not 'CPU, N cores / M threads[, memory]'")
+    return f"on {match['cpu']} ({match['cores']} cores, {match['threads']} threads)"
+
+
 def _setup(r: Results) -> str:
-    """When the runs were, and each side's threads; the budgets are in the table.
+    """When and on what the runs were, and each side's threads; the budgets are in the table.
 
     MIPfeas and MINLPLib are one cbls run per instance by refusal: MIPfeas's
     summary refuses a second row per (instance, engine), and MINLPLib's
@@ -878,8 +901,17 @@ def _setup(r: Results) -> str:
     else:
         cbls = ", ".join(f"{_threads(n)} on {name}" for name, n in threads.items())
     when = _run_when({mf.record.run_date, ml.record.run_date, ml.scip.run_date, uc.record.run_date})
+    hardware = {
+        "MIPfeas": mf.record.hardware,
+        "MINLPLib": ml.record.hardware,
+        "UC-CHPED": uc.record.hardware,
+    }
+    if len(set(hardware.values())) == 1:
+        head = f"Run {when} {_on(mf.record.hardware)}:"
+    else:
+        head = f"Run {when}: " + ", ".join(f"{n} {_on(h)}" for n, h in hardware.items()) + ";"
     return (
-        f"Run {when}: cbls {cbls}, one run{_uc_seed_words(uc)}; "
+        f"{head} cbls {cbls}, one run{_uc_seed_words(uc)}; "
         f"CP-SAT started {mf.cpsat_workers} workers; SCIP {_threads(ml.scip.threads)}, "
         f"{ml.scip.concurrent_solves} at once (MINLPLib), "
         f"{_threads(uc.scip_threads)} (UC-CHPED)."
@@ -1048,10 +1080,11 @@ def render_mipfeas(mf: Mipfeas, directory: Path = MIPFEAS_DIR) -> str:
     """Setup and `primal_integral.summarize`'s columns, cbls against CP-SAT."""
     engines = ("cbls", "cpsat")
     setup = (
-        f"Run {mf.record.run_date}: {mf.instances} held-out MIPLIB instances (`roster.csv` less "
-        f"{mf.tuned} tuning ones), {mf.budget_seconds:g} s each; cbls seed {mf.cbls_seed} "
-        f"{_threads(mf.cbls_threads)}; CP-SAT (OR-Tools {mf.cpsat_version}) at its defaults, "
-        f"{mf.cpsat_workers} workers, on its presolved model. Rows: "
+        f"Run {mf.record.run_date} {_on(mf.record.hardware)}: {mf.instances} held-out MIPLIB "
+        f"instances (`roster.csv` less {mf.tuned} tuning ones), {mf.budget_seconds:g} s each; "
+        f"cbls seed {mf.cbls_seed} {_threads(mf.cbls_threads)}; CP-SAT (OR-Tools "
+        f"{mf.cpsat_version}) at its defaults, {mf.cpsat_workers} workers, on its presolved "
+        "model. Rows: "
         f"{_rows_link(directory, 'comparison.csv')}."
     )
 
@@ -1079,10 +1112,10 @@ def render_minlplib(ml: Minlplib, directory: Path = MINLPLIB_DIR) -> str:
     setup = (
         f"Mittelmann's nontrivial roster, {s.n_counted} instances counted, "
         f"{s.provenance.budget.seconds:g} s each. cbls seed {ml.cbls_seed} {_threads(threads)} "
-        f"at its defaults, run {ml.record.run_date}; SCIP {version} at its defaults, "
-        f"{_threads(ml.scip.threads)}, {ml.scip.concurrent_solves} solves at once, run "
-        f"{ml.scip.run_date}. The pool is the {s.gm_pool} instances both solve with a finite "
-        f"best known. Rows: {_rows_link(directory)}."
+        f"at its defaults, run {ml.record.run_date} {_on(ml.record.hardware)}; SCIP {version} "
+        f"at its defaults, {_threads(ml.scip.threads)}, {ml.scip.concurrent_solves} solves at "
+        f"once, run {ml.scip.run_date}. The pool is the {s.gm_pool} instances both solve with a "
+        f"finite best known. Rows: {_rows_link(directory)}."
     )
     columns = [
         Column("Feasible", [s.cbls_feasible, s.scip_feasible], 0, lower_better=False),
@@ -1143,7 +1176,7 @@ def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
         else f"cbls {_threads(uc.cbls_threads)}, SCIP {_threads(uc.scip_threads)}"
     )
     setup = (
-        f"Run {uc.record.run_date}: the {len(uc.rows)} rows of "
+        f"Run {uc.record.run_date} {_on(uc.record.hardware)}: the {len(uc.rows)} rows of "
         "[the application page](uc-chped.md), demand as the source's equality, "
         f"an equal wall budget per horizon ({span} s), "
         f"{threads}. {_uc_seeds(uc)}; Pedroso et al.'s method (`pwl`) and SCIP's MINLP "

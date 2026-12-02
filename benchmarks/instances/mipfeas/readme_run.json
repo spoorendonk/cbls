@@ -7,6 +7,8 @@
   },
   "run_date": "2026-11-02",
   "engine_commit": "8246efdca55776b958d22322eaf7fac2ba19d67f",
+  "hardware": "AMD Ryzen 9 3950X, 16 cores / 32 threads, 121.5 GiB",
+  "hardware_source": "simon-workstation, as the machine block of the campaign's run_record.json gives it, 2026-11-02 (https://github.com/spoorendonk/cbls/issues/255#issuecomment-6566503731).",
   "run": "2026-11-01 16:41Z to 2026-11-02 00:38Z on one host; 60 s per instance and engine; cbls seed 1 on 16 threads pinned to cores 0-15; CP-SAT (OR-Tools 9.15.6755) at its defaults: presolve on, full portfolio, unpinned, 32 workers started",
   "roster": "roster.csv less the 22 tuning instances of tuned.txt: 211 held-out instances",
   "scored_with": "benchmarks/mipfeas/primal_integral.py --budget 60 over the run's results directory; comparison.csv is its output, unchanged",
