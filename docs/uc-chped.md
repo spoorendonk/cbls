@@ -48,7 +48,7 @@ $$
 & P_u^{\min}\, y_{u,t} \leq p_{u,t} \leq P_u^{\max}\, y_{u,t}, && u \in \mathcal{U},\ t \in \mathcal{T}, \\
 & y_{u,t} - y_{u,t-1} \leq y_{u,\tau}, && u \in \mathcal{U},\ t, \tau \in \mathcal{T},\ t < \tau < t + UT_u, \\
 & y_{u,t-1} - y_{u,t} \leq 1 - y_{u,\tau}, && u \in \mathcal{U},\ t, \tau \in \mathcal{T},\ t < \tau < t + DT_u, \\
-& y_{u,t} = y_{u,0}, && u \in \mathcal{U},\ t = 1, \ldots, L_u, \\
+& y_{u,t} = y_{u,0}, && u \in \mathcal{U},\ t \in \mathcal{T},\ t \leq L_u, \\
 & y_{u,t} \in \{0, 1\},\ p_{u,t} \geq 0, && u \in \mathcal{U},\ t \in \mathcal{T},
 \end{aligned}
 $$
