@@ -87,8 +87,8 @@ preview. Final gaps within 0.01 % tie. Rows:
 ## Reproduce
 
 ```bash
-# README results table and the MIPfeas, MINLPLib and UC-CHPED tables, from the committed rows
-.venv/bin/python benchmarks/readme_results.py --write README.md docs/results.md
+# README results table, the MIPfeas, MINLPLib and UC-CHPED tables and the UC rows, from the committed rows
+.venv/bin/python benchmarks/readme_results.py --write README.md docs/results.md docs/uc-chped.md
 
 # MIPfeas: rerun cbls and CP-SAT on the full roster, score the 211 held out
 .venv/bin/python benchmarks/instances/mipfeas/download.py

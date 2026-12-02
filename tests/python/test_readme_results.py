@@ -237,7 +237,8 @@ def test_results_md_reproduce_is_one_bash_block_naming_each_table() -> None:
     assert section.startswith("\n## Reproduce\n\n```bash\n# README results table")
     assert section.endswith("```\n") and section.count("```") == 2
     assert (
-        ".venv/bin/python benchmarks/readme_results.py --write README.md docs/results.md" in section
+        ".venv/bin/python benchmarks/readme_results.py --write README.md docs/results.md"
+        " docs/uc-chped.md" in section
     )
     for name in ("MIPfeas", "MINLPLib", "UC-CHPED"):
         assert f"\n# {name}: rerun" in section, name
@@ -245,7 +246,30 @@ def test_results_md_reproduce_is_one_bash_block_naming_each_table() -> None:
 
 def test_results_md_blocks_are_the_generators_rendering() -> None:
     """A stale or hand-edited table on the page fails here; regenerate it, never edit it."""
-    assert rr.main(["--check", str(rr.README), str(rr.RESULTS_PAGE)]) == 0
+    assert rr.main(["--check", str(rr.README), str(rr.RESULTS_PAGE), str(rr.UC_PAGE)]) == 0
+
+
+def test_the_application_page_lists_every_uc_row_once(results: rr.Results) -> None:
+    text = rr.UC_PAGE.read_text()
+    begin, end = rr.markers("uc-chped-rows")
+    body = text[text.index(begin) + len(begin) : text.index(end)].strip().splitlines()
+    rows = body[2:]
+    assert len(rows) == len(results.uc_chped.rows) == 24
+    # The bold primal integrals are the rows cbls leads, as the results page counts them.
+    cbls_bold = sum(row.split(" | ")[2].startswith("**") for row in rows)
+    assert cbls_bold == results.uc_chped.lowest_integral("cbls")
+
+
+def test_a_hand_edited_uc_row_makes_check_fail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    text = rr.UC_PAGE.read_text()
+    old = "| `ucp40` T=3 | 30 | 0.0214 |"
+    assert text.count(old) == 1
+    page = tmp_path / "uc-chped.md"
+    page.write_text(text.replace(old, "| `ucp40` T=3 | 30 | 0.0213 |"))
+    assert rr.main(["--check", str(page)]) == rr.EXIT_STALE
+    assert "block 'uc-chped-rows' is stale" in capsys.readouterr().err
 
 
 def test_the_minlplib_ratio_ci_is_a_t_interval_on_the_paired_logs() -> None:

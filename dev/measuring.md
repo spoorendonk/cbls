@@ -78,9 +78,9 @@ per-row `commit_sha` column; a header comment naming the commit does the job too
 (`tests/python/test_minlplib_scip_baseline.py`, and
 `tests/python/test_minlplib_campaign_report.py`, which pins the README's
 generator-owned blocks and `campaign_summary.json` to the committed tables,
-#142) and the rows behind the README results table and docs/results.md (MIPfeas, MINLPLib,
-UC-CHPED: `tests/python/test_readme_results.py`, `benchmarks/readme_results.py
---check`, #485). Every other committed table drifts silently and is caught only
+#142) and the rows behind the README results table, docs/results.md (MIPfeas, MINLPLib,
+UC-CHPED) and docs/uc-chped.md's per-row table (`tests/python/test_readme_results.py`,
+`benchmarks/readme_results.py --check`, #485, #495). Every other committed table drifts silently and is caught only
 when someone re-measures. Prefer stating
 results in a benchmark README with the engine commit named in the text — the
 shape `benchmarks/instances/setcover/README.md` uses — unless a test is actually

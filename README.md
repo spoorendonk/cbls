@@ -8,9 +8,12 @@
 
 A constraint-based local search engine for small-to-medium mixed
 discrete-continuous models whose terms an exact MIP or CP solver cannot take as
-written: non-convex, transcendental or discontinuous ones. It implements
-ViolationLS (Davies et al., CPAIOR 2024) over an expression DAG, as a C++17
-library, a command-line solver and a Python module.
+written: non-convex, transcendental or discontinuous ones. It moves one variable
+at a time to lower the weighted violation of the constraints, weights the ones
+that stay violated more, and treats the objective as one more constraint that
+tightens at each solution found: ViolationLS (Davies et al., CPAIOR 2024), over
+an expression DAG. It comes as a C++17 library, a command-line solver and a
+Python module.
 
 <!-- figure:start -->
 <picture>
@@ -54,16 +57,18 @@ inner solver.
    cone, and undoes from a log.
 2. **The objective is a row**, $f(x) \le F$: $F = +\infty$ until a feasible point,
    then strictly below the best objective found.
-3. **Batches search:** Feasibility Jump moves one variable, Novelty Jump makes
-   compound moves, Structural batches move List and Set variables, each scored by
-   $V_w$. The weights start at 1; at a local minimum they decay by
+3. **Batches search:** Feasibility Jump moves one variable to the value that
+   lowers $V_w$ most, Novelty Jump makes compound moves (a few jumps that together
+   lower it), Structural batches move List and Set variables. The weights are
+   guided local search's: they start at 1; at a local minimum they decay by
    $\rho \in \lbrace 0.95, 1 \rbrace$ and violated rows gain 1; a new best or a kick resets them.
 4. **An inner solver**, if asked for (`intensify=True`), polishes the Floats at
    each feasible point with Newton steps and line search. In C++ a problem's own
    inner solver plugs in as an `InnerSolverHook`, so the search specialises
    without changes to the engine, as the unit-commitment hook does.
-5. **On stagnation the search kicks:** it perturbs, runs large neighbourhood
-   search if asked for (`lns=`), or adopts a state from the workers' shared pool.
+5. **On stagnation the search kicks:** it perturbs some variables, runs large
+   neighbourhood search if asked for (`lns=`: randomise part of the variables,
+   repair, keep it if better), or adopts a state from the workers' shared pool.
 
 Details: [method](https://spoorendonk.dk/cbls/method.html). Limits: no bound and
 no proof of optimality or infeasibility; tightly coupled equality rows are slow.

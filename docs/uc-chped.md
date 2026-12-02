@@ -205,4 +205,40 @@ against Pedroso et al.'s `=` model at 1e-6 (prints `OK` per solution):
 
 At equal time and threads, cbls has the lowest primal integral on 23 of the 24
 rows: it reaches good solutions first. Pedroso et al.'s method ends with the
-best or tied final gap on 21. Setup and table: [Results](results.md#uc-chped).
+best or tied final gap on 21. The setup and the counts are on the
+[results page](results.md#uc-chped).
+
+Row by row: the primal integral (PI; 0 if the best known is found at once, up to
+2 if nothing is found) and the final gap in % to the row's reference, the
+lowest objective any method or the source reached. cbls is the median over its
+seeds; `pwl` is Pedroso et al.'s method and `exact` SCIP's MINLP, one run each.
+The lowest per row is in bold; `-` is no solution in the budget.
+
+<!-- uc-chped-rows:begin -->
+| Row | Budget (s) | PI cbls | PI pwl | PI exact | Gap % cbls | Gap % pwl | Gap % exact |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `ucp13` T=1 | 10 | **0.0002** | 0.0184 | 0.0315 | 0.00 | 0.00 | 0.00 |
+| `ucp13` T=3 | 30 | **0.0014** | 0.0131 | 0.0173 | 0.00 | 0.00 | 0.00 |
+| `ucp13` T=6 | 60 | **0.0055** | 0.0092 | 0.0168 | 0.32 | **0.00** | 0.14 |
+| `ucp13` T=12 | 120 | **0.0056** | 0.0083 | 0.1294 | 0.42 | **0.00** | 0.37 |
+| `ucp13` T=24 | 300 | **0.0085** | 0.0123 | 0.5273 | 0.60 | **0.00** | 0.57 |
+| `ucp40` T=1 | 10 | **0.0040** | 0.0313 | 0.0523 | 0.00 | 0.00 | 0.00 |
+| `ucp40` T=3 | 30 | 0.0214 | **0.0210** | 0.0677 | 1.80 | **0.00** | 0.08 |
+| `ucp40` T=6 | 60 | **0.0118** | 0.0248 | 0.1503 | 0.96 | **0.05** | 0.36 |
+| `ucp40` T=12 | 120 | **0.0177** | 0.0181 | 0.3688 | 1.30 | **0.00** | 10.04 |
+| `ucp40` T=24 | 300 | **0.0307** | 0.0364 | 0.4129 | 2.46 | **0.00** | 8.12 |
+| `ucp100` T=1 | 10 | **0.0224** | 0.0484 | 0.2510 | 1.13 | **0.00** | 0.10 |
+| `ucp100` T=3 | 30 | **0.0262** | 0.0389 | 0.3770 | 2.39 | **0.00** | 0.45 |
+| `ucp100` T=6 | 60 | **0.0155** | 0.0677 | 0.6931 | 1.24 | **0.00** | 0.61 |
+| `ucp100` T=12 | 120 | **0.0299** | 0.2276 | 0.9962 | 2.51 | **0.00** | 0.89 |
+| `ucp100` T=24 | 300 | **0.0516** | 0.4058 | 0.6230 | 4.29 | **0.00** | 0.88 |
+| `ucp100-48p` | 600 | **0.0645** | 1.9715 | 0.4995 | 5.95 | **0.00** | 12.37 |
+| `ucp100-168p` | 600 | **0.0024** | 0.5494 | 2.0000 | **0.00** | 2.66 | - |
+| `ucp200` T=1 | 10 | **0.0581** | 0.1606 | 0.1580 | 4.57 | **0.00** | 0.41 |
+| `ucp200` T=3 | 30 | **0.0351** | 0.1366 | 0.5173 | 3.05 | **0.00** | 1.75 |
+| `ucp200` T=6 | 60 | **0.0226** | 0.2307 | 0.9627 | 1.66 | **0.00** | 17.49 |
+| `ucp200` T=12 | 120 | **0.0425** | 0.7539 | 0.6402 | 3.36 | **0.00** | 0.74 |
+| `ucp200` T=24 | 300 | **0.0699** | 0.8342 | 1.0674 | 6.04 | **0.00** | 0.77 |
+| `ucp200-48p` | 600 | **0.0029** | 2.0000 | 2.0000 | **0.00** | - | - |
+| `ucp200-168p` | 600 | **0.0079** | 2.0000 | 2.0000 | **0.00** | - | - |
+<!-- uc-chped-rows:end -->

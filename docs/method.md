@@ -1,14 +1,29 @@
 # Method
 
-cbls follows ViolationLS [1]: Feasibility Jump (FJ) under guided-local-search
-(GLS) row weights, Novelty Jump compound moves, and the objective as one more
-row. New here:
+cbls is a local search over complete assignments: every variable always has a
+value, and the search changes values until every row holds and the objective is
+as low as it can get. How far an assignment is from feasible is the weighted
+violation $V_w$ of its rows. It follows ViolationLS [1], which combines:
+
+- **Feasibility Jump (FJ):** pick a variable and move it to the value that
+  lowers $V_w$ most, its jump value;
+- **guided local search (GLS) weights:** at a local minimum, where no such move
+  lowers $V_w$, the rows still violated gain weight, so that satisfying them
+  becomes worth more and the search leaves the minimum;
+- **Novelty Jump:** compound moves, a short sequence of jumps kept when together
+  they lower $V_w$;
+- **the objective as one more row**, $f(x) \leq F$: after each feasible point
+  $F$ drops below its objective, so the search is infeasible again until it
+  finds a better one.
+
+New here:
 
 - Float, List and Set variables in a nonlinear expression DAG;
 - structural moves for List and Set;
 - an adaptive objective step;
 - an inner solver for Floats, and hooks for a problem's own inner solver;
-- large neighbourhood search (LNS);
+- large neighbourhood search (LNS): on a kick, randomise part of the variables and
+  repair with FJ, keeping the result if it is better;
 - a portfolio of workers sharing incumbents and the objective bound.
 
 Two deviations: the batch kind is drawn every batch, and a kick starts from the

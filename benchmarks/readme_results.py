@@ -2,7 +2,8 @@
 
 The README's `## Results` table and the bullets below it (setup, metrics, claim)
 sit between `<!-- results:begin -->` and `<!-- results:end -->`; `docs/results.md`
-has one block per benchmark (`mipfeas`, `minlplib`, `uc-chped`), each between
+has one block per benchmark (`mipfeas`, `minlplib`, `uc-chped`), and
+`docs/uc-chped.md` one per-row table (`uc-chped-rows`), each between
 `<!-- NAME:begin -->` and `<!-- NAME:end -->`. The blocks are generator-owned:
 every number in them is derived here from the rows committed beside each
 benchmark, through that benchmark's own scorer:
@@ -29,10 +30,12 @@ log(cbls gap+1) - log(SCIP gap+1), whose mean is the log of the ratio.
 
 Usage, from any directory:
 
-    .venv/bin/python benchmarks/readme_results.py [--write | --check] README.md docs/results.md
+    .venv/bin/python benchmarks/readme_results.py [--write | --check]
+        README.md docs/results.md docs/uc-chped.md
 
-A file with any `docs/results.md` marker holds that page's three blocks, any
-other file the README's one. With neither flag every block is printed. `--check`
+A file with any `docs/results.md` marker holds that page's three blocks, one
+with the `uc-chped-rows` marker the application page's table, any other file
+the README's one. With neither flag every block is printed. `--check`
 exits 1 naming each stale block; any refusal exits 2. `--write` writes a
 temporary file and renames it.
 """
@@ -108,6 +111,7 @@ UC_CHPED_DIR = BENCHMARKS / "instances" / "uc-chped" / "equal-time"
 RUN_RECORD = "readme_run.json"
 README = REPO_ROOT / "README.md"
 RESULTS_PAGE = REPO_ROOT / "docs" / "results.md"
+UC_PAGE = REPO_ROOT / "docs" / "uc-chped.md"
 REPO_URL = "https://github.com/spoorendonk/cbls"
 
 
@@ -120,6 +124,8 @@ def markers(block: str) -> tuple[str, str]:
 BLOCK = "results"
 BEGIN, END = markers(BLOCK)
 PAGE_BLOCKS = ("mipfeas", "minlplib", "uc-chped")
+#: The application page's block: UC-CHPED row by row.
+UC_PAGE_BLOCKS = ("uc-chped-rows",)
 
 EXIT_STALE = 1
 EXIT_REFUSED = 2
@@ -1224,8 +1230,47 @@ def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
     return "\n".join(lines)
 
 
+#: Decimals of the per-row table: primal integrals and final gaps (score.py's 0.01 %).
+UC_INTEGRAL_DIGITS = 4
+UC_GAP_DIGITS = 2
+
+
+def _uc_row_cells(values: Sequence[float | None], digits: int) -> list[str]:
+    """One row's cells for the methods, the lowest as printed in bold where they differ;
+    `-` for a method with no value (no incumbent)."""
+    shown = [None if v is None else round(v, digits) for v in values]
+    present = [v for v in shown if v is not None]
+    differ = len(set(present)) > 1 or len(present) < len(shown)
+    best = min(present) if present and differ else None
+    return [
+        "-" if v is None else (f"**{v:.{digits}f}**" if v == best else f"{v:.{digits}f}")
+        for v in shown
+    ]
+
+
+def _uc_order(r: UcRow) -> tuple[int, int]:
+    """Smallest system first, then the horizon: `ucp13` T=1 before `ucp200-168p`."""
+    units = re.match(r"ucp(\d+)", r.instance)
+    return (int(units[1]) if units else 0, r.periods)
+
+
+def render_uc_rows(uc: UcChped) -> str:
+    """The application page's table: per row, each method's primal integral and final gap."""
+    heads = [f"PI {m}" for m in UC_METHODS] + [f"Gap % {m}" for m in UC_METHODS]
+    lines = [
+        "| " + " | ".join(["Row", "Budget (s)", *heads]) + " |",
+        "|---|" + "---:|" * (len(heads) + 1),
+    ]
+    for r in sorted(uc.rows, key=_uc_order):
+        integrals = _uc_row_cells([r.primal_integral[m] for m in UC_METHODS], UC_INTEGRAL_DIGITS)
+        gaps = _uc_row_cells([r.final_gap[m] for m in UC_METHODS], UC_GAP_DIGITS)
+        cells = [_uc_row_name(r), f"{r.budget_seconds:g}", *integrals, *gaps]
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------
-# The files: the README's block and the page's.
+# The files: the README's block and the pages'.
 # --------------------------------------------------------------------------
 
 
@@ -1236,13 +1281,15 @@ def render_blocks(r: Results) -> dict[str, str]:
         "mipfeas": render_mipfeas(r.mipfeas),
         "minlplib": render_minlplib(r.minlplib),
         "uc-chped": render_uc_chped(r.uc_chped),
+        "uc-chped-rows": render_uc_rows(r.uc_chped),
     }
 
 
 def blocks_in(text: str) -> tuple[str, ...]:
-    """`docs/results.md`'s blocks when the text has any of their markers, else the README's."""
-    if any(m in text for b in PAGE_BLOCKS for m in markers(b)):
-        return PAGE_BLOCKS
+    """A page's blocks when the text has any of their markers, else the README's."""
+    for group in (PAGE_BLOCKS, UC_PAGE_BLOCKS):
+        if any(m in text for b in group for m in markers(b)):
+            return group
     return (BLOCK,)
 
 
