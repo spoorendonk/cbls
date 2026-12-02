@@ -83,13 +83,19 @@ cp benchmarks/instances/minlplib/nontrivial/bounds.csv runs/minlplib/nl/
 taskset -c 0-15 .venv/bin/python benchmarks/minlplib/run_benchmark.py --inst-dir runs/minlplib/nl --threads 16 --no-merge --staging-dir runs/cbls --out runs/comparison.csv --trace-out runs/trace.csv
 .venv/bin/python benchmarks/minlplib/gm_ratio.py --bounds runs/minlplib/nl/bounds.csv --cbls runs/comparison.csv --scip-shards runs/scip
 
-# UC-CHPED: rerun cbls at seed 42 on every row and seeds 1 and 2 up to 24 periods, each SCIP method once per row (ucp13 at T=1 shown), then score
-build/cbls_uc_chped --demand-equality --threads 16 --seed 42 --verify --out runs/uc/seed42.csv --trace runs/uc/trace42.csv
-for seed in 1 2; do
-  build/cbls_uc_chped --demand-equality --threads 16 --seed $seed --periods 1 --periods 3 --periods 6 --periods 12 --periods 24 --verify --out runs/uc/seed$seed.csv --trace runs/uc/trace$seed.csv
+# UC-CHPED, the 20 rows up to 24 periods: cbls at seeds 1, 2 and 42 (its budget per horizon is the run's),
+# each SCIP method once per row at that budget, then one score call; each longer row (48, 168) runs and
+# scores the same way on its own at 600 s, cbls at seed 42 alone, its roster that one row (--roster ucp100-48p:48)
+rev=$(git rev-parse HEAD)
+for seed in 1 2 42; do
+  build/cbls_uc_chped --demand-equality --threads 16 --seed $seed --periods 1 --periods 3 --periods 6 --periods 12 --periods 24 --commit $rev --verify --out runs/uc/seed$seed.csv --trace runs/uc/trace$seed.csv
 done
-for method in pwl exact; do
-  .venv/bin/python benchmarks/uc-chped/pedroso/ucp_valve_scip.py --backend driver --threads 16 --method $method --instance ucp13 --periods 1 --time-limit 10 --out runs/uc/$method.jsonl
+for row in ucp13 ucp40 ucp100 ucp200; do
+  for t in 1:10 3:30 6:60 12:120 24:300; do
+    for method in pwl exact; do
+      .venv/bin/python benchmarks/uc-chped/pedroso/ucp_valve_scip.py --backend driver --threads 16 --method $method --instance $row --periods ${t%:*} --time-limit ${t#*:} --out runs/uc/$method.jsonl
+    done
+  done
 done
-.venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed*.csv --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv
+.venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed1.csv runs/uc/seed2.csv runs/uc/seed42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv
 ```

@@ -90,3 +90,5 @@ def test_page_maps_flags_to_keywords_with_the_same_defaults() -> None:
         want = _help_default(defaults[flag])
         got = signature[keyword].default
         assert got == want or (want is None and got is False), f"{flag} → {keyword}="
+    assert "`--lns-interval` → `config.lns_interval`" in page
+    assert cbls.SearchConfig().lns_interval == _help_default(defaults["--lns-interval"])
