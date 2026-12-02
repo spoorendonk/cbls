@@ -161,7 +161,7 @@ REFERENCE_SOLVE = Path(__file__).resolve().parent / "reference_solve.py"
 
 #: Seconds per instance. The runner's own documented default (issue #88), argued
 #: from the committed anytime trace ("Why 60s" in
-#: `git show 51dc0871^:benchmarks/instances/minlplib/README.md`).
+#: `git show e6ac97fe:benchmarks/instances/minlplib/README.md`).
 DEFAULT_TIME_LIMIT = 60.0
 
 #: Seed of the published run: the PRE-REGISTERED seed (#141), so a re-run differs

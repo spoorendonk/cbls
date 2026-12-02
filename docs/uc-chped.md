@@ -101,9 +101,11 @@ the horizon.
 | `ucp100` | 100 | 1, 3, 6, 12, 24, 48, 168 | constructed from `ucp40` |
 | `ucp200` | 200 | 1, 3, 6, 12, 24, 48, 168 | constructed from `ucp40` |
 
-Pedroso et al. publish bounds for `ucp13` and `ucp40` only. The construction,
-the published bounds and the runner's flags are in the
-[developer notes](https://github.com/spoorendonk/cbls/blob/main/dev/benchmarks.md#uc-chped).
+Pedroso et al. publish bounds for `ucp13` and `ucp40` only; the runner restates
+them as cited rows in its `comparison.csv`. How `ucp100` and `ucp200` are built
+is in the
+[developer notes](https://github.com/spoorendonk/cbls/blob/main/dev/benchmarks.md#uc-chped),
+and every runner flag in `cbls_uc_chped --help`.
 
 In cbls, each $y_{u,t}$ is a `Bool` and each $p_{u,t}$ a `Float`; the fuel cost
 is an expression over `sin` and `abs`, the start-up price an `if_then_else`

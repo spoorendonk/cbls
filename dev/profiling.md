@@ -447,7 +447,7 @@ Issue #122 point 3 said that on the largest MIPfeas instances, reading the file
 alone reached the process's peak RSS (~3.2 GB) with nothing attributed to it.
 That figure has no source in this tree: the only ~3.2 GB the repository
 recorded is CP-SAT's peak on `neos-5114902-kasavu` in the retired MIPfeas
-README (`git show 51dc0871^:benchmarks/instances/mipfeas/README.md`), where
+README (`git show e6ac97fe:benchmarks/instances/mipfeas/README.md`), where
 CBLS peaked at 1.2 GB. The one
 verified attribution ([above](#heap-attribution), `50v-10` at `3ef721f`) lands
 in the MPS-to-model adapter's node construction, not in the reader. #127, the

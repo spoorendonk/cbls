@@ -817,7 +817,9 @@ def test_a_feasible_documented_failure_refuses_the_published_summary(
     code = main(["--inst-dir", str(tmp_path), "--budget", "60", "--json", str(summary)])
     assert code == 2
     assert summary.read_text() == "untouched\n"
-    assert "came back FEASIBLE" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "refusing to write" in err
+    assert "came back FEASIBLE" in err
     scratch = tmp_path / "scratch.json"
     assert main(["--inst-dir", str(tmp_path), "--budget", "60", "--json", str(scratch)]) == 0
 

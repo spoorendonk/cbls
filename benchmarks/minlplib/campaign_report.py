@@ -1887,8 +1887,12 @@ def build_report(
         observed_median_cbls_wall_seconds=cbls_median,
         scip_configuration=scip_configuration,
         scip_budget_seconds=scip_budget,
-        scip_machine="not in scip_baseline.csv (the 50-roster's SCIP run used one core of "
-        "an AMD Ryzen 5 5600H, 12 logical cores, Linux 7.0)",
+        scip_machine=(
+            "not in scip_baseline.csv (the 50-roster's SCIP run used one core of "
+            "an AMD Ryzen 5 5600H, 12 logical cores, Linux 7.0)"
+            if inst_dir.resolve() == DEFAULT_INST_DIR.resolve()
+            else NOT_RECORDED
+        ),
         warnings=stated.warnings + _budget_warnings(budget, cbls_median, scip_budget),
         run_record=stated.run_record,
     )
@@ -2099,6 +2103,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.json is not None:
         if args.json.resolve() == PUBLISHED_SUMMARY.resolve():
             refusal = summary_write_refusal(report)
+            if args.inst_dir.resolve() != PUBLISHED_SUMMARY.resolve().parent:
+                refusal = f"{args.inst_dir} is not the published campaign's directory"
             if refusal:
                 print(f"refusing to write {args.json}: {refusal}", file=sys.stderr)
                 return 2
