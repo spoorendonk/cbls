@@ -386,10 +386,13 @@ def test_uc_chped_records_the_arm_on_every_measured_row(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
 
-    # The header names the machine as provenance.py reads it (#491).
+    # The header names the machine as provenance.py reads it (#491); the online CPU
+    # count, as hardware_concurrency() reads it, not os.cpu_count(), which
+    # PYTHON_CPU_COUNT can override.
+    threads = os.sysconf("SC_NPROCESSORS_ONLN")
     machine = (
         f"# Machine: host {socket.gethostname()}, CPU {cpu_model() or 'unknown'}, "
-        f"{cpu_cores() or 'unknown'} physical cores, {os.cpu_count() or 'unknown'} "
+        f"{cpu_cores() or 'unknown'} physical cores, {threads or 'unknown'} "
         "hardware threads."
     )
     comments = [ln for ln in out.read_text().splitlines() if ln.startswith("#")]

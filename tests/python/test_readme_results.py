@@ -158,8 +158,8 @@ def test_cbls_threads_that_differ_are_named_per_benchmark(results: rr.Results) -
     mf = replace(results.mipfeas, cbls_threads=8)
     body = rr.render(replace(results, mipfeas=mf))
     assert _bullet(body, "Run").startswith(
-        "Run November 2026: cbls on 8 threads on MIPfeas, on 16 threads on MINLPLib, "
-        f"on 16 threads on UC-CHPED {ON_3950X}, one run"
+        f"Run November 2026: cbls {ON_3950X}, on 8 threads on MIPfeas, on 16 threads on "
+        "MINLPLib, on 16 threads on UC-CHPED, one run"
     )
 
 

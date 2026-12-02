@@ -166,8 +166,8 @@ class RunRecord:
 
 
 def _record_hardware(record: dict[str, object], path: Path) -> str:
-    """The record's `hardware`, refused unless in `HARDWARE`'s form and cited by its
-    `hardware_source`: the values come from a record, never from memory (#491)."""
+    """The record's `hardware`, refused unless in `HARDWARE`'s form and with a non-blank
+    `hardware_source`, the record it says the values came from (#491)."""
     hardware = record.get("hardware")
     match = HARDWARE.fullmatch(hardware) if isinstance(hardware, str) else None
     if match is None or int(match["threads"]) < int(match["cores"]):
@@ -924,8 +924,10 @@ def _setup(r: Results) -> str:
         where = on["MIPfeas"]
     else:
         where = "(" + ", ".join(f"{n} {h}" for n, h in on.items()) + ")"
+    # The hardware goes before a per-benchmark thread list, so it reads as all of cbls's.
+    side = f"{cbls} {where}" if len(set(threads.values())) == 1 else f"{where}, {cbls}"
     return (
-        f"Run {when}: cbls {cbls} {where}, one run{_uc_seed_words(uc)}; "
+        f"Run {when}: cbls {side}, one run{_uc_seed_words(uc)}; "
         f"CP-SAT started {mf.cpsat_workers} workers; SCIP {_threads(ml.scip.threads)}, "
         f"{ml.scip.concurrent_solves} at once (MINLPLib), "
         f"{_threads(uc.scip_threads)} (UC-CHPED)."
