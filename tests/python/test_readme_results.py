@@ -255,9 +255,13 @@ def test_the_application_page_lists_every_uc_row_once(results: rr.Results) -> No
     body = text[text.index(begin) + len(begin) : text.index(end)].strip().splitlines()
     rows = body[2:]
     assert len(rows) == len(results.uc_chped.rows) == 24
-    # The bold primal integrals are the rows cbls leads, as the results page counts them.
-    cbls_bold = sum(row.split(" | ")[2].startswith("**") for row in rows)
-    assert cbls_bold == results.uc_chped.lowest_integral("cbls")
+    # Bold follows the results page's counts: a strictly lowest primal integral, and a
+    # final gap tied for lowest at 0.01 %.
+    uc = results.uc_chped
+    for i, method in enumerate(rr.UC_METHODS):
+        cells = [row.split(" | ") for row in rows]
+        assert sum(c[2 + i].startswith("**") for c in cells) == uc.lowest_integral(method)
+        assert sum(c[5 + i].startswith("**") for c in cells) == uc.best_final_gap(method)
 
 
 def test_a_hand_edited_uc_row_makes_check_fail(

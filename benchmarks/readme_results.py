@@ -1235,16 +1235,24 @@ UC_INTEGRAL_DIGITS = 4
 UC_GAP_DIGITS = 2
 
 
-def _uc_row_cells(values: Sequence[float | None], digits: int) -> list[str]:
-    """One row's cells for the methods, the lowest as printed in bold where they differ;
-    `-` for a method with no value (no incumbent)."""
-    shown = [None if v is None else round(v, digits) for v in values]
-    present = [v for v in shown if v is not None]
-    differ = len(set(present)) > 1 or len(present) < len(shown)
-    best = min(present) if present and differ else None
+def _uc_integral_cells(values: Sequence[float]) -> list[str]:
+    """One row's primal integrals, the strictly lowest raw one in bold, as
+    `UcChped.lowest_integral` counts it; none on a raw tie."""
+    best = [i for i, v in enumerate(values) if all(v < o for j, o in enumerate(values) if j != i)]
+    cells = [f"{v:.{UC_INTEGRAL_DIGITS}f}" for v in values]
+    return [f"**{c}**" if i in best else c for i, c in enumerate(cells)]
+
+
+def _uc_gap_cells(values: Sequence[float | None]) -> list[str]:
+    """One row's final gaps, every one tied for lowest at the printed 0.01 % in bold, as
+    `UcChped.best_final_gap` counts it; `-` (never bold) for a method with no incumbent."""
+    present = [_shown(v) for v in values if v is not None]
+    best = min(present) if present else None
     return [
-        "-" if v is None else (f"**{v:.{digits}f}**" if v == best else f"{v:.{digits}f}")
-        for v in shown
+        "-"
+        if v is None
+        else (f"**{v:.{UC_GAP_DIGITS}f}**" if _shown(v) == best else f"{v:.{UC_GAP_DIGITS}f}")
+        for v in values
     ]
 
 
@@ -1262,8 +1270,8 @@ def render_uc_rows(uc: UcChped) -> str:
         "|---|" + "---:|" * (len(heads) + 1),
     ]
     for r in sorted(uc.rows, key=_uc_order):
-        integrals = _uc_row_cells([r.primal_integral[m] for m in UC_METHODS], UC_INTEGRAL_DIGITS)
-        gaps = _uc_row_cells([r.final_gap[m] for m in UC_METHODS], UC_GAP_DIGITS)
+        integrals = _uc_integral_cells([r.primal_integral[m] for m in UC_METHODS])
+        gaps = _uc_gap_cells([r.final_gap[m] for m in UC_METHODS])
         cells = [_uc_row_name(r), f"{r.budget_seconds:g}", *integrals, *gaps]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)

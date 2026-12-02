@@ -22,8 +22,8 @@ New here:
 - structural moves for List and Set;
 - an adaptive objective step;
 - an inner solver for Floats, and hooks for a problem's own inner solver;
-- large neighbourhood search (LNS): on a kick, randomise part of the variables and
-  repair with FJ, keeping the result if it is better;
+- large neighbourhood search (LNS): on every few kicks, randomise part of the
+  variables and repair with FJ, keeping the result if it is better;
 - a portfolio of workers sharing incumbents and the objective bound.
 
 Two deviations: the batch kind is drawn every batch, and a kick starts from the

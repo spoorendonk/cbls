@@ -210,19 +210,21 @@ best or tied final gap on 21. The setup and the counts are on the
 
 Row by row: the primal integral (PI; 0 if the best known is found at once, up to
 2 if nothing is found) and the final gap in % to the row's reference, the
-lowest objective any method or the source reached. cbls is the median over its
-seeds; `pwl` is Pedroso et al.'s method and `exact` SCIP's MINLP, one run each.
-The lowest per row is in bold; `-` is no solution in the budget.
+lowest objective any method or the source reached. For cbls, the PI is the
+median over its seeds and the gap the median over the seeds that found a
+solution; `pwl` is Pedroso et al.'s method and `exact` SCIP's MINLP, one run
+each. In bold: the strictly lowest PI, and every gap tied for lowest at 0.01 %;
+`-` is no solution in the budget.
 
 <!-- uc-chped-rows:begin -->
 | Row | Budget (s) | PI cbls | PI pwl | PI exact | Gap % cbls | Gap % pwl | Gap % exact |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `ucp13` T=1 | 10 | **0.0002** | 0.0184 | 0.0315 | 0.00 | 0.00 | 0.00 |
-| `ucp13` T=3 | 30 | **0.0014** | 0.0131 | 0.0173 | 0.00 | 0.00 | 0.00 |
+| `ucp13` T=1 | 10 | **0.0002** | 0.0184 | 0.0315 | **0.00** | **0.00** | **0.00** |
+| `ucp13` T=3 | 30 | **0.0014** | 0.0131 | 0.0173 | **0.00** | **0.00** | **0.00** |
 | `ucp13` T=6 | 60 | **0.0055** | 0.0092 | 0.0168 | 0.32 | **0.00** | 0.14 |
 | `ucp13` T=12 | 120 | **0.0056** | 0.0083 | 0.1294 | 0.42 | **0.00** | 0.37 |
 | `ucp13` T=24 | 300 | **0.0085** | 0.0123 | 0.5273 | 0.60 | **0.00** | 0.57 |
-| `ucp40` T=1 | 10 | **0.0040** | 0.0313 | 0.0523 | 0.00 | 0.00 | 0.00 |
+| `ucp40` T=1 | 10 | **0.0040** | 0.0313 | 0.0523 | **0.00** | **0.00** | **0.00** |
 | `ucp40` T=3 | 30 | 0.0214 | **0.0210** | 0.0677 | 1.80 | **0.00** | 0.08 |
 | `ucp40` T=6 | 60 | **0.0118** | 0.0248 | 0.1503 | 0.96 | **0.05** | 0.36 |
 | `ucp40` T=12 | 120 | **0.0177** | 0.0181 | 0.3688 | 1.30 | **0.00** | 10.04 |

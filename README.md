@@ -8,12 +8,12 @@
 
 A constraint-based local search engine for small-to-medium mixed
 discrete-continuous models whose terms an exact MIP or CP solver cannot take as
-written: non-convex, transcendental or discontinuous ones. It moves one variable
-at a time to lower the weighted violation of the constraints, weights the ones
-that stay violated more, and treats the objective as one more constraint that
-tightens at each solution found: ViolationLS (Davies et al., CPAIOR 2024), over
-an expression DAG. It comes as a C++17 library, a command-line solver and a
-Python module.
+written: non-convex, transcendental or discontinuous ones. It moves variables,
+mostly one at a time, to lower the weighted violation of the constraints,
+weights the ones that stay violated more, and treats the objective as one more
+constraint that tightens at each solution found: ViolationLS (Davies et al.,
+CPAIOR 2024), over an expression DAG. It comes as a C++17 library, a
+command-line solver and a Python module.
 
 <!-- figure:start -->
 <picture>
