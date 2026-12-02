@@ -129,7 +129,10 @@ Source: `benchmarks/uc-chped/uc_model.h`, `build_uc_model`.
 `t_cold` periods before `t` (the pre-horizon periods read `y_prev`), cold
 otherwise; with `t_cold = 0` the window is empty and the startup is cold. The
 verifier (`was_recently_on`) prices the same way. Matches §1.3: every startup
-on the shipped instances is cold (§7.4).
+on the shipped instances is cold (§7.4). The pre-horizon lookback reads
+`y_prev` and ignores `n_init`, so an off unit with `n_init < t_cold` would start
+cold here where it could start hot elsewhere; vacuous on these instances, where
+every start is cold.
 
 ### 2.4 Demand (`add_market_constraints`, `add_demand_upper`)
 

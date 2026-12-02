@@ -76,6 +76,8 @@ def test_a_modelling_page_snippet_runs_and_is_feasible(index: int) -> None:
     # A block lost to a fence typo would otherwise drop out of the run unseen.
     assert len(blocks) == N_MODELLING_SNIPPETS + 1
     assert blocks[-1].startswith("routes = ")
+    program = (ROOT / "examples" / "cvrp.py").read_text()
+    assert [s for s in blocks[-1].splitlines() if s.strip() not in program] == []
     result = _run(["-c", blocks[index] + "\nassert result.feasible\n"])
 
     assert result.returncode == 0, result.stdout + result.stderr

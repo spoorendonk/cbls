@@ -102,11 +102,11 @@ each unit's on/off blocks, and writes back a better schedule.
   search. It is off by default, and the results below are without it.
 - With `--uc-hook full` and tuned settings (`--uc-infeasible --uc-repair
   --uc-ils 0.05` and more, listed in the record) on the same 24 rows (engine
-  `037743a9`), cbls had the lowest
-  primal integral on all 24. On the 15 rows where Pedroso et al.'s method alone
-  ended best, cbls's median final gap fell to 0.09-0.87 %, from 0.96-6.04 %
-  without the hook. The hook's settings were tuned on these rows, so this is
-  not a held-out result
+  `037743a9`), cbls had the lowest primal integral on all 24. On the 15 rows
+  where Pedroso et al.'s method alone ended best, its median final gap was
+  0.09-0.87 %, against 0.96-6.04 % for the published cbls run (engine
+  `2eb27278`, no hook). The hook's settings were tuned on these rows, so this
+  is not a held-out result
   ([record](https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734)).
 
 ## How to run it
