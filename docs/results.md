@@ -13,57 +13,79 @@ under `benchmarks/instances/<benchmark>/`.
 
 ## MIPfeas
 
+<!-- mipfeas:begin -->
 Run 2026-11-02: 211 held-out MIPLIB instances (`roster.csv` less 22 tuning
 ones), 60 s each; cbls seed 1 on 16 threads; CP-SAT (OR-Tools 9.15.6755) at its
 defaults, 32 workers, on its presolved model. Rows:
 [`benchmarks/instances/mipfeas/comparison.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/mipfeas/comparison.csv).
 
-| Solver | Feasible | Matched the MIPLIB reference | Primal integral, SGM | Primal integral, mean / median | Did not search |
-|---|---|---|---|---|---|
-| cbls | 140 | 22 | 0.390 | 0.948 / 0.750 | **0** |
-| CP-SAT | **175** | **87** | **0.168** | **0.605 / 0.172** | 10 |
+| Solver | Feasible | Matched the MIPLIB reference | Primal integral, SGM | mean | median | Did not search |
+|---|---|---|---|---|---|---|
+| cbls | 140 | 22 | 0.390 | 0.948 | 0.750 | **0** |
+| CP-SAT | **175** | **87** | **0.168** | **0.605** | **0.172** | 10 |
+<!-- mipfeas:end -->
 
 ## MINLPLib
 
-Mittelmann's nontrivial roster, 195 instances counted, 60 s each. cbls seed 1
-on 16 threads, at its defaults (run 2026-11-26) and with the opt-in flags
-`--diversify-workers --nlp-polish --nlp-restore --float-jitter 0.5` (run
-2026-11-29), which were chosen on 118 of these instances. SCIP 10.0.2 at its
-defaults, single-threaded, run 2026-11-01. The pool is the instances both solve,
-so it differs between the two cbls rows. Rows of the defaults run:
+<!-- minlplib:begin -->
+Mittelmann's nontrivial roster, 195 instances counted, 60 s each. cbls seed 1 on
+16 threads at its defaults, run 2026-11-26; SCIP 10.0.2 at its defaults,
+single-threaded, 16 solves at once, run 2026-11-01. The pool is the 165
+instances both solve with a finite best known. Rows:
 [`benchmarks/instances/minlplib/nontrivial/`](https://github.com/spoorendonk/cbls/tree/main/benchmarks/instances/minlplib/nontrivial).
 
-| Solver | Feasible | Pool | GM(gap+1) cbls / SCIP | Ratio cbls/SCIP | Wins (only cbls) | Losses (only SCIP) | Ties |
-|---|---|---|---|---|---|---|---|
-| cbls, defaults | 169 | 165 | 3.60 / 2.15 | **1.676** | 27 (4) | 62 (22) | 76 |
-| cbls, opt-in flags | 176 | 172 | 4.44 / 2.64 | 1.683 | **29 (4)** | **59 (15)** | 84 |
-| SCIP | **187** | - | - | - | - | - | - |
+| Solver | Feasible | Feasible, only this solver | GM(gap+1) on the pool | Wins on the pool |
+|---|---|---|---|---|
+| cbls | 169 | 4 | 3.60 | 27 |
+| SCIP | **187** | **22** | **2.15** | **62** |
+
+- Ratio cbls/SCIP 1.676, 95% CI 1.181-2.378 (a t-interval on the 165 paired log ratios); 76 ties.
+<!-- minlplib:end -->
 
 ## UC-CHPED
 
+<!-- uc-chped:begin -->
 Run 2026-11-28: the 24 rows of [the application page](uc-chped.md), demand as
 the source's equality, an equal wall budget per horizon (10-600 s), 16 threads
-for every method. cbls is the median of seeds 1, 2 and 42, one seed on the 4
-rows of 48 and 168 periods; Pedroso et al.'s method (`pwl`) and SCIP's MINLP
+for every method. cbls is the median of seeds 1, 2 and 42, seed 42 alone on the
+4 rows of 48 and 168 periods; Pedroso et al.'s method (`pwl`) and SCIP's MINLP
 (`exact`) run once each on SCIP 11.0.0 preview. Final gaps within 0.01 % tie.
 Rows:
 [`benchmarks/instances/uc-chped/equal-time/primal_integral.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time/primal_integral.csv).
 
-| Method | Lowest primal integral (of 24) | Best or tied final gap (of 24) |
-|---|---|---|
-| cbls | **23** | 6, 3 of them alone |
-| Pedroso's method (`pwl`) | 1 | **21**, 3 of them tied |
-| SCIP's MINLP (`exact`) | 0 | 3, all tied |
+| Method | Lowest primal integral (of 24) | Best or tied final gap (of 24) | Best final gap alone (of 24) |
+|---|---|---|---|
+| cbls | **23** | 6 | 3 |
+| Pedroso's method (`pwl`) | 1 | **21** | **18** |
+| SCIP's MINLP (`exact`) | 0 | 3 | 0 |
 
-- On the 3 largest rows the reference is cbls's own final result; there it ends
-  7.3-7.8 % above the best upper bound known.
-- With the problem-specific UC hook, on flags chosen on these rows (run
-  2026-11-29), cbls has the lowest primal integral on all 24 rows and the best
-  final gap alone on 6; Pedroso's method is best or tied on 18.
+- On `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the reference is cbls's own final result.
+<!-- uc-chped:end -->
 
 ## Reproduce
 
 ```bash
-# README results table
-.venv/bin/python benchmarks/readme_results.py --write README.md
+# README results table and the MIPfeas, MINLPLib and UC-CHPED tables, from the committed rows
+.venv/bin/python benchmarks/readme_results.py --write README.md docs/results.md
+
+# MIPfeas: rerun cbls and CP-SAT on the full roster, score the 211 held out
+.venv/bin/python benchmarks/instances/mipfeas/download.py
+cmake --build build --target cbls_mipfeas
+.venv/bin/python benchmarks/mipfeas/run_benchmark.py --roster full --budget 60 --engines cbls --seed 1 --cbls-threads 16 --cpuset 0-15
+.venv/bin/python benchmarks/mipfeas/run_benchmark.py --roster full --budget 60 --engines cpsat
+.venv/bin/python benchmarks/mipfeas/primal_integral.py --results-dir results/mipfeas --budget 60 --held-out benchmarks/instances/mipfeas/tuned.txt --out results/mipfeas/comparison.csv
+
+# MINLPLib: rerun SCIP and cbls on the nontrivial roster (MINLPLib's NL files, the committed bounds.csv), then score
+curl -LO https://www.minlplib.org/minlplib_nl.zip && unzip -q minlplib_nl.zip -d runs
+cp benchmarks/instances/minlplib/nontrivial/bounds.csv runs/minlplib/nl/
+.venv/bin/python benchmarks/minlplib/scip_shards.py --nl-dir runs/minlplib/nl --shards runs/scip --jobs 16 --time-limit 60
+taskset -c 0-15 .venv/bin/python benchmarks/minlplib/run_benchmark.py --inst-dir runs/minlplib/nl --threads 16 --no-merge --staging-dir runs/cbls --out runs/comparison.csv --trace-out runs/trace.csv
+.venv/bin/python benchmarks/minlplib/gm_ratio.py --bounds runs/minlplib/nl/bounds.csv --cbls runs/comparison.csv --scip-shards runs/scip
+
+# UC-CHPED: rerun cbls at seeds 1, 2 and 42, each SCIP method once per row (ucp13 at T=1 shown), then score
+for seed in 1 2 42; do
+  build/cbls_uc_chped --demand-equality --threads 16 --seed $seed --verify --out runs/uc/seed$seed.csv --trace runs/uc/trace$seed.csv
+done
+.venv/bin/python benchmarks/uc-chped/pedroso/ucp_valve_scip.py --backend driver --threads 16 --method pwl --instance ucp13 --periods 1 --time-limit 10 --out runs/uc/pwl.jsonl
+.venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed*.csv --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv
 ```

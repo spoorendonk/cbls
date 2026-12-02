@@ -24,8 +24,8 @@ PYTHONPATH=build/python .venv/bin/python -m cbls examples/simple.cbls --time-lim
 ```
 
 - Local gate: the fences in **Build & Test**, as pre-push runs them.
-- Results: committed rows in `benchmarks/instances/*/`; README table:
-  `.venv/bin/python benchmarks/readme_results.py --check README.md` (`--write`).
+- Results: rows in `benchmarks/instances/*/`; tables:
+  `.venv/bin/python benchmarks/readme_results.py --check README.md docs/results.md` (`--write`).
 
 # Project: cbls
 

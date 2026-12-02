@@ -115,7 +115,8 @@ def test_the_block_states_the_headline_numbers(results: rr.Results) -> None:
 def test_the_minlplib_reading_gives_the_paired_counts(results: rr.Results) -> None:
     row = _line(rr.render(results), "| MINLPLib")
     assert row.endswith(
-        "| SCIP ahead: ratio 1.68, cbls wins/losses/ties 27/62/76 over the 165 in the pool |"
+        "| SCIP ahead: ratio 1.68 (95% CI 1.18-2.38), cbls wins/losses/ties 27/62/76 "
+        "over the 165 in the pool |"
     )
 
 
@@ -198,12 +199,45 @@ def test_below_the_table_the_block_is_short_bullets(results: rr.Results) -> None
 
 
 def test_results_md_reproduce_is_one_bash_block_naming_each_table() -> None:
-    text = (rr.REPO_ROOT / "docs" / "results.md").read_text()
+    text = rr.RESULTS_PAGE.read_text()
     section = text[text.index("\n## Reproduce\n") :]
-    assert section == (
-        "\n## Reproduce\n\n```bash\n# README results table\n"
-        ".venv/bin/python benchmarks/readme_results.py --write README.md\n```\n"
+    assert section.startswith("\n## Reproduce\n\n```bash\n# README results table")
+    assert section.endswith("```\n") and section.count("```") == 2
+    assert (
+        ".venv/bin/python benchmarks/readme_results.py --write README.md docs/results.md" in section
     )
+    for name in ("MIPfeas", "MINLPLib", "UC-CHPED"):
+        assert f"\n# {name}: rerun" in section, name
+
+
+def test_results_md_blocks_are_the_generators_rendering() -> None:
+    """A stale or hand-edited table on the page fails here; regenerate it, never edit it."""
+    assert rr.main(["--check", str(rr.README), str(rr.RESULTS_PAGE)]) == 0
+
+
+def test_the_minlplib_ratio_ci_is_a_t_interval_on_the_paired_logs() -> None:
+    ml = rr.minlplib_summary()
+    assert len(ml.log_ratios) == ml.score.gm_pool == 165
+    ci = ml.ratio_ci()
+    assert ci is not None
+    assert ci == pytest.approx((1.1812, 2.3784), abs=5e-4)
+    assert rr.t_quantile(0.975, 10) == pytest.approx(2.228139, abs=1e-6)
+    assert rr.t_quantile(0.975, 1) == pytest.approx(12.706205, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [("| 140 | 22 |", "| 140 | 23 |"), ("Ratio cbls/SCIP 1.676", "Ratio cbls/SCIP 1.677")],
+)
+def test_a_hand_edited_number_on_the_page_makes_check_fail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], old: str, new: str
+) -> None:
+    text = rr.RESULTS_PAGE.read_text()
+    assert text.count(old) == 1, old
+    page = tmp_path / "results.md"
+    page.write_text(text.replace(old, new))
+    assert rr.main(["--check", str(page)]) == rr.EXIT_STALE
+    assert "is stale" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -740,7 +774,7 @@ def test_a_level_mipfeas_summary_reads_level_in_the_cell_and_the_claim(
 def test_a_minlplib_ratio_shown_as_one_reads_level(results: rr.Results) -> None:
     shown_one = replace(results.minlplib.score, ratio=1.004)
     body = rr.render(replace(results, minlplib=replace(results.minlplib, score=shown_one)))
-    assert "| cbls level with SCIP: ratio 1.00," in _line(body, "| MINLPLib")
+    assert "| cbls level with SCIP: ratio 1.00 (95% CI" in _line(body, "| MINLPLib")
     assert "level with SCIP on MINLPLib" in _bullet(body, "Claim:")
 
 

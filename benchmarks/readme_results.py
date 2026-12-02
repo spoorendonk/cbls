@@ -1,9 +1,11 @@
-"""Render the README's results table from the committed per-row CSVs.
+"""Render the README's and `docs/results.md`'s results tables from the committed rows.
 
 The README's `## Results` table and the bullets below it (setup, metrics, claim)
-are generator-owned: they sit between `<!-- results:begin -->` and
-`<!-- results:end -->`, and every number in them is derived here from the rows
-committed beside each benchmark, through that benchmark's own scorer:
+sit between `<!-- results:begin -->` and `<!-- results:end -->`; `docs/results.md`
+has one block per benchmark (`mipfeas`, `minlplib`, `uc-chped`), each between
+`<!-- NAME:begin -->` and `<!-- NAME:end -->`. The blocks are generator-owned:
+every number in them is derived here from the rows committed beside each
+benchmark, through that benchmark's own scorer:
 
 * MIPfeas: `instances/mipfeas/comparison.csv`, `primal_integral.py`'s scored
   table (cbls against CP-SAT at its defaults), one row per engine on each
@@ -21,12 +23,17 @@ is the record; a record that no
 longer matches, or does not list, a file is refused, as is a roster the rows do
 not cover exactly. Tables name the run date, not the commit.
 
+The MINLPLib ratio's 95% CI is a t-interval on the pool's paired log ratios
+log(cbls gap+1) - log(SCIP gap+1), whose mean is the log of the ratio.
+
 Usage, from any directory:
 
-    .venv/bin/python benchmarks/readme_results.py [--write README.md | --check README.md]
+    .venv/bin/python benchmarks/readme_results.py [--write | --check] README.md docs/results.md
 
-With neither flag the block is printed. `--check` exits 1 naming the stale block;
-any refusal exits 2. `--write` writes a temporary file and renames it.
+A file with any `docs/results.md` marker holds that page's three blocks, any
+other file the README's one. With neither flag every block is printed. `--check`
+exits 1 naming each stale block; any refusal exits 2. `--write` writes a
+temporary file and renames it.
 """
 
 from __future__ import annotations
@@ -52,6 +59,7 @@ if __package__ in (None, ""):
 
 from benchmarks.common.primal_integral import (  # noqa: E402
     GEOMETRIC_MEAN_SHIFT,
+    ZERO_TOLERANCE,
     shifted_geometric_mean,
 )
 from benchmarks.common.records import atomic_write  # noqa: E402
@@ -61,19 +69,24 @@ from benchmarks.minlplib.gm_ratio import (  # noqa: E402
     CblsSide,
     ScipSide,
     Score,
+    cbls_solved,
+    gap_plus_one,
     load_cbls_table,
     load_roster,
     names_list,
     reconcile_budget,
     reconcile_shard_seed,
     scip_budget,
+    scip_solved,
     score,
     staging_budget,
 )
 from benchmarks.minlplib.run_benchmark import STAMP_NAME, roster_fingerprint  # noqa: E402
+from benchmarks.minlplib.runner import CLAIM_EXCLUDED  # noqa: E402
 from benchmarks.mipfeas.primal_integral import (  # noqa: E402
     COMPARISON_COLUMNS,
     ENGINES,
+    SEARCHED_STATUSES,
     Verification,
     held_out_problems,
     read_held_out,
@@ -82,7 +95,9 @@ from benchmarks.mipfeas.primal_integral import (  # noqa: E402
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
+
+    from benchmarks.minlplib.reference_solve import Bound
 
 BENCHMARKS = Path(__file__).resolve().parent
 REPO_ROOT = BENCHMARKS.parent
@@ -91,10 +106,19 @@ MINLPLIB_DIR = BENCHMARKS / "instances" / "minlplib" / "nontrivial"
 UC_CHPED_DIR = BENCHMARKS / "instances" / "uc-chped" / "equal-time"
 RUN_RECORD = "readme_run.json"
 README = REPO_ROOT / "README.md"
+RESULTS_PAGE = REPO_ROOT / "docs" / "results.md"
+REPO_URL = "https://github.com/spoorendonk/cbls"
 
-BEGIN = "<!-- results:begin -->"
-END = "<!-- results:end -->"
+
+def markers(block: str) -> tuple[str, str]:
+    """A block's begin and end comments."""
+    return f"<!-- {block}:begin -->", f"<!-- {block}:end -->"
+
+
+#: The README's one block, and `docs/results.md`'s, in page order.
 BLOCK = "results"
+BEGIN, END = markers(BLOCK)
+PAGE_BLOCKS = ("mipfeas", "minlplib", "uc-chped")
 
 EXIT_STALE = 1
 EXIT_REFUSED = 2
@@ -198,6 +222,15 @@ class Mipfeas:
     #: CP-SAT's `threads_used`: the workers it started, on every row that records one.
     cpsat_workers: int
     record: RunRecord
+    #: The rest of `primal_integral.summarize`'s columns, per engine, over the published rows.
+    matched: dict[str, int] = field(default_factory=dict)
+    mean: dict[str, float] = field(default_factory=dict)
+    median: dict[str, float] = field(default_factory=dict)
+    #: Published rows whose status is not one that searched (invalid model, killed).
+    did_not_search: dict[str, int] = field(default_factory=dict)
+    #: The roster instances left out as tuning ones, and the seed of the cbls config cells.
+    tuned: int = 0
+    cbls_seed: int = 0
 
 
 def _comparison_rows(path: Path) -> list[dict[str, str]]:
@@ -266,7 +299,8 @@ def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
     engines = sorted({r["engine"] for r in rows})
     if engines != sorted(ENGINES):
         raise RefusedError(f"{path}: engines {engines}, expected {sorted(ENGINES)}")
-    _check_one_row_each(path, rows, _held_out_roster(directory))
+    held_out = _held_out_roster(directory)
+    _check_one_row_each(path, rows, held_out)
     not_run = Counter(r["engine"] for r in rows if r["status"] == "not_run")
     if not_run:
         short = "; ".join(f"{e}: {n} not run" for e, n in sorted(not_run.items()))
@@ -279,12 +313,10 @@ def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
     feasible = {
         e: sum(r["engine"] == e and r["status"] == "feasible" for r in published) for e in engines
     }
-    sgm = {
-        e: shifted_geometric_mean(
-            [float(r["primal_integral"]) for r in published if r["engine"] == e]
-        )
-        for e in engines
+    integrals = {
+        e: [float(r["primal_integral"]) for r in published if r["engine"] == e] for e in engines
     }
+    sgm = {e: shifted_geometric_mean(integrals[e]) for e in engines}
     # A killed job records no version: `unknown`, read as no evidence either way.
     commits = {r["provenance"] for r in rows if r["engine"] == "cbls"} - {"unknown"}
     versions = {r["provenance"] for r in rows if r["engine"] == "cpsat"} - {"unknown"}
@@ -297,6 +329,10 @@ def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
     cbls_threads = threads.pop() if len(threads) == 1 else None
     if cbls_threads is None or not cbls_threads.isdigit():
         raise RefusedError(f"{path}: cbls config cells do not name one thread count")
+    seeds = {_config_value(r["config"], "seed") for r in rows if r["engine"] == "cbls"} - {None}
+    cbls_seed = seeds.pop() if len(seeds) == 1 else None
+    if cbls_seed is None or not cbls_seed.isdigit():
+        raise RefusedError(f"{path}: cbls config cells do not name one seed")
     # A row that never started CP-SAT (invalid model, killed) records none.
     workers_used = {r["threads_used"] for r in rows if r["engine"] == "cpsat"} - {""}
     cpsat_workers = workers_used.pop() if len(workers_used) == 1 else ""
@@ -311,6 +347,18 @@ def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
         cbls_threads=int(cbls_threads),
         cpsat_workers=int(cpsat_workers),
         record=record,
+        matched={
+            e: sum(r["engine"] == e and float(r["final_gap"]) < ZERO_TOLERANCE for r in published)
+            for e in engines
+        },
+        mean={e: statistics.fmean(v) if v else math.nan for e, v in integrals.items()},
+        median={e: statistics.median(v) if v else math.nan for e, v in integrals.items()},
+        did_not_search={
+            e: sum(r["engine"] == e and r["status"] not in SEARCHED_STATUSES for r in published)
+            for e in engines
+        },
+        tuned=len(read_roster(directory / "roster.csv")) - len(held_out),
+        cbls_seed=int(cbls_seed),
     )
 
 
@@ -342,6 +390,86 @@ class Minlplib:
     score: Score
     scip: ScipRun
     record: RunRecord
+    #: Per pool instance, log(cbls gap+1) - log(SCIP gap+1): their mean is log(ratio).
+    log_ratios: tuple[float, ...] = ()
+    #: The cbls stamp's seed.
+    cbls_seed: int = 0
+
+    def ratio_ci(self) -> tuple[float, float] | None:
+        """The ratio's 95% CI, a t-interval on `log_ratios`; None below two pairs."""
+        return t_interval(self.log_ratios)
+
+
+def _t_cdf(t: float, df: int) -> float:
+    """Student's t CDF at `t >= 0`: 1 - I_x(df/2, 1/2) / 2 with x = df / (df + t^2)."""
+    a, b, x = df / 2.0, 0.5, df / (df + t * t)
+    return 1.0 - 0.5 * _regularized_beta(a, b, x)
+
+
+def _regularized_beta(a: float, b: float, x: float) -> float:
+    """I_x(a, b) by its continued fraction (modified Lentz), on the side where it converges."""
+    if x <= 0.0 or x >= 1.0:
+        return 0.0 if x <= 0.0 else 1.0
+    if x > (a + 1.0) / (a + b + 2.0):
+        return 1.0 - _regularized_beta(b, a, 1.0 - x)
+    log_front = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
+    front = math.exp(log_front + a * math.log(x) + b * math.log1p(-x)) / a
+    tiny = 1e-300
+    c, d = 1.0, 1.0 - (a + b) * x / (a + 1.0)
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    f = d
+    for m in range(1, 1000):
+        for numerator in (
+            m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+            -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1)),
+        ):
+            d = 1.0 + numerator * d
+            d = 1.0 / (d if abs(d) > tiny else tiny)
+            c = 1.0 + numerator / c
+            c = c if abs(c) > tiny else tiny
+            f *= c * d
+        if abs(c * d - 1.0) < 1e-15:
+            break
+    return front * f
+
+
+def t_quantile(p: float, df: int) -> float:
+    """Student's t quantile for `0.5 <= p < 1`, by bisection on `_t_cdf`: exact to a float."""
+    low, high = 0.0, 1.0
+    while _t_cdf(high, df) < p:
+        high *= 2.0
+    for _ in range(200):
+        mid = (low + high) / 2.0
+        if _t_cdf(mid, df) < p:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2.0
+
+
+def t_interval(logs: Sequence[float], level: float = 0.95) -> tuple[float, float] | None:
+    """exp of the t-interval on the mean of `logs`; None below two values."""
+    n = len(logs)
+    if n < 2:
+        return None
+    half = t_quantile((1.0 + level) / 2.0, n - 1) * statistics.stdev(logs) / math.sqrt(n)
+    mean = statistics.fmean(logs)
+    return math.exp(mean - half), math.exp(mean + half)
+
+
+def pool_log_ratios(bounds: Sequence[Bound], cbls: CblsSide, scip: ScipSide) -> tuple[float, ...]:
+    """`score`'s GM pool, paired: both solved, a finite best known, not claim-excluded."""
+    return tuple(
+        math.log(gap_plus_one(cbls.rows[b.instance].gap_pct))
+        - math.log(gap_plus_one(scip.rows[b.instance].gap_pct))
+        for b in bounds
+        if b.instance not in CLAIM_EXCLUDED
+        and b.instance in cbls.present()
+        and b.instance in scip.present()
+        and cbls_solved(b.instance, cbls)
+        and scip_solved(b.instance, scip)
+        and math.isfinite(b.primal_bks)
+    )
 
 
 def _stamp(path: Path) -> dict[str, str]:
@@ -387,13 +515,23 @@ def minlplib_summary(directory: Path = MINLPLIB_DIR) -> Minlplib:
     reconcile_shard_seed(scip, directory / "scip")
     result = score(bounds, cbls, scip, budget=budget)
     _same_commit(result.provenance.commit_sha, record, str(directory / "comparison.csv"))
+    logs = pool_log_ratios(bounds, cbls, scip)
+    if len(logs) != result.gm_pool or (
+        logs and not math.isclose(math.exp(statistics.fmean(logs)), result.ratio, rel_tol=1e-9)
+    ):
+        raise RefusedError(f"{directory}: the paired pool is not gm_ratio.score's")
+    seed = stamp.get("seed", "")
+    if not seed.isdigit():
+        raise RefusedError(f"{directory / CBLS_STAMP}: seed {seed!r} is not a number")
     where = directory / RUN_RECORD
     scip_run = ScipRun(
         run_date=record_date(record, "scip_run_date", where),
         threads=record_count(record, "scip_threads", where),
         concurrent_solves=record_count(record, "scip_concurrent_solves", where),
     )
-    return Minlplib(score=result, scip=scip_run, record=record)
+    return Minlplib(
+        score=result, scip=scip_run, record=record, log_ratios=logs, cbls_seed=int(seed)
+    )
 
 
 # --------------------------------------------------------------------------
@@ -433,14 +571,37 @@ class UcChped:
         """Rows where `method` ends with the best final gap or ties it, at `score.py`'s
         printed 0.01 % resolution; an arm with no incumbent is never best."""
 
-        def shown(gap: float | None) -> float:
-            return float("inf") if gap is None else round(gap, 2)
-
         return sum(
             r.final_gap[method] is not None
-            and all(shown(r.final_gap[method]) <= shown(r.final_gap[m]) for m in UC_METHODS)
+            and all(_shown(r.final_gap[method]) <= _shown(r.final_gap[m]) for m in UC_METHODS)
             for r in self.rows
         )
+
+    def alone_final_gap(self, method: str) -> int:
+        """Rows where `method`'s final gap, as printed, is strictly below every other's."""
+        return sum(
+            r.final_gap[method] is not None
+            and all(
+                _shown(r.final_gap[method]) < _shown(r.final_gap[m])
+                for m in UC_METHODS
+                if m != method
+            )
+            for r in self.rows
+        )
+
+    def self_referenced(self) -> list[UcRow]:
+        """Rows whose reference is cbls's own final result: its gap 0, no other arm's."""
+        return [
+            r
+            for r in self.rows
+            if r.final_gap["cbls"] == 0.0
+            and all(r.final_gap[m] != 0.0 for m in UC_METHODS if m != "cbls")
+        ]
+
+
+def _shown(gap: float | None) -> float:
+    """A final gap at `score.py`'s printed 0.01 %; no incumbent is never best."""
+    return float("inf") if gap is None else round(gap, 2)
 
 
 def uc_roster() -> dict[str, tuple[int, ...]]:
@@ -798,8 +959,8 @@ def render(r: Results) -> str:
         "at its defaults "
         f"| {ml.cbls_feasible} feasible, GM(gap+1) {ml.gm_cbls:.{GM_DIGITS}f} "
         f"| {ml.scip_feasible} feasible, GM(gap+1) {ml.gm_scip:.{GM_DIGITS}f} "
-        f"| {reading(ml.ratio, 1.0, 'SCIP', GM_DIGITS)}: ratio {ml.ratio:.{GM_DIGITS}f}, "
-        "cbls wins/losses/ties "
+        f"| {reading(ml.ratio, 1.0, 'SCIP', GM_DIGITS)}: ratio {ml.ratio:.{GM_DIGITS}f}"
+        f"{_ci_words(r.minlplib, GM_DIGITS)}, cbls wins/losses/ties "
         f"{ml.wins}/{ml.losses}/{ml.ties} over the {ml.gm_pool} in the pool |",
         f"| UC-CHPED: {len(uc.rows)} unit-commitment rows, "
         f"{budgets[0]:g}{'' if budgets[0] == budgets[-1] else f'-{budgets[-1]:g}'} s "
@@ -810,57 +971,294 @@ def render(r: Results) -> str:
     return "\n".join([*table, "", *(_bullet(b) for b in bullets)])
 
 
+def _ci_words(ml: Minlplib, digits: int) -> str:
+    """` (95% CI lo-hi)` after the ratio; empty with no ratio or under two pairs."""
+    ci = ml.ratio_ci()
+    if ci is None or math.isnan(ml.score.ratio):
+        return ""
+    return f" (95% CI {ci[0]:.{digits}f}-{ci[1]:.{digits}f})"
+
+
 # --------------------------------------------------------------------------
-# README.
+# docs/results.md: one block per benchmark, its setup and its table.
 # --------------------------------------------------------------------------
 
-_BLOCK = re.compile(re.escape(BEGIN) + r"\n(?P<body>.*?)" + re.escape(END), re.DOTALL)
+#: The page's paragraphs wrap here.
+PAGE_WIDTH = 80
+
+#: Decimals the page prints MINLPLib's ratio and its CI at.
+RATIO_DIGITS = 3
 
 
-def apply_block(text: str, body: str) -> str:
-    """`text` with the block's body replaced; refuses a README without exactly one block."""
-    if text.count(BEGIN) != 1 or text.count(END) != 1 or _BLOCK.search(text) is None:
-        raise RefusedError(f"README: needs exactly one {BEGIN} ... {END} block")
-    return _BLOCK.sub(lambda _: f"{BEGIN}\n{body}\n{END}", text)
+@dataclass(frozen=True)
+class Column:
+    header: str
+    values: list[float]
+    digits: int
+    lower_better: bool
 
 
-def stale_blocks(text: str, body: str) -> list[str]:
-    """`["results"]` when the committed block differs from the rendering, else `[]`."""
-    return [] if apply_block(text, body) == text else [BLOCK]
+def _bolded(c: Column) -> list[str]:
+    """The column's cells, the best as printed in bold where at least two differ."""
+    cells = [f"{v:.{c.digits}f}" for v in c.values]
+    shown = [float(cell) for cell in cells]
+    if len(set(shown)) < 2 or any(math.isnan(v) for v in shown):
+        return cells
+    best = min(shown) if c.lower_better else max(shown)
+    return [f"**{cell}**" if v == best else cell for cell, v in zip(cells, shown, strict=True)]
+
+
+def _table(first: str, names: list[str], columns: list[Column]) -> list[str]:
+    cells = [_bolded(c) for c in columns]
+    return [
+        "| " + " | ".join([first, *(c.header for c in columns)]) + " |",
+        "|" + "---|" * (len(columns) + 1),
+        *(
+            "| " + " | ".join([name, *(column[i] for column in cells)]) + " |"
+            for i, name in enumerate(names)
+        ),
+    ]
+
+
+def _paragraph(text: str) -> str:
+    return textwrap.fill(text, width=PAGE_WIDTH, break_long_words=False, break_on_hyphens=False)
+
+
+def _rows_link(directory: Path, name: str = "") -> str:
+    """A link to a committed rows file, or to the directory with no `name`."""
+    rel = directory.relative_to(REPO_ROOT).as_posix()
+    if name:
+        return f"[`{rel}/{name}`]({REPO_URL}/blob/main/{rel}/{name})"
+    return f"[`{rel}/`]({REPO_URL}/tree/main/{rel})"
+
+
+def _and(items: Sequence[object]) -> str:
+    words = [str(i) for i in items]
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def render_mipfeas(mf: Mipfeas, directory: Path = MIPFEAS_DIR) -> str:
+    """Setup and `primal_integral.summarize`'s columns, cbls against CP-SAT."""
+    engines = ("cbls", "cpsat")
+    setup = (
+        f"Run {mf.record.run_date}: {mf.instances} held-out MIPLIB instances (`roster.csv` less "
+        f"{mf.tuned} tuning ones), {mf.budget_seconds:g} s each; cbls seed {mf.cbls_seed} "
+        f"{_threads(mf.cbls_threads)}; CP-SAT (OR-Tools {mf.cpsat_version}) at its defaults, "
+        f"{mf.cpsat_workers} workers, on its presolved model. Rows: "
+        f"{_rows_link(directory, 'comparison.csv')}."
+    )
+
+    def column(header: str, values: Mapping[str, float], digits: int, lower: bool) -> Column:
+        return Column(header, [float(values[e]) for e in engines], digits, lower)
+
+    columns = [
+        column("Feasible", mf.feasible, 0, lower=False),
+        column("Matched the MIPLIB reference", mf.matched, 0, lower=False),
+        column("Primal integral, SGM", mf.sgm, SGM_DIGITS, lower=True),
+        column("mean", mf.mean, SGM_DIGITS, lower=True),
+        column("median", mf.median, SGM_DIGITS, lower=True),
+        column("Did not search", mf.did_not_search, 0, lower=True),
+    ]
+    return "\n".join([_paragraph(setup), "", *_table("Solver", ["cbls", "CP-SAT"], columns)])
+
+
+def render_minlplib(ml: Minlplib, directory: Path = MINLPLIB_DIR) -> str:
+    """Setup, each side's counts and GM(gap+1), and the paired ratio with its CI."""
+    s = ml.score
+    threads = s.provenance.cbls_threads
+    if threads is None or s.provenance.budget.seconds is None:
+        raise RefusedError("MINLPLib: the cbls rows record no threads or no budget")
+    version = s.provenance.scip_version.split(" / ")[0].removeprefix("SCIP ")
+    setup = (
+        f"Mittelmann's nontrivial roster, {s.n_counted} instances counted, "
+        f"{s.provenance.budget.seconds:g} s each. cbls seed {ml.cbls_seed} {_threads(threads)} "
+        f"at its defaults, run {ml.record.run_date}; SCIP {version} at its defaults, "
+        f"{_threads(ml.scip.threads)}, {ml.scip.concurrent_solves} solves at once, run "
+        f"{ml.scip.run_date}. The pool is the {s.gm_pool} instances both solve with a finite "
+        f"best known. Rows: {_rows_link(directory)}."
+    )
+    columns = [
+        Column("Feasible", [s.cbls_feasible, s.scip_feasible], 0, lower_better=False),
+        Column("Feasible, only this solver", [s.only_cbls, s.only_scip], 0, lower_better=False),
+        Column("GM(gap+1) on the pool", [s.gm_cbls, s.gm_scip], GM_DIGITS, lower_better=True),
+        Column("Wins on the pool", [s.wins, s.losses], 0, lower_better=False),
+    ]
+    ci = ml.ratio_ci()
+    interval = (
+        ""
+        if ci is None or math.isnan(s.ratio)
+        else f", 95% CI {ci[0]:.{RATIO_DIGITS}f}-{ci[1]:.{RATIO_DIGITS}f} (a t-interval on "
+        f"the {len(ml.log_ratios)} paired log ratios)"
+    )
+    ratio = f"Ratio cbls/SCIP {s.ratio:.{RATIO_DIGITS}f}{interval}; {s.ties} ties."
+    return "\n".join(
+        [_paragraph(setup), "", *_table("Solver", ["cbls", "SCIP"], columns), "", _bullet(ratio)]
+    )
+
+
+def _uc_seeds(uc: UcChped) -> str:
+    """cbls's seeds per horizon, the set on most rows first: 'the median of seeds 1, 2 and 42'."""
+    seeds = _cbls_seeds(uc.record, UC_CHPED_DIR / RUN_RECORD)
+    rows = Counter(r.periods for r in uc.rows)
+    groups: dict[tuple[int, ...], list[int]] = {}
+    for periods, values in sorted(seeds.items()):
+        groups.setdefault(tuple(sorted(int(v) for v in values)), []).append(periods)
+    ranked = sorted(groups.items(), key=lambda g: -sum(rows[t] for t in g[1]))
+
+    def words(values: tuple[int, ...]) -> str:
+        return (
+            f"seed {values[0]} alone" if len(values) == 1 else f"the median of seeds {_and(values)}"
+        )
+
+    head = f"cbls is {words(ranked[0][0])}"
+    rest = [
+        f"{words(values)} on the {sum(rows[t] for t in horizons)} rows of {_and(horizons)} periods"
+        for values, horizons in ranked[1:]
+    ]
+    return ", ".join([head, *rest])
+
+
+def _uc_row_name(r: UcRow) -> str:
+    return (
+        f"`{r.instance}`"
+        if r.instance.endswith(f"-{r.periods}p")
+        else f"`{r.instance}` T={r.periods}"
+    )
+
+
+def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
+    """Setup, each arm's lowest-integral and best-final-gap counts, the self-referenced rows."""
+    budgets = sorted({row.budget_seconds for row in uc.rows})
+    span = f"{budgets[0]:g}" if budgets[0] == budgets[-1] else f"{budgets[0]:g}-{budgets[-1]:g}"
+    threads = (
+        f"{uc.cbls_threads} threads for every method"
+        if uc.cbls_threads == uc.scip_threads
+        else f"cbls {_threads(uc.cbls_threads)}, SCIP {_threads(uc.scip_threads)}"
+    )
+    setup = (
+        f"Run {uc.record.run_date}: the {len(uc.rows)} rows of "
+        "[the application page](uc-chped.md), demand as the source's equality, "
+        f"an equal wall budget per horizon ({span} s), "
+        f"{threads}. {_uc_seeds(uc)}; Pedroso et al.'s method (`pwl`) and SCIP's MINLP "
+        f"(`exact`) run once each on SCIP {uc.scip_version}. Final gaps within 0.01 % tie. "
+        f"Rows: {_rows_link(directory, 'primal_integral.csv')}."
+    )
+    of = f"(of {len(uc.rows)})"
+
+    def column(header: str, count: Callable[[str], int]) -> Column:
+        return Column(header, [count(m) for m in UC_METHODS], 0, lower_better=False)
+
+    columns = [
+        column(f"Lowest primal integral {of}", uc.lowest_integral),
+        column(f"Best or tied final gap {of}", uc.best_final_gap),
+        column(f"Best final gap alone {of}", uc.alone_final_gap),
+    ]
+    names = [f"{UC_NAMES[m]} (`{m}`)" if m != "cbls" else m for m in UC_METHODS]
+    lines = [_paragraph(setup), "", *_table("Method", names, columns)]
+    own = uc.self_referenced()
+    if own:
+        rows = _and([_uc_row_name(r) for r in own])
+        lines += ["", _bullet(f"On {rows} the reference is cbls's own final result.")]
+    return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------
+# The files: the README's block and the page's.
+# --------------------------------------------------------------------------
+
+
+def render_blocks(r: Results) -> dict[str, str]:
+    """Every block's body, by name."""
+    return {
+        BLOCK: render(r),
+        "mipfeas": render_mipfeas(r.mipfeas),
+        "minlplib": render_minlplib(r.minlplib),
+        "uc-chped": render_uc_chped(r.uc_chped),
+    }
+
+
+def blocks_in(text: str) -> tuple[str, ...]:
+    """`docs/results.md`'s blocks when the text has any of their markers, else the README's."""
+    if any(m in text for b in PAGE_BLOCKS for m in markers(b)):
+        return PAGE_BLOCKS
+    return (BLOCK,)
+
+
+def _span(text: str, name: str, where: Path) -> tuple[int, int]:
+    """Where block `name` sits in `text`, markers included; refused unless exactly once."""
+    begin, end = markers(name)
+    match = re.search(re.escape(begin) + r"\n.*?" + re.escape(end), text, re.DOTALL)
+    if text.count(begin) != 1 or text.count(end) != 1 or match is None:
+        raise RefusedError(f"{where}: needs exactly one {begin} ... {end} block")
+    return match.start(), match.end()
+
+
+def _marked(name: str, body: str) -> str:
+    begin, end = markers(name)
+    return f"{begin}\n{body}\n{end}"
+
+
+def apply_blocks(text: str, bodies: dict[str, str], where: Path) -> str:
+    """`text` with each of its blocks' bodies replaced."""
+    for name in blocks_in(text):
+        start, stop = _span(text, name, where)
+        text = text[:start] + _marked(name, bodies[name]) + text[stop:]
+    return text
+
+
+def stale_blocks(text: str, bodies: dict[str, str], where: Path) -> list[str]:
+    """The names of the file's blocks that differ from the rendering."""
+    stale = []
+    for name in blocks_in(text):
+        start, stop = _span(text, name, where)
+        if text[start:stop] != _marked(name, bodies[name]):
+            stale.append(name)
+    return stale
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--write", type=Path, metavar="README", help="rewrite the block")
-    action.add_argument("--check", type=Path, metavar="README", help="exit 1 if it is stale")
+    action.add_argument(
+        "--write", type=Path, nargs="+", metavar="FILE", help="rewrite each file's blocks"
+    )
+    action.add_argument(
+        "--check", type=Path, nargs="+", metavar="FILE", help="exit 1 if any block is stale"
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        body = render(load_results())
-        if args.check is not None:
-            stale = stale_blocks(args.check.read_text(), body)
-            if stale:
+        bodies = render_blocks(load_results())
+        if args.check:
+            stale = [
+                (path, name)
+                for path in args.check
+                for name in stale_blocks(path.read_text(), bodies, path)
+            ]
+            for path, name in stale:
                 print(
-                    f"{args.check}: block {stale[0]!r} is stale; regenerate it with "
-                    f"benchmarks/readme_results.py --write {args.check}",
+                    f"{path}: block {name!r} is stale; regenerate it with "
+                    f"benchmarks/readme_results.py --write {path}",
                     file=sys.stderr,
                 )
-                return EXIT_STALE
-            return 0
-        if args.write is not None:
-            atomic_write(args.write, apply_block(args.write.read_text(), body))
-            print(f"rewrote the {BLOCK} block in {args.write}")
+            return EXIT_STALE if stale else 0
+        if args.write:
+            # Every file is rendered before any is written, so a refusal writes nothing.
+            texts = {path: path.read_text() for path in args.write}
+            new = {path: apply_blocks(text, bodies, path) for path, text in texts.items()}
+            for path, text in new.items():
+                atomic_write(path, text)
+                print(f"rewrote {', '.join(blocks_in(texts[path]))} in {path}")
             return 0
     # The scorers' loaders refuse a malformed cell or a missing column with ValueError
     # (gm_ratio's RefusedError among them) or KeyError: every refusal exits EXIT_REFUSED.
     except (ValueError, KeyError, OSError) as err:
         print(f"refused: {err}", file=sys.stderr)
         return EXIT_REFUSED
-    print(body)
+    print("\n\n".join(_marked(name, body) for name, body in bodies.items()))
     return 0
 
 
