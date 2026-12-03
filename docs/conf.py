@@ -184,16 +184,30 @@ GITHUB_ICON = (
     ".25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 "
     '0 16 8c0-4.42-3.58-8-8-8z"></path></svg>'
 )
+# The author's other projects, the Code page of spoorendonk.dk, behind an
+# outward arrow: the link leaves this site.
+RELATED_URL = "https://spoorendonk.dk/code/"
+RELATED_ICON = (
+    '<svg fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"'
+    ' stroke-linejoin="round" viewBox="0 0 16 16"><path d="M5 3h8v8M13 3 3 13"></path></svg>'
+)
 
-# The link to the repository at the top of the sidebar, on every page. The list
-# is Furo 2025.12.19's own (`sidebars` in its theme.conf) with sidebar/github.html
-# added. No lock pins Furo: check the list against a newer one's.
+# The links to the repository and to the other projects at the top of the
+# sidebar, on every page. The list is Furo 2025.12.19's own (`sidebars` in its
+# theme.conf) with sidebar/github.html and sidebar/related-work.html added. No
+# lock pins Furo: check the list against a newer one's.
 templates_path = ["_templates"]
-html_context = {"github_url": GITHUB_URL, "github_icon": GITHUB_ICON}
+html_context = {
+    "github_url": GITHUB_URL,
+    "github_icon": GITHUB_ICON,
+    "related_url": RELATED_URL,
+    "related_icon": RELATED_ICON,
+}
 html_sidebars = {
     "**": [
         "sidebar/brand.html",
         "sidebar/github.html",
+        "sidebar/related-work.html",
         "sidebar/search.html",
         "sidebar/scroll-start.html",
         "sidebar/navigation.html",
@@ -214,14 +228,20 @@ html_theme_options = {
     },
     "light_logo": "logo-light.svg",
     "dark_logo": "logo-dark.svg",
-    # The sidebar's GitHub link, in the footer too: a phone shows the sidebar only
-    # once opened. Not `source_repository`: its view and edit buttons would be dead
+    # The sidebar's links, in the footer too: a phone shows the sidebar only once
+    # opened. Not `source_repository`: its view and edit buttons would be dead
     # links on the autoapi pages, which have no source in the repository.
     "footer_icons": [
         {
             "name": "GitHub",
             "url": GITHUB_URL,
             "html": GITHUB_ICON,
+            "class": "",
+        },
+        {
+            "name": "Related work",
+            "url": RELATED_URL,
+            "html": RELATED_ICON,
             "class": "",
         },
     ],
