@@ -146,10 +146,11 @@ taskset -c 0-15 .venv/bin/python benchmarks/minlplib/run_benchmark.py --inst-dir
 .venv/bin/python benchmarks/minlplib/gm_ratio.py --bounds runs/minlplib/nl/bounds.csv --cbls runs/comparison.csv --scip-shards runs/scip
 
 # UC-CHPED: rerun the 20 rows up to 24 periods, cbls's generic search (--uc-hook off) at seeds 1, 2 and 42
-# (its budget per horizon is the run's), each SCIP method once per row at that budget, then one score call; each
-# longer row (48, 168) runs and scores the same way on its own at 600 s, cbls at seed 42 alone, its roster that
-# one row (--roster ucp100-48p:48)
+# (its budget per horizon is the run's), each SCIP method once per row at that budget, then one score call writing
+# the rows; each longer row (48, 168) runs and scores the same way on its own at 600 s, cbls at seed 42 alone, its
+# roster that one row (--roster ucp100-48p:48), its score call adding --rows-append to the same --rows
 rev=$(git rev-parse HEAD)
+uc=benchmarks/instances/uc-chped
 for seed in 1 2 42; do
   build/cbls_uc_chped --uc-hook off --demand-equality --threads 16 --seed $seed --periods 1 --periods 3 --periods 6 --periods 12 --periods 24 --commit $rev --verify --out runs/uc/seed$seed.csv --trace runs/uc/trace$seed.csv
 done
@@ -160,13 +161,17 @@ for row in ucp13 ucp40 ucp100 ucp200; do
     done
   done
 done
-.venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed1.csv runs/uc/seed2.csv runs/uc/seed42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv
+.venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed1.csv runs/uc/seed2.csv runs/uc/seed42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv --rows $uc/equal-time/primal_integral.csv
 
-# UC-CHPED with the hook: the cbls runs above with the hook's flags, scored against the same SCIP runs; the
-# flags are the runner's defaults since #504, spelled out as the recorded run passed them
+# UC-CHPED with the hook: the cbls runs above with the hook's flags, longer rows likewise, scored against the same
+# SCIP runs; the flags are the runner's defaults since #504, spelled out as the recorded run passed them
 hook="--uc-hook full --uc-infeasible --uc-repair --uc-ils 0.05 --uc-ils-stall 300 --uc-ils-local 16 --uc-ls-polish 2 --uc-ls-window 2 --uc-ls-jcap 24 --uc-elite 0.5"
 for seed in 1 2 42; do
   build/cbls_uc_chped --demand-equality --threads 16 --seed $seed --periods 1 --periods 3 --periods 6 --periods 12 --periods 24 --commit $rev --verify $hook --out runs/uc/hook$seed.csv --trace runs/uc/hooktrace$seed.csv
 done
-.venv/bin/python benchmarks/uc-chped/score.py runs/uc/hook1.csv runs/uc/hook2.csv runs/uc/hook42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/hooktrace1.csv --trace 2:runs/uc/hooktrace2.csv --trace 42:runs/uc/hooktrace42.csv
+.venv/bin/python benchmarks/uc-chped/score.py runs/uc/hook1.csv runs/uc/hook2.csv runs/uc/hook42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/hooktrace1.csv --trace 2:runs/uc/hooktrace2.csv --trace 42:runs/uc/hooktrace42.csv --rows $uc/equal-time-hook/primal_integral.csv
+
+# UC-CHPED without the hook at the hook rows' references (without_hook.csv): the generic runs' cbls rows rescored,
+# each longer row's call adding --rows-append as above
+.venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed1.csv runs/uc/seed2.csv runs/uc/seed42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv --rows $uc/equal-time-hook/without_hook.csv --reference-from $uc/equal-time-hook/primal_integral.csv
 ```

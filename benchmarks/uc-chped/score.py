@@ -9,7 +9,8 @@ Usage, from any directory:
 
     .venv/bin/python benchmarks/uc-chped/score.py RESULTS/seed*/comparison.csv \\
         [--out table.md] [--roster NAME:T,T ...] [--scip pwl.jsonl --scip exact.jsonl] \\
-        [--trace SEED:anytime_trace.csv ...]
+        [--trace SEED:anytime_trace.csv ...] [--rows rows.csv [--rows-append]] \\
+        [--reference-from ROWS.csv]
 
 THE MEASURE, one line per (instance, horizon):
 
@@ -32,6 +33,16 @@ THE MEASURE, one line per (instance, horizon):
   and every trajectory point. The gap and integral are
   `benchmarks/common/primal_integral.py`'s. A row with no incumbent anywhere has no
   reference and is named under the table.
+* `--rows CSV` (with `--scip` and `--trace`) also writes that table's per-run rows
+  (#505), the files `benchmarks/instances/uc-chped/equal-time*/` commit: per row in
+  roster order, cbls per seed, then `pwl` and `exact`, floats as `repr`.
+  `--rows-append` adds them to an existing `--rows` file instead, so a campaign's calls
+  (the rows up to 24 periods, then each longer row alone) build one file.
+* `--reference-from ROWS.csv` scores cbls against each row's `reference` in that
+  `--rows` file (another campaign's, pooled with this one's), writes the cbls rows
+  alone to `--rows` and no Markdown, which would mix two references:
+  `equal-time-hook/without_hook.csv` is `equal-time/`'s runs at the hook rows'
+  references.
 * The instances Pedroso did not publish (ucp100, ucp200 and their extensions) have
   objectives and no gaps: `-`, never an invented bound.
 * A seed whose row is infeasible, or feasible with no finite objective, has no gap.
@@ -72,7 +83,13 @@ REFUSALS (exit 2, naming what is wrong; nothing is written):
   objective, and one whose last row is no closing row (`new_best` 0) with the
   table's objective; with `--scip` too, records that are not the driver's, miss a
   roster row or method, or whose threads or per-horizon budget (at the table's four
-  digits) differ from cbls's.
+  digits) differ from cbls's;
+* with `--rows`: no `--scip` or `--trace`, a `--rows` that is an input or the
+  published table, a row with no reference; `--rows-append` onto a file not in the
+  rows' columns or holding one of this call's (instance, periods, method, seed);
+  `--reference-from` without `--rows` or with `--out`, a file missing a roster row,
+  giving one row two references, or one above this campaign's own (a pooled
+  reference can only be lower).
 
 `--roster` replaces the published `ROSTER` for a smoke, and every output says so on
 its first line.
@@ -82,6 +99,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import math
 import statistics
@@ -238,6 +256,25 @@ TRACE_COLUMNS = [
 
 #: cbls's incumbents per (pair, seed): (seconds from the solve's start, objective).
 Traces = dict[Pair, dict[str, list[tuple[float, float]]]]
+
+#: `--rows`: one line per cbls seed and SCIP method of each row, the equal-time table's
+#: inputs, that `equal-time*/` commits and `readme_results.py` reads (#505).
+ROWS_COLUMNS = [
+    "instance",
+    "periods",
+    "budget_s",
+    "reference",
+    "method",
+    "seed",
+    "primal_integral",
+    "final_gap_pct",
+    "solver",
+    "status",
+    "threads",
+]
+ROWS_KEY = ("instance", "periods", "method", "seed")
+#: A record written by hand for a run the driver left none of (#442): no measured threads.
+STAND_IN = "STAND-IN"
 
 
 @dataclass(frozen=True)
@@ -1080,6 +1117,112 @@ def render_markdown(
     return "\n".join(lines) + "\n"
 
 
+def read_rows_file(path: Path) -> tuple[str, list[dict[str, str]]]:
+    """A `--rows` file's text and rows, refused unless it is in `ROWS_COLUMNS`, untorn."""
+    text = path.read_text(encoding="utf-8")
+    reader = csv.DictReader(text.splitlines())
+    rows = list(reader)
+    if reader.fieldnames != ROWS_COLUMNS:
+        raise RefusedError(f"{path}: columns are not --rows': {reader.fieldnames}")
+    if not text.endswith("\n") or any(None in row or None in row.values() for row in rows):
+        raise RefusedError(f"{path}: a torn row")
+    return text, rows
+
+
+def read_references(path: Path) -> dict[Pair, float]:
+    """Each (instance, periods)'s reference in a `--rows` file, refused where its rows differ."""
+    references: dict[Pair, set[float]] = {}
+    for row in read_rows_file(path)[1]:
+        name = f"{path}: {row['instance']} T={row['periods']}"
+        value = number_cell(name, row, "reference")
+        if not math.isfinite(value):
+            raise RefusedError(f"{name}: reference {row['reference']!r} is no number")
+        references.setdefault((row["instance"], periods_cell(name, row)), set()).add(value)
+    split = {pair: sorted(v) for pair, v in references.items() if len(v) != 1}
+    if split:
+        raise RefusedError(f"{path}: rows of one pair give two references: {split}")
+    return {pair: next(iter(v)) for pair, v in references.items()}
+
+
+def rows_reference(
+    pair: Pair, campaign: Campaign, scip: Scip, traces: Traces, given: dict[Pair, float] | None
+) -> float:
+    """The campaign's own z*, or `--reference-from`'s, which pools more runs and so can only
+    be lower (#505)."""
+    own = reference_value(pair, campaign, scip, traces)
+    where = f"{pair[0]} T={pair[1]}"
+    if given is None:
+        if own is None:
+            raise RefusedError(f"--rows: {where} has no incumbent from any method, no reference")
+        return own
+    if pair not in given:
+        raise RefusedError(f"--reference-from: no row for {where}")
+    if own is not None and given[pair] > own:
+        raise RefusedError(
+            f"--reference-from: {where}'s reference {given[pair]!r} is above this campaign's "
+            f"own {own!r}: one pooled with its runs can only be lower"
+        )
+    return given[pair]
+
+
+def optional_repr(value: float | None) -> str:
+    return "" if value is None else repr(value)
+
+
+def per_run_rows(
+    campaign: Campaign,
+    scip: Scip,
+    traces: Traces,
+    pairs: Sequence[Pair],
+    given: dict[Pair, float] | None,
+) -> list[list[str]]:
+    """`ROWS_COLUMNS` lines in roster order: cbls per seed, then each SCIP method unless
+    `given` (a re-score of cbls alone). Floats as repr, so a reader gets them back exactly."""
+    threads = config_threads(campaign.search_config)
+    rows: list[list[str]] = []
+    for pair in pairs:
+        budget = campaign.budgets[pair[1]]
+        reference = rows_reference(pair, campaign, scip, traces, given)
+        head = [pair[0], str(pair[1]), f"{budget:g}", repr(reference)]
+        for seed in campaign.seeds:
+            row = campaign.measured[pair][seed]
+            pi = primal_integral(list(traces[pair][seed]), reference, budget)
+            gap = 100.0 * primal_gap(row.objective, reference) if row.solved else None
+            solver = f"cbls {campaign.commit}"
+            rows.append(
+                [*head, "cbls", seed, repr(pi), optional_repr(gap), solver, row.note, threads]
+            )
+        for method in SCIP_METHODS if given is None else ():
+            result = scip.results[pair][method]  # check_equal_time: every row has each
+            pi = primal_integral(list(result.trajectory or ()), reference, budget)
+            gap = None if result.ub is None else 100.0 * primal_gap(result.ub, reference)
+            cells = [repr(pi), optional_repr(gap), f"SCIP {scip.version}", result.status]
+            stand_in = result.status.startswith(STAND_IN)
+            rows.append([*head, method, "", *cells, "" if stand_in else str(result.threads)])
+    return rows
+
+
+def rows_csv(rows: Sequence[Sequence[str]], header: bool) -> str:
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    if header:
+        writer.writerow(ROWS_COLUMNS)
+    writer.writerows(rows)
+    return out.getvalue()
+
+
+def appended_rows(path: Path, rows: Sequence[Sequence[str]]) -> str:
+    """`--rows-append`: the file's text then `rows`, so one campaign's calls build one file;
+    refused where a (instance, periods, method, seed) is in it already."""
+    text, existing = read_rows_file(path)
+    have = {tuple(row[k] for k in ROWS_KEY) for row in existing}
+    keys = [ROWS_COLUMNS.index(k) for k in ROWS_KEY]
+    twice = sorted({key for row in rows if (key := tuple(row[k] for k in keys)) in have})
+    if twice:
+        raise RefusedError(f"--rows-append: {path} has these rows already: {twice}")
+    return text + rows_csv(rows, header=False)
+
+
 def parse_roster(items: Sequence[str]) -> dict[str, tuple[int, ...]]:
     roster: dict[str, tuple[int, ...]] = {}
     for item in items:
@@ -1118,42 +1261,110 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="the seed's uc_chped --trace file, once per seed: adds the equal-time primal "
         "integral table (#442)",
     )
+    parser.add_argument(
+        "--rows",
+        type=Path,
+        metavar="CSV",
+        help="also write the equal-time table's per-run rows here (needs --scip and --trace)",
+    )
+    parser.add_argument(
+        "--rows-append",
+        action="store_true",
+        help="append them to the existing --rows file instead, one campaign's calls in one file",
+    )
+    parser.add_argument(
+        "--reference-from",
+        type=Path,
+        metavar="ROWS",
+        help="a --rows file: score cbls alone against its reference per row, into --rows only",
+    )
     return parser.parse_args(argv)
 
 
-def check_out(out: Path | None, tables: Sequence[Path]) -> None:
-    """Markdown over a results table would lose the measurements it was scored from."""
+def check_flags(args: argparse.Namespace) -> None:
+    if (args.rows_append or args.reference_from is not None) and args.rows is None:
+        raise RefusedError("--rows-append and --reference-from write --rows: give it")
+    if args.rows is not None and not (args.scip and args.trace):
+        raise RefusedError("--rows are the equal-time table's: give --scip and --trace")
+    if args.reference_from is not None and args.out is not None:
+        # Its references are another campaign's, so the tables would mix two (#505).
+        raise RefusedError("--reference-from writes no Markdown: no --out")
+
+
+def check_out(flag: str, out: Path | None, inputs: Sequence[Path]) -> None:
+    """An output over an input or the published table would lose the measurements."""
     if out is None:
         return
     target = out.resolve()
-    if target == PUBLISHED_COMPARISON.resolve() or target in {t.resolve() for t in tables}:
-        raise RefusedError(f"--out {out} would overwrite a results table")
+    if target == PUBLISHED_COMPARISON.resolve() or target in {t.resolve() for t in inputs}:
+        raise RefusedError(f"{flag} {out} would overwrite an input or the published table")
+
+
+@dataclass(frozen=True)
+class Scored:
+    campaign: Campaign
+    roster: dict[str, tuple[int, ...]]
+    scip: Scip | None
+    traces: Traces | None
+    #: `--rows`' whole new text, or None without it.
+    rows_text: str | None
+
+
+def score_inputs(args: argparse.Namespace) -> Scored:
+    """Every input read and checked and every row scored, so a refusal writes nothing."""
+    check_flags(args)
+    inputs = [*args.tables, *args.scip, *(parse_trace_arg(item)[1] for item in args.trace)]
+    inputs += [] if args.reference_from is None else [args.reference_from]
+    check_out("--out", args.out, inputs)
+    check_out("--rows", args.rows, [*inputs, *([] if args.out is None else [args.out])])
+    roster = parse_roster(args.roster) if args.roster else ROSTER
+    campaign = load_campaign(args.tables, roster)
+    scip = load_scip(args.scip, roster) if args.scip else None
+    traces = load_traces(args.trace, campaign) if args.trace else None
+    if traces is not None and scip is not None:
+        check_equal_time(campaign, scip)
+    rows_text = None
+    if args.rows is not None and scip is not None and traces is not None:
+        given = None if args.reference_from is None else read_references(args.reference_from)
+        pairs = [(name, t) for name, horizons in roster.items() for t in horizons]
+        rows = per_run_rows(campaign, scip, traces, pairs, given)
+        rows_text = (
+            appended_rows(args.rows, rows) if args.rows_append else rows_csv(rows, header=True)
+        )
+    return Scored(campaign, roster, scip, traces, rows_text)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        trace_paths = [parse_trace_arg(item)[1] for item in args.trace]
-        check_out(args.out, [*args.tables, *args.scip, *trace_paths])
-        roster = parse_roster(args.roster) if args.roster else ROSTER
-        campaign = load_campaign(args.tables, roster)
-        scip = load_scip(args.scip, roster) if args.scip else None
-        traces = load_traces(args.trace, campaign) if args.trace else None
-        if traces is not None and scip is not None:
-            check_equal_time(campaign, scip)
+        scored = score_inputs(args)
     except (RefusedError, OSError, UnicodeDecodeError, csv.Error) as err:
         print(f"refused: {err}", file=sys.stderr)
         return EXIT_REFUSED
-    text = render_markdown(
-        campaign, roster, published_roster=not args.roster, scip=scip, traces=traces
-    )
-    # Printed first: an --out that cannot be written must not lose the table.
-    print(text, end="")
-    if args.out is not None:
+    writes: list[tuple[Path, str]] = []
+    if args.reference_from is None:
+        text = render_markdown(
+            scored.campaign,
+            scored.roster,
+            published_roster=not args.roster,
+            scip=scored.scip,
+            traces=scored.traces,
+        )
+        # Printed first: an --out that cannot be written must not lose the table.
+        print(text, end="")
+        writes += [] if args.out is None else [(args.out, text)]
+    else:
+        print(
+            "--reference-from: no Markdown tables, as they would mix two references; "
+            f"rows in {args.rows}",
+            file=sys.stderr,
+        )
+    writes += [] if scored.rows_text is None else [(args.rows, scored.rows_text)]
+    for path, data in writes:
         try:
-            atomic_write(args.out, text)
+            atomic_write(path, data)
         except OSError as err:
-            print(f"cannot write {args.out}: {err}", file=sys.stderr)
+            print(f"cannot write {path}: {err}", file=sys.stderr)
             return EXIT_REFUSED
     return 0
 

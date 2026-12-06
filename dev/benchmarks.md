@@ -415,17 +415,20 @@ search; `--no-time-limit` and `--nlp-polish` need it, and refuse without it.
   `--verify`. It refuses the hook (the default included), `--instance`,
   `--periods`, `--threads`, `--demand-equality` and `--time-limit`;
   `anytime_trace.csv` beside it is reserved the same way.
-- The equal-time rows (`equal-time/primal_integral.csv`) come from scratch
-  runs of the generic search (today `--uc-hook off`) with `--demand-equality
-  --threads 16 --trace`, scored by `score.py`.
+- The equal-time rows (`equal-time/primal_integral.csv`) come from runs of
+  the generic search (today `--uc-hook off`) with `--demand-equality
+  --threads 16 --trace`, written by `score.py --rows`: one call for the rows
+  up to 24 periods, then one per longer row with `--rows-append` (the
+  results page's **Reproduce** block has the commands).
   `equal-time-hook/` holds the same rows with `--uc-hook full` and the flags
-  its `readme_run.json` names, scored by `score.py` against `equal-time/`'s
+  its `readme_run.json` names, written the same way against `equal-time/`'s
   SCIP records. Its reference is the hook campaign's own, which
   `readme_results.py` refuses unless it is at most `equal-time/`'s on every
   row, so `pwl`'s and `exact`'s cells there can differ from `equal-time/`'s.
   Its `without_hook.csv` is `equal-time/`'s cbls runs scored against that
-  same reference, for the results page's UC table and the application
-  page's with-and-without table.
+  same reference (`score.py --reference-from equal-time-hook/primal_integral.csv
+  --rows without_hook.csv`, the same five calls), for the results page's UC
+  table and the application page's with-and-without table.
 
 **Publishing `comparison.csv`.** From a clean checkout with a configured
 Release `build/`, on an idle machine:
@@ -473,8 +476,9 @@ unit has `c <= e*f^2/2`, and `score.py` stars and drops an LB that breaks it.
 to Table 2 per (instance, horizon) as median [min, max] over seeds; `--scip`
 adds each SCIP method; `--trace SEED:CSV` adds the equal-time table: primal
 integral over [0, budget] and final gap against the row's lowest objective
-any method or the source reached, final gaps within 0.01 % tied. `--roster
-NAME:T,T` scores a subset. It refuses an incomplete roster, unverified rows,
+any method or the source reached, final gaps within 0.01 % tied; `--rows`
+writes that table's per-run rows (`--rows-append`, `--reference-from`: #505).
+`--roster NAME:T,T` scores a subset. It refuses an incomplete roster, unverified rows,
 and mixed commits, search configurations, tolerances or demand models.
 
 ## Structured variables
