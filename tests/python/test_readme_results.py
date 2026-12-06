@@ -703,6 +703,49 @@ def test_the_generator_refuses_a_hook_reference_above_the_generic_ones(
     assert "reference above" in capsys.readouterr().err
 
 
+def test_the_hook_effect_gives_the_posted_comparison(results: rr.Results) -> None:
+    """#473's joint table: against one reference, the hook build's median PI is below the
+    generic run's on every row; its final gap below on all but the three all-0.00 rows."""
+    effect = results.uc_hook_effect
+    assert len(effect.rows) == 24
+    assert all(w[0] < wo[0] for _, wo, w in effect.rows)
+    tied = [rr._uc_row_name(r) for r, wo, w in effect.rows if rr._shown(wo[1]) == rr._shown(w[1])]
+    assert tied == ["`ucp13` T=1", "`ucp13` T=3", "`ucp40` T=1"]
+    ucp200_24 = next(x for x in effect.rows if (x[0].instance, x[0].periods) == ("ucp200", 24))
+    assert ucp200_24[1][1] == pytest.approx(6.04, abs=5e-3)
+    assert ucp200_24[2][1] == pytest.approx(0.87, abs=5e-3)
+    body = rr.render_uc_hook_effect(effect)
+    assert "| Lower primal integral | 0 | 24 |" in body
+    assert "| Lower final gap (ties at 0.01 % to neither) | 0 | 21 |" in body
+
+
+def _drop_hook_seed(rows: Rows) -> Rows:
+    return [r for r in rows if (r["instance"], r["periods"], r["seed"]) != ("ucp40", "3", "2")]
+
+
+def _move_reference(rows: Rows) -> Rows:
+    rows[0]["reference"] = "1.0"
+    return rows
+
+
+@pytest.mark.parametrize(
+    ("edit", "refusal"),
+    [(_drop_hook_seed, "seeds other than"), (_move_reference, "reference other than")],
+)
+def test_without_hook_rows_off_the_generic_seeds_or_the_hook_reference_are_refused(
+    results: rr.Results,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    edit: Callable[[Rows], Rows],
+    refusal: str,
+) -> None:
+    directory = _copy(rr.UC_HOOK_DIR, tmp_path)
+    _edit_rows(directory, rr.UC_WITHOUT_HOOK, edit)
+    monkeypatch.setattr(rr, "UC_HOOK_DIR", directory)
+    with pytest.raises(rr.RefusedError, match=refusal):
+        rr.uc_hook_effect(results.uc_chped, results.uc_hook)
+
+
 def test_hook_rows_other_than_the_generic_ones_are_refused(results: rr.Results) -> None:
     hook = replace(results.uc_hook, rows=results.uc_hook.rows[1:])
     with pytest.raises(rr.RefusedError, match="rows differ"):

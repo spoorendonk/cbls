@@ -1,7 +1,8 @@
 {
   "benchmark": "UC-CHPED",
   "rows": {
-    "primal_integral.csv": "80c05a6b5ed5f4027b1212013bfd6c660362701cf9732a3754e3278071624d93"
+    "primal_integral.csv": "80c05a6b5ed5f4027b1212013bfd6c660362701cf9732a3754e3278071624d93",
+    "without_hook.csv": "385f35e5472f1e3f94a71174d4249bbc64fdc55ba11f03c4e39cf8f053196918"
   },
   "run_date": "2026-11-29",
   "engine_commit": "037743a997f3b3ce0e80e2098e13c865c4ae6368",
@@ -18,6 +19,6 @@
     "168": [42]
   },
   "run": "The 24 rows of equal-time/ at the same wall budgets per horizon (T=1: 10 s, 3: 30 s, 6: 60 s, 12: 120 s, 24: 300 s, 48 and 168: 600 s) and 16 threads for every arm. cbls: uc_chped --demand-equality --threads 16 --verify --trace with the UC inner-solver hook and the flags #445 tuned on these rows (#457): --uc-hook full --uc-infeasible --uc-repair --uc-ils 0.05 --uc-ils-stall 300 --uc-ils-local 16 --uc-ls-polish 2 --uc-ls-window 2 --uc-ls-jcap 24 --uc-elite 0.5; seeds 1, 2 and 42 on the 20 short rows, seed 42 on the 4 long rows; each part one exclusive xk lock job on cores 0-15, 2026-11-29. check_solutions.py passed all 64 solutions. pwl and exact: equal-time/'s SCIP records, reused unchanged (same host, budgets and threads), stand-ins included",
-  "scored_with": "benchmarks/uc-chped/score.py's primal_integral, primal_gap and reference_value over this run's tables and traces and equal-time/'s SCIP records, one row per (row, method, seed), with the threads of cbls's search_config and of the SCIP driver records: the 20 short rows in one --roster call, each long row in its own with the cbls table and trace cut to that row. The same scorer reproduces equal-time/primal_integral.csv byte for byte from that run's inputs. The reference is score.py's for this campaign alone, which equals the lowest over this campaign and equal-time/'s on every row, so pwl's and exact's cells here differ from equal-time/'s on the rows where the hook found a lower value",
+  "scored_with": "benchmarks/uc-chped/score.py's primal_integral, primal_gap and reference_value over this run's tables and traces and equal-time/'s SCIP records, one row per (row, method, seed), with the threads of cbls's search_config and of the SCIP driver records: the 20 short rows in one --roster call, each long row in its own with the cbls table and trace cut to that row. The same scorer reproduces equal-time/primal_integral.csv byte for byte from that run's inputs. The reference is score.py's for this campaign alone, which equals the lowest over this campaign and equal-time/'s on every row, so pwl's and exact's cells here differ from equal-time/'s on the rows where the hook found a lower value. without_hook.csv: equal-time/'s cbls runs (engine 2eb27278, its seeds) scored by the same functions from that run's tables and traces, but against primal_integral.csv's reference on each row (asserted at most that run's own), cbls rows only; their medians reproduce the '#442 cbls' columns of the run report's joint table",
   "record": "https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734"
 }

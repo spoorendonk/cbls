@@ -4,7 +4,8 @@ The README's `## Results` table and the bullets below it (setup, metrics, claim)
 sit between `<!-- results:begin -->` and `<!-- results:end -->`; `docs/results.md`
 has one block per benchmark (`mipfeas`, `minlplib`, `uc-chped`) plus UC-CHPED
 with its hook (`uc-chped-hook`), and `docs/uc-chped.md` two per-row tables
-(`uc-chped-rows`, `uc-chped-hook-rows`), each between
+(`uc-chped-rows`, `uc-chped-hook-rows`) and cbls without against with the hook
+(`uc-chped-hook-effect`), each between
 `<!-- NAME:begin -->` and `<!-- NAME:end -->`. The blocks are generator-owned:
 every number in them is derived here from the rows committed beside each
 benchmark, through that benchmark's own scorer:
@@ -37,7 +38,7 @@ Usage, from any directory:
         README.md docs/results.md docs/uc-chped.md
 
 A file with any `docs/results.md` marker holds that page's four blocks, one
-with any application-page marker that page's two tables (a file with both
+with any application-page marker that page's three blocks (a file with both
 is refused), any other file the README's one. With neither flag every block is printed. `--check`
 exits 1 naming each stale block; any refusal exits 2. `--write` writes a
 temporary file and renames it.
@@ -129,8 +130,9 @@ def markers(block: str) -> tuple[str, str]:
 BLOCK = "results"
 BEGIN, END = markers(BLOCK)
 PAGE_BLOCKS = ("mipfeas", "minlplib", "uc-chped", "uc-chped-hook")
-#: The application page's blocks: UC-CHPED row by row, without and with the hook.
-UC_PAGE_BLOCKS = ("uc-chped-rows", "uc-chped-hook-rows")
+#: The application page's blocks: UC-CHPED row by row, without and with the hook, and
+#: cbls without against with it.
+UC_PAGE_BLOCKS = ("uc-chped-rows", "uc-chped-hook-rows", "uc-chped-hook-effect")
 
 EXIT_STALE = 1
 EXIT_REFUSED = 2
@@ -812,6 +814,8 @@ class Results:
     uc_chped: UcChped
     #: The same rows with the UC hook: the pages' second UC table, never the README's.
     uc_hook: UcChped
+    #: cbls without and with the hook against one reference: the application page's.
+    uc_hook_effect: UcHookEffect
 
 
 def check_hook_reference(generic: UcChped, hook: UcChped) -> None:
@@ -834,10 +838,64 @@ def check_hook_reference(generic: UcChped, hook: UcChped) -> None:
         )
 
 
+#: The generic cbls runs scored against the hook rows' reference, beside the hook rows.
+UC_WITHOUT_HOOK = "without_hook.csv"
+
+
+@dataclass(frozen=True)
+class UcHookEffect:
+    """Per row, cbls's median primal integral and final gap without and with the hook,
+    both against the hook rows' reference."""
+
+    #: (row, without, with): each a (median PI, median final gap %) pair.
+    rows: list[tuple[UcRow, tuple[float, float], tuple[float, float]]]
+
+
+def uc_hook_effect(generic: UcChped, hook: UcChped) -> UcHookEffect:
+    """`without_hook.csv`: the generic run's cbls rows (its commit, its seeds) re-scored
+    against each hook row's reference; refused otherwise, or with a row lacking a gap."""
+    path = UC_HOOK_DIR / UC_WITHOUT_HOOK
+    load_run_record(UC_HOOK_DIR, [UC_WITHOUT_HOOK])
+    with path.open(newline="") as fh:
+        raw = list(csv.DictReader(fh))
+    if {r["method"] for r in raw} != {"cbls"} or len({r["solver"] for r in raw}) != 1:
+        raise RefusedError(f"{path}: not one cbls run's rows")
+    _same_commit(raw[0]["solver"].removeprefix("cbls "), generic.record, str(path))
+    expected_seeds = _cbls_seeds(generic.record, UC_CHPED_DIR / RUN_RECORD)
+    grouped: dict[tuple[str, int], list[dict[str, str]]] = {}
+    for r in raw:
+        grouped.setdefault((r["instance"], int(r["periods"])), []).append(r)
+    by_row = {(r.instance, r.periods): r for r in hook.rows}
+    if set(grouped) != set(by_row):
+        raise RefusedError(f"{path}: rows differ from {UC_HOOK_DIR / 'primal_integral.csv'}'s")
+    rows = []
+    for pair, cells in grouped.items():
+        row = by_row[pair]
+        where = f"{path}: {pair[0]} T={pair[1]}"
+        if sorted(c["seed"] for c in cells) != expected_seeds.get(pair[1]):
+            raise RefusedError(f"{where}: seeds other than the generic run record's")
+        if {float(c["reference"]) for c in cells} != {row.reference}:
+            raise RefusedError(f"{where}: reference other than the hook row's {row.reference!r}")
+        if {float(c["budget_s"]) for c in cells} != {row.budget_seconds}:
+            raise RefusedError(f"{where}: budget other than the hook row's")
+        gaps = [float(c["final_gap_pct"]) for c in cells if c["final_gap_pct"]]
+        with_gap = row.final_gap["cbls"]
+        if not gaps or with_gap is None:
+            raise RefusedError(f"{where}: a cbls run without an incumbent")
+        without = (
+            statistics.median(float(c["primal_integral"]) for c in cells),
+            statistics.median(gaps),
+        )
+        rows.append((row, without, (row.primal_integral["cbls"], with_gap)))
+    return UcHookEffect(rows=sorted(rows, key=lambda r: _uc_order(r[0])))
+
+
 def load_results() -> Results:
     generic, hook = uc_chped_summary(), uc_chped_summary(UC_HOOK_DIR)
     check_hook_reference(generic, hook)
-    return Results(mipfeas_summary(), minlplib_summary(), generic, hook)
+    return Results(
+        mipfeas_summary(), minlplib_summary(), generic, hook, uc_hook_effect(generic, hook)
+    )
 
 
 #: How the block names each UC-CHPED arm.
@@ -1343,6 +1401,34 @@ def render_uc_rows(uc: UcChped, arm: UcArm = UC_GENERIC) -> str:
     return "\n".join(lines)
 
 
+def render_uc_hook_effect(effect: UcHookEffect) -> str:
+    """The application page's with-and-without table: rows where each has the lower median
+    primal integral (raw, as `lowest_integral`) and final gap (at 0.01 %, ties to neither),
+    and each one's median over the rows."""
+    n = len(effect.rows)
+
+    def lower(i: int, index: int, shown: Callable[[float], float]) -> int:
+        """Rows where side `i` (0 without, 1 with) is strictly below the other."""
+        return sum(shown(sides[i][index]) < shown(sides[1 - i][index]) for _, *sides in effect.rows)
+
+    def median(i: int, index: int) -> float:
+        return statistics.median(sides[i][index] for _, *sides in effect.rows)
+
+    gap = _shown
+    lines = [
+        f"| cbls against the hook table's reference ({n} rows) | without the hook | with it |",
+        "|---|---:|---:|",
+        f"| Lower primal integral | {lower(0, 0, float)} | {lower(1, 0, float)} |",
+        "| Lower final gap (ties at 0.01 % to neither) |"
+        f" {lower(0, 1, gap)} | {lower(1, 1, gap)} |",
+        f"| Median primal integral over the rows | {median(0, 0):.{UC_INTEGRAL_DIGITS}f}"
+        f" | {median(1, 0):.{UC_INTEGRAL_DIGITS}f} |",
+        f"| Median final gap % over the rows | {median(0, 1):.{UC_GAP_DIGITS}f}"
+        f" | {median(1, 1):.{UC_GAP_DIGITS}f} |",
+    ]
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------
 # The files: the README's block and the pages'.
 # --------------------------------------------------------------------------
@@ -1358,6 +1444,7 @@ def render_blocks(r: Results) -> dict[str, str]:
         "uc-chped-hook": render_uc_chped(r.uc_hook, UC_HOOK),
         "uc-chped-rows": render_uc_rows(r.uc_chped),
         "uc-chped-hook-rows": render_uc_rows(r.uc_hook, UC_HOOK),
+        "uc-chped-hook-effect": render_uc_hook_effect(r.uc_hook_effect),
     }
 
 
