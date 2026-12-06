@@ -4,7 +4,7 @@
 
 - `Set` variables are expressible, not competitive: on weighted OR-Library set covering, the `Set` encoding landed several times above the optimum, where the same model in Bools came close to it (measured on an older engine, `35ec07c`).
 - `List` variables have no published result: CVRP is an example only.
-- UC-CHPED's `ucp100` and `ucp200` are built here from `ucp40`, with no published bounds: their gaps are to the best result any method found.
+- UC-CHPED's `ucp100` and `ucp200` are built here from `ucp40`, with no published bounds: their gaps are to the best result any method in the same table found.
 
 ## The solvers compared
 

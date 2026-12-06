@@ -201,7 +201,7 @@ refuse_review() {
 	# reviewer and no way to record one. A review and two lines of git that
 	# work on any machine with git and nothing else installed.
 	err "Push blocked. Have this commit reviewed, then record it and push it with its receipt:"
-	err "      1. have one fresh agent review the commits directly (not through a review skill)"
+	err "      1. have the commits reviewed (an agent reviews them itself, not through a review skill)"
 	err "      2. git update-ref \"$RECEIPTS/\$(git rev-parse HEAD)\" HEAD"
 	err "      3. git push --atomic $remote_name HEAD \"$RECEIPTS/\$(git rev-parse HEAD)\""
 	err "The receipt names the commit reviewed, so committing again needs a new review."

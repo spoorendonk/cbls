@@ -55,7 +55,7 @@ Each part of the contract shows up in that sequence:
 ## Running it, and checking what it writes
 
 The hook is off unless `--uc-hook ed|full` is passed. `ed` only re-dispatches;
-`full` adds the commitment search. The published protocol never runs it, and
+`full` adds the commitment search. `comparison.csv`'s protocol never runs it, and
 the runner refuses `--uc-hook` when `--out` is the published table. Every knob
 is recorded in the row's `search_config`.
 
