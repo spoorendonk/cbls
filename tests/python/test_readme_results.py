@@ -73,6 +73,28 @@ def test_the_uc_chped_rows_give_the_posted_equal_time_counts() -> None:
     assert uc.record.run_date == "2026-11-28"
 
 
+def test_the_uc_hook_rows_give_the_posted_counts() -> None:
+    """#473's read-out (comment 7257162734): the hook build lowest on every row; pwl best
+    or tied on 18, the hook alone on 6, exact never alone."""
+    uc = rr.uc_chped_summary(rr.UC_HOOK_DIR)
+    assert len(uc.rows) == 24
+    assert [uc.lowest_integral(m) for m in rr.UC_METHODS] == [24, 0, 0]
+    assert [uc.best_final_gap(m) for m in rr.UC_METHODS] == [9, 18, 3]
+    assert [uc.alone_final_gap(m) for m in rr.UC_METHODS] == [6, 15, 0]
+    assert sorted(rr._uc_row_name(r) for r in uc.self_referenced()) == [
+        "`ucp100-168p`",
+        "`ucp13` T=12",
+        "`ucp13` T=24",
+        "`ucp13` T=6",
+        "`ucp200-168p`",
+        "`ucp200-48p`",
+    ]
+    ucp13_24 = next(r for r in uc.rows if (r.instance, r.periods) == ("ucp13", 24))
+    assert ucp13_24.reference == pytest.approx(465473.00, abs=5e-3)
+    assert (uc.cbls_threads, uc.scip_threads, uc.scip_version) == (16, 16, "11.0.0 preview")
+    assert (uc.record.run_date, uc.record.engine_commit[:8]) == ("2026-11-29", "037743a9")
+
+
 def test_the_readme_block_is_the_generators_rendering() -> None:
     """A stale or hand-edited README block fails here; regenerate it, never edit it."""
     assert rr.main(["--check", str(rr.README)]) == 0
@@ -184,6 +206,7 @@ def test_each_page_setup_names_its_runs_hardware(results: rr.Results) -> None:
         rr.render_mipfeas(results.mipfeas),
         rr.render_minlplib(results.minlplib),
         rr.render_uc_chped(results.uc_chped),
+        rr.render_uc_chped(results.uc_hook, rr.UC_HOOK),
     ):
         setup = " ".join(body.split("\n\n")[0].split())
         assert ON_3950X in setup, setup
@@ -249,17 +272,22 @@ def test_results_md_blocks_are_the_generators_rendering() -> None:
     assert rr.main(["--check", str(rr.README), str(rr.RESULTS_PAGE), str(rr.UC_PAGE)]) == 0
 
 
-def test_the_application_page_lists_every_uc_row_once(results: rr.Results) -> None:
+@pytest.mark.parametrize(
+    ("block", "arm"), [("uc-chped-rows", "uc_chped"), ("uc-chped-hook-rows", "uc_hook")]
+)
+def test_the_application_page_lists_every_uc_row_once(
+    results: rr.Results, block: str, arm: str
+) -> None:
+    uc: rr.UcChped = getattr(results, arm)
     text = rr.UC_PAGE.read_text()
-    begin, end = rr.markers("uc-chped-rows")
+    begin, end = rr.markers(block)
     body = text[text.index(begin) + len(begin) : text.index(end)].strip().splitlines()
     rows = [line for line in body[2:] if line.startswith("| ")]
-    assert len(rows) == len(results.uc_chped.rows) == 24
+    assert len(rows) == len(uc.rows) == 24
     names = [row.split(" | ")[0].removeprefix("| ") for row in rows]
-    assert sorted(names) == sorted(rr._uc_row_name(r) for r in results.uc_chped.rows)
+    assert sorted(names) == sorted(rr._uc_row_name(r) for r in uc.rows)
     # Bold follows the results page's counts: a strictly lowest primal integral, and a
     # final gap tied for lowest at 0.01 %.
-    uc = results.uc_chped
     for i, method in enumerate(rr.UC_METHODS):
         cells = [row.split(" | ") for row in rows]
         assert sum(c[2 + i].startswith("**") for c in cells) == uc.lowest_integral(method)
@@ -636,6 +664,33 @@ def test_uc_chped_rows_short_of_the_roster_or_its_seeds_are_refused(
         rr.uc_chped_summary(directory)
 
 
+def test_uc_cells_against_two_references_are_refused(tmp_path: Path) -> None:
+    def two_references(rows: Rows) -> Rows:
+        next(r for r in rows if r["method"] == "pwl")["reference"] = "1.0"
+        return rows
+
+    directory = _copy(rr.UC_CHPED_DIR, tmp_path)
+    _edit_rows(directory, "primal_integral.csv", two_references)
+    with pytest.raises(rr.RefusedError, match="against references"):
+        rr.uc_chped_summary(directory)
+
+
+def test_a_hook_reference_above_the_generic_ones_is_refused(results: rr.Results) -> None:
+    """The pages say the hook table's reference is the lowest over both cbls runs (#501)."""
+    rr.check_hook_reference(results.uc_chped, results.uc_hook)
+    first = results.uc_hook.rows[0]
+    raised = replace(first, reference=first.reference * 1.01)
+    hook = replace(results.uc_hook, rows=[raised, *results.uc_hook.rows[1:]])
+    with pytest.raises(rr.RefusedError, match=f"reference above .* on {first.instance}"):
+        rr.check_hook_reference(results.uc_chped, hook)
+
+
+def test_hook_rows_other_than_the_generic_ones_are_refused(results: rr.Results) -> None:
+    hook = replace(results.uc_hook, rows=results.uc_hook.rows[1:])
+    with pytest.raises(rr.RefusedError, match="rows differ"):
+        rr.check_hook_reference(results.uc_chped, hook)
+
+
 def test_uc_chped_stand_in_rows_record_no_threads() -> None:
     """A stand-in (row, method) has no driver record, so no thread count to state (#485)."""
     with (rr.UC_CHPED_DIR / "primal_integral.csv").open(newline="") as fh:
@@ -813,6 +868,7 @@ def _row(cbls: float, pwl: float, cbls_gap: float, pwl_gap: float) -> rr.UcRow:
         instance="x",
         periods=1,
         budget_seconds=10.0,
+        reference=1.0,
         primal_integral={"cbls": cbls, "pwl": pwl, "exact": 1.0},
         final_gap={"cbls": cbls_gap, "pwl": pwl_gap, "exact": None},
         lowest_cbls_gap=cbls_gap,

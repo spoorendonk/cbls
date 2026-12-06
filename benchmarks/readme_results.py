@@ -108,6 +108,8 @@ REPO_ROOT = BENCHMARKS.parent
 MIPFEAS_DIR = BENCHMARKS / "instances" / "mipfeas"
 MINLPLIB_DIR = BENCHMARKS / "instances" / "minlplib" / "nontrivial"
 UC_CHPED_DIR = BENCHMARKS / "instances" / "uc-chped" / "equal-time"
+#: The same rows with cbls's UC inner-solver hook, against the same SCIP runs (#473).
+UC_HOOK_DIR = BENCHMARKS / "instances" / "uc-chped" / "equal-time-hook"
 RUN_RECORD = "readme_run.json"
 README = REPO_ROOT / "README.md"
 RESULTS_PAGE = REPO_ROOT / "docs" / "results.md"
@@ -123,9 +125,9 @@ def markers(block: str) -> tuple[str, str]:
 #: The README's one block, and `docs/results.md`'s, in page order.
 BLOCK = "results"
 BEGIN, END = markers(BLOCK)
-PAGE_BLOCKS = ("mipfeas", "minlplib", "uc-chped")
+PAGE_BLOCKS = ("mipfeas", "minlplib", "uc-chped", "uc-chped-hook")
 #: The application page's block: UC-CHPED row by row.
-UC_PAGE_BLOCKS = ("uc-chped-rows",)
+UC_PAGE_BLOCKS = ("uc-chped-rows", "uc-chped-hook-rows")
 
 EXIT_STALE = 1
 EXIT_REFUSED = 2
@@ -578,6 +580,8 @@ class UcRow:
     instance: str
     periods: int
     budget_seconds: float
+    #: The objective every gap on the row is measured against (`score.py`'s reference).
+    reference: float
     #: cbls: the median over its seeds; pwl and exact: their one run.
     primal_integral: dict[str, float]
     #: The same, of the final primal gap in percent; None with no incumbent.
@@ -714,6 +718,9 @@ def _uc_row(
     budgets = {float(c["budget_s"]) for c in cells}
     if len(budgets) != 1:
         raise RefusedError(f"{where} at budgets {sorted(budgets)}")
+    references = {float(c["reference"]) for c in cells}
+    if len(references) != 1:
+        raise RefusedError(f"{where} against references {sorted(references)}")
 
     def gaps(group: list[dict[str, str]]) -> list[float]:
         return [float(c["final_gap_pct"]) for c in group if c["final_gap_pct"]]
@@ -726,6 +733,7 @@ def _uc_row(
         instance=instance,
         periods=periods,
         budget_seconds=float(budgets.pop()),
+        reference=references.pop(),
         primal_integral={
             m: statistics.median(float(c["primal_integral"]) for c in by_method[m])
             for m in UC_METHODS
@@ -799,10 +807,33 @@ class Results:
     mipfeas: Mipfeas
     minlplib: Minlplib
     uc_chped: UcChped
+    #: The same rows with the UC hook: the pages' second UC table, never the README's.
+    uc_hook: UcChped
+
+
+def check_hook_reference(generic: UcChped, hook: UcChped) -> None:
+    """Refuse unless the hook rows cover the generic ones and each row's reference is at most
+    the generic run's: the results page says the hook table's reference is the lowest over both
+    cbls runs and SCIP's, and the hook campaign's own reference is that only when it is."""
+    by_row = {(r.instance, r.periods): r for r in hook.rows}
+    if set(by_row) != {(r.instance, r.periods) for r in generic.rows}:
+        raise RefusedError(f"{UC_HOOK_DIR}: rows differ from {UC_CHPED_DIR}'s")
+    above = [
+        f"{r.instance} T={r.periods}"
+        for r in generic.rows
+        if by_row[(r.instance, r.periods)].reference > r.reference
+    ]
+    if above:
+        raise RefusedError(
+            f"{UC_HOOK_DIR}: reference above {UC_CHPED_DIR}'s on {names_list(above)}; "
+            "score both campaigns against the lower one"
+        )
 
 
 def load_results() -> Results:
-    return Results(mipfeas_summary(), minlplib_summary(), uc_chped_summary())
+    generic, hook = uc_chped_summary(), uc_chped_summary(UC_HOOK_DIR)
+    check_hook_reference(generic, hook)
+    return Results(mipfeas_summary(), minlplib_summary(), generic, hook)
 
 
 #: How the block names each UC-CHPED arm.
@@ -1158,9 +1189,26 @@ def render_minlplib(ml: Minlplib, directory: Path = MINLPLIB_DIR) -> str:
     )
 
 
-def _uc_seeds(uc: UcChped) -> str:
+@dataclass(frozen=True)
+class UcArm:
+    """How a UC page names the cbls arm of one set of rows."""
+
+    #: In the counts table and the seeds sentence.
+    name: str
+    #: The per-row table's column label.
+    column: str
+    #: Whose result a self-referenced row's reference is.
+    owner: str
+    directory: Path
+
+
+UC_GENERIC = UcArm("cbls", "cbls", "cbls's", UC_CHPED_DIR)
+UC_HOOK = UcArm("cbls with the UC hook", "hook", "the hook build's", UC_HOOK_DIR)
+
+
+def _uc_seeds(uc: UcChped, arm: UcArm) -> str:
     """cbls's seeds per horizon, the set on most rows first: 'the median of seeds 1, 2 and 42'."""
-    seeds = _cbls_seeds(uc.record, UC_CHPED_DIR / RUN_RECORD)
+    seeds = _cbls_seeds(uc.record, arm.directory / RUN_RECORD)
     rows = Counter(r.periods for r in uc.rows)
     groups: dict[tuple[int, ...], list[int]] = {}
     for periods, values in sorted(seeds.items()):
@@ -1172,7 +1220,7 @@ def _uc_seeds(uc: UcChped) -> str:
             f"seed {values[0]} alone" if len(values) == 1 else f"the median of seeds {_and(values)}"
         )
 
-    head = f"cbls is {words(ranked[0][0])}"
+    head = f"{arm.name} is {words(ranked[0][0])}"
     rest = [
         f"{words(values)} on the {sum(rows[t] for t in horizons)} rows of {_and(horizons)} periods"
         for values, horizons in ranked[1:]
@@ -1188,8 +1236,9 @@ def _uc_row_name(r: UcRow) -> str:
     )
 
 
-def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
+def render_uc_chped(uc: UcChped, arm: UcArm = UC_GENERIC) -> str:
     """Setup, each arm's lowest-integral and best-final-gap counts, the self-referenced rows."""
+    directory = arm.directory
     budgets = sorted({row.budget_seconds for row in uc.rows})
     span = f"{budgets[0]:g}" if budgets[0] == budgets[-1] else f"{budgets[0]:g}-{budgets[-1]:g}"
     threads = (
@@ -1201,7 +1250,7 @@ def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
         f"Run {uc.record.run_date} {_on(uc.record.hardware)}: the {len(uc.rows)} rows of "
         "[the application page](uc-chped.md), demand as the source's equality, "
         f"an equal wall budget per horizon ({span} s), "
-        f"{threads}. {_uc_seeds(uc)}; Pedroso et al.'s method (`pwl`) and SCIP's MINLP "
+        f"{threads}. {_uc_seeds(uc, arm)}; Pedroso et al.'s method (`pwl`) and SCIP's MINLP "
         f"(`exact`) run once each on SCIP {uc.scip_version}. Final gaps within 0.01 % tie. "
         f"Rows: {_rows_link(directory, 'primal_integral.csv')}."
     )
@@ -1215,7 +1264,7 @@ def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
         column(f"Best or tied final gap {of}", uc.best_final_gap),
         column(f"Best final gap alone {of}", uc.alone_final_gap),
     ]
-    names = [f"{UC_NAMES[m]} (`{m}`)" if m != "cbls" else m for m in UC_METHODS]
+    names = [f"{UC_NAMES[m]} (`{m}`)" if m != "cbls" else arm.name for m in UC_METHODS]
     lines = [_paragraph(setup), "", *_table("Method", names, columns)]
     own = uc.self_referenced()
     if own:
@@ -1223,7 +1272,7 @@ def render_uc_chped(uc: UcChped, directory: Path = UC_CHPED_DIR) -> str:
         lines += [
             "",
             _bullet(
-                f"On {rows} the reference is cbls's own best final result, "
+                f"On {rows} the reference is {arm.owner} own best final result, "
                 "so its best gap there is 0 by construction."
             ),
         ]
@@ -1264,9 +1313,10 @@ def _uc_order(r: UcRow) -> tuple[int, int]:
     return (int(units[1]), r.periods)
 
 
-def render_uc_rows(uc: UcChped) -> str:
+def render_uc_rows(uc: UcChped, arm: UcArm = UC_GENERIC) -> str:
     """The application page's table: per row, each method's primal integral and final gap."""
-    heads = [f"PI {m}" for m in UC_METHODS] + [f"Gap % {m}" for m in UC_METHODS]
+    labels = [arm.column if m == "cbls" else m for m in UC_METHODS]
+    heads = [f"PI {m}" for m in labels] + [f"Gap % {m}" for m in labels]
     lines = [
         "| " + " | ".join(["Row", "Budget (s)", *heads]) + " |",
         "|---|" + "---:|" * (len(heads) + 1),
@@ -1282,7 +1332,7 @@ def render_uc_rows(uc: UcChped) -> str:
         lines += [
             "",
             _paragraph(
-                f"On {rows} the reference is cbls's own best final result, "
+                f"On {rows} the reference is {arm.owner} own best final result, "
                 "so its best seed's gap there is 0 by construction."
             ),
         ]
@@ -1301,7 +1351,9 @@ def render_blocks(r: Results) -> dict[str, str]:
         "mipfeas": render_mipfeas(r.mipfeas),
         "minlplib": render_minlplib(r.minlplib),
         "uc-chped": render_uc_chped(r.uc_chped),
+        "uc-chped-hook": render_uc_chped(r.uc_hook, UC_HOOK),
         "uc-chped-rows": render_uc_rows(r.uc_chped),
+        "uc-chped-hook-rows": render_uc_rows(r.uc_hook, UC_HOOK),
     }
 
 

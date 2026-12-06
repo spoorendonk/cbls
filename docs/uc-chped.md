@@ -167,7 +167,8 @@ than the best it has seen, or any feasible one before it has seen one.
 Otherwise it restores the point.
 
 `--uc-hook ed` runs the dispatch only; `--uc-hook full` adds the commitment
-search. The hook is off by default, and the results below are without it.
+search. The hook is opt-in, off by default: the first table below runs
+without it, and [a separate table](#with-the-uc-hook) runs with it.
 
 ## Results
 
@@ -215,6 +216,54 @@ each. In bold: the strictly lowest PI, and every gap tied for lowest at 0.01 %;
 On `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the reference is cbls's own
 best final result, so its best seed's gap there is 0 by construction.
 <!-- uc-chped-rows:end -->
+
+### With the UC hook
+
+The same rows and SCIP runs, with cbls running the hook above (`--uc-hook full`
+and the flags in the
+[run record](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/readme_run.json)).
+Each row's reference is the lowest over both cbls runs and SCIP's, so where the
+hook found a lower value, `pwl`'s and `exact`'s cells differ from the table
+above. The counts are on the [results page](results.md#with-the-uc-hook).
+
+- **Not held out:** the hook's flags were tuned on these same 24 rows and
+  budgets.
+- The rows of 48 and 168 periods have one cbls seed (42); the other 20 have
+  three.
+- The hook is code for this problem class, not part of the generic search.
+
+<!-- uc-chped-hook-rows:begin -->
+| Row | Budget (s) | PI hook | PI pwl | PI exact | Gap % hook | Gap % pwl | Gap % exact |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `ucp13` T=1 | 10 | **0.0002** | 0.0184 | 0.0315 | **0.00** | **0.00** | **0.00** |
+| `ucp13` T=3 | 30 | **0.0000** | 0.0131 | 0.0173 | **0.00** | **0.00** | **0.00** |
+| `ucp13` T=6 | 60 | **0.0000** | 0.0096 | 0.0171 | **0.00** | 0.03 | 0.17 |
+| `ucp13` T=12 | 120 | **0.0001** | 0.0089 | 0.1300 | **0.01** | 0.06 | 0.44 |
+| `ucp13` T=24 | 300 | **0.0000** | 0.0133 | 0.5280 | **0.00** | 0.10 | 0.67 |
+| `ucp40` T=1 | 10 | **0.0002** | 0.0313 | 0.0523 | **0.00** | **0.00** | **0.00** |
+| `ucp40` T=3 | 30 | **0.0018** | 0.0210 | 0.0677 | 0.15 | **0.00** | 0.08 |
+| `ucp40` T=6 | 60 | **0.0048** | 0.0248 | 0.1503 | 0.46 | **0.05** | 0.36 |
+| `ucp40` T=12 | 120 | **0.0030** | 0.0181 | 0.3688 | 0.28 | **0.00** | 10.04 |
+| `ucp40` T=24 | 300 | **0.0042** | 0.0364 | 0.4129 | 0.38 | **0.00** | 8.12 |
+| `ucp100` T=1 | 10 | **0.0021** | 0.0484 | 0.2510 | 0.09 | **0.00** | 0.10 |
+| `ucp100` T=3 | 30 | **0.0030** | 0.0389 | 0.3770 | 0.19 | **0.00** | 0.45 |
+| `ucp100` T=6 | 60 | **0.0052** | 0.0677 | 0.6931 | 0.42 | **0.00** | 0.61 |
+| `ucp100` T=12 | 120 | **0.0065** | 0.2276 | 0.9962 | 0.55 | **0.00** | 0.89 |
+| `ucp100` T=24 | 300 | **0.0082** | 0.4058 | 0.6230 | 0.75 | **0.00** | 0.88 |
+| `ucp100-48p` | 600 | **0.0086** | 1.9715 | 0.4995 | 0.75 | **0.00** | 12.37 |
+| `ucp100-168p` | 600 | **0.0023** | 0.5931 | 2.0000 | **0.00** | 8.62 | - |
+| `ucp200` T=1 | 10 | **0.0090** | 0.1606 | 0.1580 | 0.35 | **0.00** | 0.41 |
+| `ucp200` T=3 | 30 | **0.0110** | 0.1366 | 0.5173 | 0.51 | **0.00** | 1.75 |
+| `ucp200` T=6 | 60 | **0.0083** | 0.2307 | 0.9627 | 0.66 | **0.00** | 17.49 |
+| `ucp200` T=12 | 120 | **0.0096** | 0.7539 | 0.6402 | 0.76 | **0.00** | 0.74 |
+| `ucp200` T=24 | 300 | **0.0102** | 0.8342 | 1.0674 | 0.87 | **0.00** | 0.77 |
+| `ucp200-48p` | 600 | **0.0015** | 2.0000 | 2.0000 | **0.00** | - | - |
+| `ucp200-168p` | 600 | **0.0068** | 2.0000 | 2.0000 | **0.00** | - | - |
+
+On `ucp13` T=6, `ucp13` T=12, `ucp13` T=24, `ucp100-168p`, `ucp200-48p` and
+`ucp200-168p` the reference is the hook build's own best final result, so its
+best seed's gap there is 0 by construction.
+<!-- uc-chped-hook-rows:end -->
 
 ## How to run it
 
