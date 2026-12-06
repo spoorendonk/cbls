@@ -50,19 +50,22 @@ Each part of the contract shows up in that sequence:
   `best_seen_` stays at least the worker's incumbent, so after a restart it is
   only a stricter bar.
 - **Reproducibility:** the hook's throttle and ILS read the wall clock, so the
-  runner refuses `--uc-hook` under `--no-time-limit`.
+  runner refuses the hook under `--no-time-limit`; that arm needs
+  `--uc-hook off`.
 
 ## Running it, and checking what it writes
 
-The hook is off unless `--uc-hook ed|full` is passed. `ed` only re-dispatches;
-`full` adds the commitment search. `comparison.csv`'s protocol never runs it, and
-the runner refuses `--uc-hook` when `--out` is the published table. Every knob
-is recorded in the row's `search_config`.
+The runner builds the hook by default (#504): `--uc-hook full`, with the knobs
+`equal-time-hook/readme_run.json` records as defaults, each overridable by its
+`--uc-*` flag (`--no-uc-infeasible`, `--no-uc-repair` for the two switches).
+`ed` only re-dispatches; `off` is the generic search. `comparison.csv`'s
+protocol is `off`, and the runner refuses the hook, the default included, when
+`--out` is the published table. Every knob is recorded in the row's
+`search_config`.
 
 ```bash
 build/cbls_uc_chped benchmarks/instances/uc-chped --instance ucp13 --periods 3 \
-  --demand-equality --verify --out /tmp/o.csv --solution-out /tmp/s.jsonl \
-  --uc-hook full --uc-infeasible --uc-repair --uc-ils 0.05
+  --demand-equality --verify --out /tmp/o.csv --solution-out /tmp/s.jsonl
 .venv/bin/python benchmarks/uc-chped/check_solutions.py \
   benchmarks/instances/uc-chped /tmp/s.jsonl
 ```

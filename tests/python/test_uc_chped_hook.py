@@ -44,6 +44,19 @@ CANDIDATE = [
 ]
 
 
+# The cbls rows' search_config of the equal-time-hook campaign (its run record,
+# https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734; the
+# scored primal_integral.csv carries no search_config). That run also passed
+# --threads 16 and --demand-equality; the default run states the rest (#504).
+HOOK_CAMPAIGN_CONFIG = (
+    "float_hook=on;lns=on;lns_interval=3;compound_moves=off;novelty_prob=0.5;"
+    "unproductive_iters=300;perturbation_period=100;max_iterations=0;time_limit=on;"
+    "threads=16;demand=eq;uc_hook=full;uc_infeasible=on;uc_share=0.9;uc_repair=on;"
+    "uc_polish=4;uc_memo_cap=200000;uc_ils=0.05;uc_ils_stall=300;uc_ils_kick=3;"
+    "uc_ils_local=16;uc_ls_polish=2;uc_ls_window=2;uc_ls_jcap=24;uc_elite=0.5"
+)
+
+
 def _run(
     tmp_path: Path, *args: str, inst_dir: Path = INSTANCES
 ) -> subprocess.CompletedProcess[str]:
@@ -74,14 +87,16 @@ def _measured(tmp_path: Path) -> list[dict[str, str]]:
 @pytest.mark.parametrize(
     "arm",
     [
-        # Clock-free, so the verdict cannot depend on load.
-        ["--no-time-limit", "--max-iterations", "20000"],
+        # The generic search, clock-free, so the verdict cannot depend on load.
+        ["--uc-hook", "off", "--no-time-limit", "--max-iterations", "20000"],
+        # The hook with its tuned knobs, on by default (#504).
+        ["--time-limit", "1"],
         ["--time-limit", "1", *CANDIDATE],
         # --no-float-hook turns off the generic hook only, not the UC one.
         ["--time-limit", "1", "--no-float-hook", "--uc-hook", "ed", "--uc-repair"],
         ["--time-limit", "1", "--threads", "2", *CANDIDATE],
     ],
-    ids=["default", "candidate", "ed-no-float-hook", "candidate-threads2"],
+    ids=["off", "default", "candidate", "ed-no-float-hook", "candidate-threads2"],
 )
 def test_check_solutions_accepts_every_written_solution(arm: list[str], tmp_path: Path) -> None:
     sols = tmp_path / "s.jsonl"
@@ -99,9 +114,10 @@ def test_check_solutions_accepts_every_written_solution(arm: list[str], tmp_path
     assert checked.returncode == 0, checked.stdout
     assert checked.stdout.startswith("OK"), checked.stdout
 
-    if "--uc-hook" in arm:
+    mode = arm[arm.index("--uc-hook") + 1] if "--uc-hook" in arm else "full"
+    if mode != "off":
         cell = measured[0]["search_config"].split(";")
-        assert f"uc_hook={arm[arm.index('--uc-hook') + 1]}" in cell, cell
+        assert f"uc_hook={mode}" in cell, cell
         assert "uc_repair=on" in cell, cell
         workers = "2" if "--threads" in arm else "1"
         stats = [ln for ln in result.stdout.splitlines() if "uc-hook (" in ln]
@@ -110,6 +126,44 @@ def test_check_solutions_accepts_every_written_solution(arm: list[str], tmp_path
         assert calls > 0, stats[0]
     else:
         assert "uc_hook" not in measured[0]["search_config"]
+        assert "uc-hook (" not in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize("arm", [[], CANDIDATE], ids=["default", "candidate"])
+def test_the_default_run_is_the_hook_campaigns_configuration(
+    arm: list[str], tmp_path: Path
+) -> None:
+    """A run with no --uc-* flag records the configuration the equal-time-hook
+    rows ran (#504), and so does #457's candidate spelled out."""
+    result = _run(tmp_path, "--time-limit", "0.5", *arm)
+    assert result.returncode == 0, result.stderr
+    measured = _measured(tmp_path)
+    assert len(measured) == 1, measured
+    campaign_only = {"threads=16", "demand=eq"}
+    expected = ";".join(i for i in HOOK_CAMPAIGN_CONFIG.split(";") if i not in campaign_only)
+    assert measured[0]["search_config"] == expected
+
+
+def test_the_no_forms_turn_the_default_on_knobs_off(tmp_path: Path) -> None:
+    """--uc-infeasible and --uc-repair are on by default (#504); the --no- forms
+    are the one way to run the hook without them."""
+    result = _run(tmp_path, "--time-limit", "0.5", "--no-uc-infeasible", "--no-uc-repair")
+    assert result.returncode == 0, result.stderr
+    cell = _measured(tmp_path)[0]["search_config"].split(";")
+    assert {"uc_hook=full", "uc_infeasible=off", "uc_repair=off"} <= set(cell), cell
+
+
+def test_uc_hook_off_is_the_generic_search(tmp_path: Path) -> None:
+    """`--uc-hook off` records no UC knob and builds no UC hook: the search the
+    published comparison.csv and equal-time/ rows ran."""
+    result = _run(tmp_path, "--uc-hook", "off", "--no-time-limit", "--max-iterations", "200")
+    assert result.returncode == 0, result.stderr
+    measured = _measured(tmp_path)
+    assert [r["search_config"] for r in measured] == [
+        "float_hook=on;lns=on;lns_interval=3;compound_moves=off;novelty_prob=0.5;"
+        "unproductive_iters=300;perturbation_period=100;max_iterations=200;time_limit=off"
+    ]
+    assert "uc-hook (" not in result.stdout, result.stdout
 
 
 def test_check_solutions_rejects_a_tampered_solution(tmp_path: Path) -> None:
@@ -117,7 +171,7 @@ def test_check_solutions_rejects_a_tampered_solution(tmp_path: Path) -> None:
     sols = tmp_path / "s.jsonl"
     result = _run(
         tmp_path,
-        *["--demand-equality", "--no-time-limit", "--max-iterations", "20000"],
+        *["--uc-hook", "off", "--demand-equality", "--no-time-limit", "--max-iterations", "20000"],
         *["--solution-out", str(sols)],
     )
     assert result.returncode == 0, result.stderr
@@ -143,14 +197,23 @@ def test_check_solutions_fails_on_a_file_with_no_solutions(tmp_path: Path) -> No
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (["--uc-ils", "0.1"], "--uc-ils requires --uc-hook"),
-        (["--uc-repair"], "--uc-repair requires --uc-hook"),
+        (["--uc-hook", "off", "--uc-ils", "0.1"], "--uc-ils requires --uc-hook ed or full"),
+        (["--uc-hook", "off", "--uc-repair"], "--uc-repair requires --uc-hook ed or full"),
+        (
+            ["--uc-hook", "off", "--no-uc-infeasible"],
+            "--no-uc-infeasible requires --uc-hook ed or full",
+        ),
         (["--uc-hook", "ed", "--uc-elite", "0.5"], "--uc-elite requires --uc-hook full"),
-        (["--uc-hook", "dispatch"], "--uc-hook must be ed or full"),
+        (["--uc-hook", "dispatch"], "--uc-hook must be off, ed or full"),
         (
             ["--uc-hook", "full", "--no-time-limit", "--max-iterations", "100"],
-            "cannot run under --no-time-limit",
+            "--uc-hook cannot run under --no-time-limit",
         ),
+        (["--uc-hook", "full", "--nlp-polish"], "--nlp-polish has no effect with --uc-hook"),
+        # The hook is on by default (#504): the refusal names the way off.
+        (["--no-time-limit", "--max-iterations", "100"], "--no-time-limit requires --uc-hook off"),
+        (["--nlp-polish"], "--nlp-polish requires --uc-hook off"),
+        (["--uc-elite", "1.5"], "--uc-elite must be in [0, 1]"),
         (["--uc-hook", "full", "--uc-ils-stall", "0"], "--uc-ils-stall must be in [1,"),
         (["--uc-hook", "full", "--uc-ls-jcap", "-1"], "--uc-ls-jcap must be in [0,"),
         (["--uc-hook", "full", "--uc-ils-local", "4294967296"], "--uc-ils-local must be in"),

@@ -166,9 +166,10 @@ than the point it read; at an infeasible point (if asked to run there), cheaper
 than the best it has seen, or any feasible one before it has seen one.
 Otherwise it restores the point.
 
-`--uc-hook ed` runs the dispatch only; `--uc-hook full` adds the commitment
-search. The hook is opt-in, off by default: the first table below runs
-without it, and [a separate table](#with-the-uc-hook) runs with it.
+The runner uses the hook by default: `--uc-hook full`, with the commitment
+search and the tuned flags of [the table with the hook](#with-the-uc-hook).
+`--uc-hook ed` runs the dispatch only. `--uc-hook off` is cbls's generic
+search, without the hook, which the first table below runs.
 
 ## Results
 
@@ -221,7 +222,8 @@ best final result, so its best seed's gap there is 0 by construction.
 
 The same rows and SCIP runs, with cbls running the hook above (`--uc-hook full`
 and the flags in the
-[run record](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/readme_run.json)).
+[run record](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/readme_run.json),
+now the runner's defaults).
 Each row's reference is the lowest objective of both cbls runs, SCIP's and the
 source, so where the hook found a lower value, `pwl`'s and `exact`'s cells
 differ from the table above. The counts are on the [results page](results.md#uc-chped).
@@ -290,8 +292,9 @@ Build the runner from the repository root, after `cmake -B build`:
 cmake --build build --target cbls_uc_chped
 ```
 
-Solve `ucp13` over 3 periods for 2 s with the source's equality demand, verify
-it, and write the row and the solution to a temporary directory:
+Solve `ucp13` over 3 periods for 2 s with the source's equality demand and the
+UC hook (the default), verify it, and write the row and the solution to a
+temporary directory:
 
 ```bash
 out=$(mktemp -d)
@@ -309,6 +312,7 @@ against Pedroso et al.'s `=` model at 1e-6 (prints `OK` per solution):
 
 - Without `--instance`, `--periods` and `--time-limit`, the runner solves the
   whole roster at its per-horizon budgets (10 s at 1 period up to 600 s at 168).
+- `--uc-hook off` runs the generic search instead, as the first table does.
 - `--threads N` runs the parallel portfolio; `cbls_uc_chped --help` lists every
   flag.
 - The SCIP references, Pedroso et al.'s Algorithm 1 ported to SCIP (`pwl`) and

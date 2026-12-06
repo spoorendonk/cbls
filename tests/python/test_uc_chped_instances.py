@@ -96,7 +96,7 @@ def test_uc_chped_scores_ucp40_against_its_table2_bounds(tmp_path: Path) -> None
             str(UC_CHPED_BINARY),
             str(inst_dir),
             *("--instance", "ucp13", "--instance", "ucp40"),
-            *("--no-time-limit", "--max-iterations", "50", "--out", str(out)),
+            *("--uc-hook", "off", "--no-time-limit", "--max-iterations", "50", "--out", str(out)),
         ],
         capture_output=True,
         text=True,

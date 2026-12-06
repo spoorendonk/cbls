@@ -11,10 +11,11 @@
 #include <cstdint>
 #include <vector>
 
-// Opt-in UC inner solver for the valve-point UC (#445, #461): on each point it
-// is handed, re-dispatch every period and run the commitment search, then write
-// back what beats the point. Off unless constructed; the published protocol
-// never runs it.
+// UC inner solver for the valve-point UC (#445, #461): on each point it is
+// handed, re-dispatch every period and run the commitment search, then write
+// back what beats the point. The runner builds it by default with its tuned
+// knobs (#504); the published comparison.csv protocol (--uc-hook off) never
+// runs it.
 namespace cbls::uc_chped {
 
 struct UCHookConfig {

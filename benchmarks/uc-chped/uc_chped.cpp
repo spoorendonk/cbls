@@ -81,6 +81,22 @@ cbls::bench::SearchFlags published_search_flags() {
     return f;
 }
 
+/// The UC hook's defaults: #457's flags, tuned on the equal-time rows
+/// (equal-time-hook/readme_run.json), on by default since #504. The `--uc-*`
+/// flags override each knob; uc_hook.h keeps its own neutral struct defaults.
+cbls::uc_chped::UCHookConfig tuned_uc_config() {
+    cbls::uc_chped::UCHookConfig u;
+    u.on_infeasible = true;
+    u.repair = true;
+    u.search.ils_stall = 300;
+    u.search.ils_local = 16;
+    u.search.ls_polish_sweeps = 2;
+    u.search.ls_polish_window = 2;
+    u.search.ls_polish_jcap = 24;
+    u.elite_prob = 0.5;
+    return u;
+}
+
 struct Args {
     std::string inst_dir = "benchmarks/instances/uc-chped";
     bool do_verify = false;
@@ -106,13 +122,15 @@ struct Args {
     // Demand as `=` (Pedroso 2014) instead of the published `>=` (#442): a
     // different model, so not the published protocol.
     bool demand_equality = false;
-    // The UC inner solver (uc_hook.h, #445): "" off (the published protocol),
-    // "ed" re-dispatch only, "full" with the commitment search. Its knobs are
-    // the #445 candidate's; ILS, elite and LS-polish read nothing under "ed".
-    std::string uc_hook;
-    cbls::uc_chped::UCHookConfig uc;
-    double uc_ils = 0.0;  // --uc-ils F: ILS slice per call, F x the row's budget
-    // The first --uc-* flag given, to refuse it without --uc-hook (#462).
+    // The UC inner solver (uc_hook.h, #445): "full" with the commitment search,
+    // the default (#504); "ed" re-dispatch only; "off" the generic search, the
+    // published comparison.csv protocol. ILS, elite and LS-polish read nothing
+    // under "ed".
+    std::string uc_hook = "full";
+    bool uc_hook_set = false;  // given explicitly, so a refusal can name `off`
+    cbls::uc_chped::UCHookConfig uc = tuned_uc_config();
+    double uc_ils = 0.05;  // --uc-ils F: ILS slice per call, F x the row's budget
+    // The first --uc-* flag given, to refuse it under --uc-hook off (#462).
     std::string uc_flag_seen;
     std::string uc_full_flag_seen;  // the same for the "full"-only ones
     // One JSON line per measured row with a finite objective, for
@@ -170,13 +188,16 @@ bool match_uc_flag(cbls::bench::ArgCursor& c, const std::string& s, Args& a) {
     bool full_only = true;
     if (c.value_flag("--uc-hook", v)) {
         a.uc_hook = v;
+        a.uc_hook_set = true;
         return true;
     }
-    if (s == "--uc-infeasible") {
-        u.on_infeasible = true;
+    // Both on by default (#504): the --no- forms are the only way to turn
+    // them off; the plain forms restate the default.
+    if (s == "--uc-infeasible" || s == "--no-uc-infeasible") {
+        u.on_infeasible = s == "--uc-infeasible";
         full_only = false;
-    } else if (s == "--uc-repair") {
-        u.repair = true;
+    } else if (s == "--uc-repair" || s == "--no-uc-repair") {
+        u.repair = s == "--uc-repair";
         full_only = false;
     } else if (c.value_flag("--uc-ils", v)) {
         a.uc_ils = parse_double("--uc-ils", v);
@@ -222,17 +243,23 @@ std::string knob(double v) {
 /// The --uc-* guards, then every knob the hook reads appended to
 /// `search_config`, so a row states the hook it ran (#462).
 void check_uc_flags(Args& a) {
-    if (a.uc_hook.empty()) {
+    if (a.uc_hook != "off" && a.uc_hook != "ed" && a.uc_hook != "full") {
+        refuse("--uc-hook must be off, ed or full (got " + a.uc_hook + ")");
+    }
+    if (a.uc_hook == "off") {
         if (!a.uc_flag_seen.empty()) {
-            refuse(a.uc_flag_seen + " requires --uc-hook");
+            refuse(a.uc_flag_seen + " requires --uc-hook ed or full");
         }
         return;
     }
-    if (a.uc_hook != "ed" && a.uc_hook != "full") {
-        refuse("--uc-hook must be ed or full (got " + a.uc_hook + ")");
-    }
+    // On by default (#504): a flag the hook cannot run with refuses, naming
+    // `--uc-hook off`, rather than switching the hook off unasked.
     if (a.search.nlp_polish) {
-        refuse("--nlp-polish has no effect with --uc-hook (the UC hook replaces the float hook)");
+        refuse(a.uc_hook_set
+                   ? "--nlp-polish has no effect with --uc-hook (the UC hook replaces the "
+                     "float hook)"
+                   : "--nlp-polish requires --uc-hook off (the UC hook, on by default, "
+                     "replaces the float hook)");
     }
     if (a.uc_hook == "ed" && !a.uc_full_flag_seen.empty()) {
         refuse(a.uc_full_flag_seen + " requires --uc-hook full");
@@ -240,7 +267,11 @@ void check_uc_flags(Args& a) {
     // The hook's throttle and ILS read the wall clock, which an iteration-
     // budgeted arm must not depend on (#136, #452 Medium 3).
     if (a.search.no_time_limit) {
-        refuse("--uc-hook cannot run under --no-time-limit (its throttle and ILS read the clock)");
+        refuse(a.uc_hook_set
+                   ? "--uc-hook cannot run under --no-time-limit (its throttle and ILS "
+                     "read the clock)"
+                   : "--no-time-limit requires --uc-hook off (the UC hook, on by default, "
+                     "reads the clock in its throttle and ILS)");
     }
     cbls::uc_chped::UCHookConfig& u = a.uc;
     // NaN fails every comparison, so in_unit() refuses it.
@@ -340,8 +371,12 @@ const char* non_published_protocol(const Args& a) {
     if (a.demand_equality) {
         return "--demand-equality";
     }
-    if (!a.uc_hook.empty()) {
-        return "--uc-hook";
+    // The published table is the generic search, so the default hook is
+    // refused too (#504), with the way to the protocol in the message.
+    if (a.uc_hook != "off") {
+        return a.uc_hook_set
+                   ? "--uc-hook (the published protocol is --uc-hook off)"
+                   : "the default --uc-hook full (the published protocol is --uc-hook off)";
     }
     const char* arm =
         cbls::bench::first_non_default_search_flag(a.search, published_search_flags());
@@ -523,9 +558,13 @@ Args parse_args(int argc, char** argv) {
                 " [--feas-tol T] [--instance NAME ...] [--periods N ...] [--threads N]"
                 " [--demand-equality] [--commit SHA] [--out CSV] [--trace CSV]"
                 " [--solution-out JSONL]\n"
-                "       [--uc-hook ed|full] [--uc-infeasible] [--uc-repair]"
+                "       [--uc-hook off|ed|full] [--[no-]uc-infeasible] [--[no-]uc-repair]"
                 " [--uc-ils F] [--uc-ils-stall N] [--uc-ils-local N] [--uc-ls-polish N]"
                 " [--uc-ls-window N] [--uc-ls-jcap N] [--uc-elite P]\n"
+                "       (default: --uc-hook full --uc-infeasible --uc-repair --uc-ils 0.05"
+                " --uc-ils-stall 300 --uc-ils-local 16 --uc-ls-polish 2 --uc-ls-window 2"
+                " --uc-ls-jcap 24 --uc-elite 0.5; --uc-hook off is the published"
+                " comparison.csv protocol)\n"
                 "       %s\n",
                 cbls::bench::search_flags_usage(kSearchFlagFamilies).c_str());
             std::exit(0);
@@ -715,8 +754,8 @@ Machine read_machine() {
 /// thing.
 void write_header_comment(std::ostream& csv, const Args& args) {
     csv << "# UC-CHPED comparison table. GENERATED by benchmarks/uc-chped/uc_chped.cpp\n"
-           "# (`cbls_uc_chped --out <this file> --commit <preflight.py's SHA> --verify`;\n"
-           "# the full command is in dev/benchmarks.md, UC-CHPED).\n"
+           "# (`cbls_uc_chped --uc-hook off --out <this file> --commit <preflight.py's SHA>\n"
+           "# --verify`; the full command is in dev/benchmarks.md, UC-CHPED).\n"
            "# Do not hand-edit the rows; re-run the generator.\n"
            "#\n"
            "# Model fidelity: our CBLS model and the SCIP references (benchmarks/uc-chped/\n"
@@ -882,7 +921,7 @@ cbls::SearchResult solve_instance(const Args& args, const cbls::uc_chped::UCInst
         uc_hooks.push_back(h);
         return h;
     };
-    const bool uc_hook = !args.uc_hook.empty();
+    const bool uc_hook = args.uc_hook != "off";
     if (args.threads == 1) {
         const std::shared_ptr<cbls::uc_chped::UCHook> uc = uc_hook ? make_uc_hook() : nullptr;
         return cbls::solve(ucm.model, time_limit, args.seed,
@@ -1137,7 +1176,7 @@ void run_one(std::ostream& csv, std::ofstream& trace, std::ofstream& solutions, 
                 result.feasible ? "feasible" : "INFEASIBLE",
                 static_cast<long>(ucm.model.num_vars()), static_cast<long>(ucm.model.num_nodes()),
                 static_cast<long>(result.iterations));
-    if (!args.uc_hook.empty()) {
+    if (args.uc_hook != "off") {
         print_uc_hook_stats(uc_hooks);
     }
 

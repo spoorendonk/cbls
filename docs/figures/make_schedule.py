@@ -112,6 +112,10 @@ def solve(inst: dict[str, Any]) -> Schedule:
                 INSTANCE,
                 "--periods",
                 str(PERIODS),
+                # The generic search: the UC hook (on by default, #504) reads
+                # the clock, so it cannot run under an iteration cap.
+                "--uc-hook",
+                "off",
                 "--threads",
                 "1",
                 "--no-time-limit",

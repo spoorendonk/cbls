@@ -41,7 +41,7 @@ cbls, and the tests import the module the build puts in `build/python/cbls`):
 uv sync --extra dev
 cmake -B build -DCBLS_BUILD_PYTHON=ON -DPython_EXECUTABLE="$PWD/.venv/bin/python"
 cmake --build build
-.venv/bin/pytest          # 2020 tests, 365 of them for the bindings
+.venv/bin/pytest          # 2033 tests, 365 of them for the bindings
 ```
 
 Tests of the benchmark baselines skip themselves when `ortools` or `pyscipopt` is
@@ -220,7 +220,7 @@ agree:
 1. this section,
 2. the comment above `catch_discover_tests` in `tests/CMakeLists.txt`,
 3. **Building from source** above, the `ctest` line,
-4. the `.venv/bin/pytest` line there for the Python side (2020 tests, 365
+4. the `.venv/bin/pytest` line there for the Python side (2033 tests, 365
    of them binding tests, echoed in prose by `pyproject.toml`),
 5. the `-LE slow` guidance and the ~25s/~490s figures in `dev/profiling.md`.
    Note its "302/302 green" sanitizer line is a **dated record of one run at a
@@ -332,8 +332,9 @@ General → Social preview). It needs the Inter font, fontconfig's `fc-match`,
 the cairo library (`brew install cairo` on macOS) and `uvx`, which fetches
 cairosvg. `make_schedule.py` draws the UC-CHPED page's figure.
 `docs/figures/make_schedule.py` solves `ucp13` over 24 periods with the
-`cbls_uc_chped` runner (equality demand, single-threaded under an iteration
-cap, so one build on one platform redraws the same schedule), has
+`cbls_uc_chped` runner (the generic search, `--uc-hook off`; equality demand,
+single-threaded under an iteration cap, so one build on one platform redraws
+the same schedule), has
 `benchmarks/uc-chped/check_solutions.py` check it, and draws the stacked
 dispatch for the figure. The docs build does
 not run it. The committed files were drawn at engine commit `a4aa557a` on Linux

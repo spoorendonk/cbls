@@ -404,15 +404,20 @@ Every start-up on these instances is cold in both (every Kazarlis unit has
 
 **Runner.** `cbls_uc_chped [INST_DIR]` solves every (instance, horizon) at its
 budget (`kBudgets` in `uc_chped.cpp`: 10 s at 1 period to 600 s at 48 and 168).
+It runs the UC hook by default ([#504]): `--uc-hook full` with the flags
+`equal-time-hook/readme_run.json` names. `--uc-hook off` is the generic
+search; `--no-time-limit` and `--nlp-polish` need it, and refuse without it.
 
 - `benchmarks/instances/uc-chped/comparison.csv`, the gap to Table 2, is
-  written only by the full protocol: single-threaded, engine defaults with
-  compound moves off, a clean Release build (`preflight.py` checks it and
-  prints the commit), `--commit` and `--verify`. It refuses `--instance`,
-  `--periods`, `--threads`, `--demand-equality`, `--uc-hook` and
-  `--time-limit`; `anytime_trace.csv` beside it is reserved the same way.
+  written only by the full protocol: the generic search (`--uc-hook off`),
+  single-threaded, engine defaults with compound moves off, a clean Release
+  build (`preflight.py` checks it and prints the commit), `--commit` and
+  `--verify`. It refuses the hook (the default included), `--instance`,
+  `--periods`, `--threads`, `--demand-equality` and `--time-limit`;
+  `anytime_trace.csv` beside it is reserved the same way.
 - The equal-time rows (`equal-time/primal_integral.csv`) come from scratch
-  runs with `--demand-equality --threads 16 --trace`, scored by `score.py`.
+  runs of the generic search (today `--uc-hook off`) with `--demand-equality
+  --threads 16 --trace`, scored by `score.py`.
   `equal-time-hook/` holds the same rows with `--uc-hook full` and the flags
   its `readme_run.json` names, scored by `score.py` against `equal-time/`'s
   SCIP records. Its reference is the hook campaign's own, which
@@ -429,7 +434,7 @@ Release `build/`, on an idle machine:
 set -o pipefail
 cmake --build build --target cbls_uc_chped &&
 sha=$(.venv/bin/python benchmarks/uc-chped/preflight.py) &&
-./build/cbls_uc_chped --out benchmarks/instances/uc-chped/comparison.csv \
+./build/cbls_uc_chped --uc-hook off --out benchmarks/instances/uc-chped/comparison.csv \
                       --commit "$sha" --verify 2>&1 |
     tee benchmarks/instances/uc-chped/comparison.log.tmp &&
 mv benchmarks/instances/uc-chped/comparison.log.tmp benchmarks/instances/uc-chped/comparison.log
@@ -602,3 +607,4 @@ regenerated.
 [#331]: https://github.com/spoorendonk/cbls/issues/331
 [#442]: https://github.com/spoorendonk/cbls/issues/442
 [#444]: https://github.com/spoorendonk/cbls/issues/444
+[#504]: https://github.com/spoorendonk/cbls/issues/504

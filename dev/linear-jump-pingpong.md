@@ -450,7 +450,9 @@ engine's throughput.
     --instance I --out O.csv --trace T.csv
   ```
 
-  and the same with `cbls_uc_chped <uc-chped dir> ... --instance ucp13`.
+  and the same with `cbls_uc_chped <uc-chped dir> --uc-hook off ... --instance ucp13`
+  (the generic search; the UC hook, on by default since #504, cannot run
+  clock-free).
 - Timed runs:
 
   ```

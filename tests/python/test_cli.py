@@ -209,19 +209,22 @@ def _uc_chped_scratch(tmp_path: Path) -> Path:
     return dst
 
 
+# The published protocol is the generic search, `--uc-hook off` (#504); every
+# case but the hook's states it, so its own flag is what trips the guard.
 @pytest.mark.parametrize(
     "flag_args",
     [
-        ["--time-limit", "0.2"],
-        ["--instance", "ucp13"],
+        ["--uc-hook", "off", "--time-limit", "0.2"],
+        ["--uc-hook", "off", "--instance", "ucp13"],
         # One horizon per run and the portfolio are tuning shapes (#262), not
         # the single-threaded full-roster protocol the table publishes.
-        ["--periods", "3"],
-        ["--threads", "2"],
+        ["--uc-hook", "off", "--periods", "3"],
+        ["--uc-hook", "off", "--threads", "2"],
         # `=` demand is another model than the published `>=` one (#442).
-        ["--demand-equality"],
+        ["--uc-hook", "off", "--demand-equality"],
         # The UC hook is another solver than the published protocol's (#462).
         ["--uc-hook", "full"],
+        ["--uc-hook", "ed"],
     ],
 )
 def test_uc_chped_refuses_a_partial_run_onto_the_published_table(
@@ -242,7 +245,39 @@ def test_uc_chped_refuses_a_partial_run_onto_the_published_table(
 
     assert result.returncode == 2, result.stdout
     assert "cannot write the published table" in result.stderr, result.stderr
+    # The flag under test is the reason given, not the hook's default.
+    tested = flag_args[2] if flag_args[1] == "off" else flag_args[0]
+    assert f"{tested} " in result.stderr.split("cannot write")[0], result.stderr
     assert published.read_bytes() == before, "the published table was modified"
+
+
+@pytest.mark.parametrize("artifact", ["comparison.csv", "anytime_trace.csv"])
+def test_uc_chped_refuses_the_default_hook_onto_a_published_artifact(
+    artifact: str, tmp_path: Path
+) -> None:
+    """The hook is on by default (#504) and the published protocol is the
+    generic search, so the bare publish command is refused, naming the way."""
+    require_built(UC_CHPED_BINARY)
+    inst_dir = _uc_chped_scratch(tmp_path)
+    (inst_dir / "anytime_trace.csv").write_text("published rows nobody may overwrite\n")
+    before = {p: p.read_bytes() for p in inst_dir.glob("*.csv")}
+    flag = "--out" if artifact == "comparison.csv" else "--trace"
+    args = [flag, str(inst_dir / artifact), "--commit", "deadbee", "--verify"]
+    if flag == "--trace":
+        args += ["--out", str(tmp_path / "elsewhere.csv")]
+
+    result = subprocess.run(
+        [str(UC_CHPED_BINARY), str(inst_dir), *args],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+
+    assert result.returncode == 2, result.stdout
+    assert "the default --uc-hook full" in result.stderr, result.stderr
+    assert "--uc-hook off" in result.stderr, result.stderr
+    for path, content in before.items():
+        assert path.read_bytes() == content, f"{path.name} was modified"
 
 
 # The published protocol must also say which engine it measured and re-check
@@ -265,7 +300,7 @@ def test_uc_chped_requires_a_commit_and_verify_to_write_the_published_table(
     before = published.read_bytes()
 
     result = subprocess.run(
-        [str(UC_CHPED_BINARY), str(inst_dir), "--out", str(published), *extra],
+        [str(UC_CHPED_BINARY), str(inst_dir), "--uc-hook", "off", "--out", str(published), *extra],
         capture_output=True,
         text=True,
         timeout=300,
@@ -300,7 +335,7 @@ def test_uc_chped_refuses_an_ablation_arm_onto_the_published_table(
     before = published.read_bytes()
 
     result = subprocess.run(
-        [str(UC_CHPED_BINARY), str(inst_dir), *arm, "--out", str(published)],
+        [str(UC_CHPED_BINARY), str(inst_dir), "--uc-hook", "off", *arm, "--out", str(published)],
         capture_output=True,
         text=True,
         timeout=300,
@@ -318,7 +353,8 @@ def test_uc_chped_rejects_a_clock_free_run_with_no_iteration_budget(tmp_path: Pa
     inst_dir = _uc_chped_scratch(tmp_path)
 
     result = subprocess.run(
-        [str(UC_CHPED_BINARY), str(inst_dir), "--no-time-limit", "--out", str(tmp_path / "o.csv")],
+        [str(UC_CHPED_BINARY), str(inst_dir), "--uc-hook", "off", "--no-time-limit"]
+        + ["--out", str(tmp_path / "o.csv")],
         capture_output=True,
         text=True,
         timeout=300,
@@ -370,6 +406,8 @@ def test_uc_chped_records_the_arm_on_every_measured_row(tmp_path: Path) -> None:
         [
             str(UC_CHPED_BINARY),
             str(inst_dir),
+            "--uc-hook",
+            "off",
             "--instance",
             "ucp13",
             "--no-time-limit",
@@ -442,6 +480,8 @@ def test_uc_chped_records_an_anytime_trace(tmp_path: Path) -> None:
         [
             str(UC_CHPED_BINARY),
             str(inst_dir),
+            "--uc-hook",
+            "off",
             "--instance",
             "ucp13",
             "--no-time-limit",
@@ -588,12 +628,15 @@ def test_uc_chped_requires_a_commit_and_verify_to_write_the_published_trace(
     published_trace.write_text("published rows nobody may overwrite\n")
     before = published_trace.read_bytes()
 
-    # No --instance or budget override, so this is the published protocol,
-    # refused for the missing flag alone during argument resolution (cheap).
+    # No --instance or budget override and the hook off, so this is the
+    # published protocol, refused for the missing flag alone during argument
+    # resolution (cheap).
     result = subprocess.run(
         [
             str(UC_CHPED_BINARY),
             str(inst_dir),
+            "--uc-hook",
+            "off",
             "--out",
             str(tmp_path / "elsewhere.csv"),
             "--trace",
@@ -658,7 +701,8 @@ def test_uc_chped_marks_a_row_that_lost_portfolio_workers(tmp_path: Path) -> Non
 
     result = subprocess.run(
         [str(UC_CHPED_BINARY), str(inst_dir), "--instance", "ucp13", "--periods", "3"]
-        + ["--threads", "3", "--time-limit", "0.000001", "--verify", "--out", str(out)],
+        + ["--uc-hook", "off", "--threads", "3", "--time-limit", "0.000001", "--verify"]
+        + ["--out", str(out)],
         capture_output=True,
         text=True,
         timeout=300,
@@ -683,7 +727,7 @@ def test_uc_chped_runs_one_horizon_on_the_portfolio(tmp_path: Path) -> None:
         [str(UC_CHPED_BINARY), str(inst_dir), "--instance", "ucp13", "--periods", "3"]
         # 1 s, not less: a worker that starts after the deadline counts as
         # lost (#170) and fails the run, which a loaded machine can cause.
-        + ["--threads", "2", "--time-limit", "1", "--verify"]
+        + ["--uc-hook", "off", "--threads", "2", "--time-limit", "1", "--verify"]
         + ["--out", str(out), "--trace", str(trace)],
         capture_output=True,
         text=True,
@@ -714,7 +758,7 @@ def test_uc_chped_records_equality_demand_on_a_verified_row(tmp_path: Path) -> N
     result = subprocess.run(
         [str(UC_CHPED_BINARY), str(inst_dir), "--instance", "ucp13", "--periods", "3"]
         # An iteration budget, not a clock: the verdict must not depend on load.
-        + ["--demand-equality", "--no-time-limit", "--max-iterations", "20000"]
+        + ["--uc-hook", "off", "--demand-equality", "--no-time-limit", "--max-iterations", "20000"]
         + ["--verify", "--out", str(out)],
         capture_output=True,
         text=True,
@@ -995,6 +1039,8 @@ def test_uc_chped_trace_ends_every_solve_at_its_budget(tmp_path: Path) -> None:
         [
             str(UC_CHPED_BINARY),
             str(inst_dir),
+            "--uc-hook",
+            "off",
             "--instance",
             "ucp13",
             "--time-limit",
