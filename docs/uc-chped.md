@@ -232,8 +232,8 @@ against this table's reference (cbls per row the median over its seeds):
 <!-- uc-chped-hook-effect:begin -->
 | Against the hook table's reference (24 rows) | cbls without the hook | cbls with it | pwl | exact |
 |---|---:|---:|---:|---:|
-| Lower primal integral (ties at 4 decimals to neither) | 0 | 23 | - | - |
-| Lower final gap (ties at 0.01 % to neither) | 0 | 21 | - | - |
+| Lower primal integral, cbls runs only (ties at 4 decimals to neither) | 0 | 23 | - | - |
+| Lower final gap, cbls runs only (ties at 0.01 % to neither) | 0 | 21 | - | - |
 | Median primal integral over the rows | 0.0244 | 0.0036 | 0.0581 | 0.4562 |
 | Median final gap % over the rows | 2.09 | 0.24 | - | - |
 

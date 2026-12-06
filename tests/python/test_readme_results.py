@@ -718,10 +718,20 @@ def test_the_hook_effect_gives_the_posted_comparison(results: rr.Results) -> Non
     assert ucp200_24[1][1] == pytest.approx(6.04, abs=5e-3)
     assert ucp200_24[2][1] == pytest.approx(0.87, abs=5e-3)
     body = rr.render_uc_hook_effect(effect)
-    assert "| Lower primal integral (ties at 4 decimals to neither) | 0 | 23 | - | - |" in body
-    assert "| Lower final gap (ties at 0.01 % to neither) | 0 | 21 | - | - |" in body
+    assert (
+        "| Lower primal integral, cbls runs only (ties at 4 decimals to neither) | 0 | 23 | - | - |"
+        in body
+    )
+    assert (
+        "| Lower final gap, cbls runs only (ties at 0.01 % to neither) | 0 | 21 | - | - |" in body
+    )
     # pwl's and exact's medians over the hook rows' own cells, at the same reference.
     assert "| Median primal integral over the rows | 0.0244 | 0.0036 | 0.0581 | 0.4562 |" in body
+    assert "| Median final gap % over the rows | 2.09 | 0.24 | - | - |" in body
+    assert body.startswith(
+        "| Against the hook table's reference (24 rows) | cbls without the hook | cbls with it"
+        " | pwl | exact |"
+    )
     assert "equal-time-hook/without_hook.csv" in body
     assert "equal-time-hook/primal_integral.csv" in body
 

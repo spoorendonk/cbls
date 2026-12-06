@@ -1454,9 +1454,9 @@ def render_uc_hook_effect(effect: UcHookEffect) -> str:
         f"| Against the hook table's reference ({n} rows) | cbls without the hook"
         " | cbls with it | pwl | exact |",
         "|---|---:|---:|---:|---:|",
-        "| Lower primal integral (ties at 4 decimals to neither) |"
+        "| Lower primal integral, cbls runs only (ties at 4 decimals to neither) |"
         f" {lower(0, 0, integral)} | {lower(1, 0, integral)} | - | - |",
-        "| Lower final gap (ties at 0.01 % to neither) |"
+        "| Lower final gap, cbls runs only (ties at 0.01 % to neither) |"
         f" {lower(0, 1, gap)} | {lower(1, 1, gap)} | - | - |",
         f"| Median primal integral over the rows | {median(0, 0):.{UC_INTEGRAL_DIGITS}f}"
         f" | {median(1, 0):.{UC_INTEGRAL_DIGITS}f} | {scip('pwl')} | {scip('exact')} |",
