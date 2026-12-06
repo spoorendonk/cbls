@@ -226,19 +226,21 @@ Each row's reference is the lowest objective of both cbls runs, SCIP's and the
 source, so where the hook found a lower value, `pwl`'s and `exact`'s cells
 differ from the table above. The counts are on the [results page](results.md#with-the-uc-hook).
 
-Without and with the hook, both cbls runs scored against this table's reference
-(per row, the median over the seeds):
+cbls without and with the hook, and pwl's and exact's primal integral, all scored
+against this table's reference (cbls per row the median over its seeds):
 
 <!-- uc-chped-hook-effect:begin -->
-| cbls against the hook table's reference (24 rows) | without the hook | with it |
-|---|---:|---:|
-| Lower primal integral (ties at 4 decimals to neither) | 0 | 23 |
-| Lower final gap (ties at 0.01 % to neither) | 0 | 21 |
-| Median primal integral over the rows | 0.0244 | 0.0036 |
-| Median final gap % over the rows | 2.09 | 0.24 |
+| Against the hook table's reference (24 rows) | cbls without the hook | cbls with it | pwl | exact |
+|---|---:|---:|---:|---:|
+| Lower primal integral (ties at 4 decimals to neither) | 0 | 23 | - | - |
+| Lower final gap (ties at 0.01 % to neither) | 0 | 21 | - | - |
+| Median primal integral over the rows | 0.0244 | 0.0036 | 0.0581 | 0.4562 |
+| Median final gap % over the rows | 2.09 | 0.24 | - | - |
 
 Rows:
-[`benchmarks/instances/uc-chped/equal-time-hook/without_hook.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/without_hook.csv).
+[`benchmarks/instances/uc-chped/equal-time-hook/without_hook.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/without_hook.csv)
+(cbls without the hook) and
+[`benchmarks/instances/uc-chped/equal-time-hook/primal_integral.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/primal_integral.csv).
 <!-- uc-chped-hook-effect:end -->
 
 - **Not held out:** the hook's flags were tuned on these same 24 rows and

@@ -1424,9 +1424,11 @@ def render_uc_rows(uc: UcChped, arm: UcArm = UC_GENERIC) -> str:
 
 
 def render_uc_hook_effect(effect: UcHookEffect) -> str:
-    """The application page's with-and-without table: rows where each has the lower median
-    primal integral and final gap, both as the per-row tables print them (4 and 2 decimals;
-    a tie there counts for neither), each one's median over the rows, and the rows file.
+    """The application page's with-and-without table: rows where each cbls run has the lower
+    median primal integral and final gap, both as the per-row tables print them (4 and 2
+    decimals; a tie there counts for neither), each one's median over the rows, pwl's and
+    exact's median primal integral at the same reference (their gaps lack an incumbent on
+    some rows; `-` where a cell does not apply), and the rows files.
 
     Unlike `lowest_integral` and the per-row tables' bold (raw values, one arm against two
     SCIP methods), this counts at the printed digits: two cbls runs a reader compares side by
@@ -1443,20 +1445,28 @@ def render_uc_hook_effect(effect: UcHookEffect) -> str:
     def median(i: int, index: int) -> float:
         return statistics.median(sides[i][index] for _, *sides in effect.rows)
 
+    def scip(method: str) -> str:
+        pi = statistics.median(row.primal_integral[method] for row, *_ in effect.rows)
+        return f"{pi:.{UC_INTEGRAL_DIGITS}f}"
+
     gap = _shown
     lines = [
-        f"| cbls against the hook table's reference ({n} rows) | without the hook | with it |",
-        "|---|---:|---:|",
+        f"| Against the hook table's reference ({n} rows) | cbls without the hook"
+        " | cbls with it | pwl | exact |",
+        "|---|---:|---:|---:|---:|",
         "| Lower primal integral (ties at 4 decimals to neither) |"
-        f" {lower(0, 0, integral)} | {lower(1, 0, integral)} |",
+        f" {lower(0, 0, integral)} | {lower(1, 0, integral)} | - | - |",
         "| Lower final gap (ties at 0.01 % to neither) |"
-        f" {lower(0, 1, gap)} | {lower(1, 1, gap)} |",
+        f" {lower(0, 1, gap)} | {lower(1, 1, gap)} | - | - |",
         f"| Median primal integral over the rows | {median(0, 0):.{UC_INTEGRAL_DIGITS}f}"
-        f" | {median(1, 0):.{UC_INTEGRAL_DIGITS}f} |",
+        f" | {median(1, 0):.{UC_INTEGRAL_DIGITS}f} | {scip('pwl')} | {scip('exact')} |",
         f"| Median final gap % over the rows | {median(0, 1):.{UC_GAP_DIGITS}f}"
-        f" | {median(1, 1):.{UC_GAP_DIGITS}f} |",
+        f" | {median(1, 1):.{UC_GAP_DIGITS}f} | - | - |",
         "",
-        _paragraph(f"Rows: {_rows_link(UC_HOOK_DIR, UC_WITHOUT_HOOK)}."),
+        _paragraph(
+            f"Rows: {_rows_link(UC_HOOK_DIR, UC_WITHOUT_HOOK)} (cbls without the hook) and"
+            f" {_rows_link(UC_HOOK_DIR, 'primal_integral.csv')}."
+        ),
     ]
     return "\n".join(lines)
 
