@@ -26,8 +26,9 @@
   and SCIP takes it as a heuristic plugin. UC-CHPED's runner plugs in its UC
   hook (`--uc-hook`); [its table](#uc-chped) shows cbls with and without it.
 
-Every comparison solver runs at its own defaults. Per-instance rows are
-committed under `benchmarks/instances/<benchmark>/`.
+CP-SAT and SCIP run at their own defaults on MIPfeas and MINLPLib; on
+UC-CHPED both SCIP methods set the gap limits of Pedroso et al.'s code. Per-instance
+rows are committed under `benchmarks/instances/<benchmark>/`.
 
 <!-- metrics:begin -->
 - Primal integral: the gap to the best known, averaged over the time limit; 0 (best known from the
@@ -93,7 +94,8 @@ and
 | SCIP's MINLP (`exact`) | 0 | 3 | 0 |
 
 - On `ucp13` T=6, `ucp13` T=12, `ucp13` T=24, `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the
-  reference is a cbls run's own best final result, so its best gap there is 0 by construction.
+  reference is one of the cbls runs' own best final result, so that run's best gap there is 0 by
+  construction.
 - Not held out: the hook's flags were tuned on these same rows and budgets.
 <!-- uc-chped:end -->
 

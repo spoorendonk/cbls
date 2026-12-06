@@ -148,7 +148,7 @@ def test_below_the_table_the_block_is_a_short_legend(results: rr.Results) -> Non
     lines = rr.render(results).splitlines()
     prose = [line for line in lines if line and not line.startswith("|")]
     assert prose[0].startswith("PI: primal integral")
-    assert len(prose) <= 2
+    assert len(prose) <= 3
     assert all(len(line) <= rr.PAGE_WIDTH for line in prose)
 
 
@@ -188,16 +188,22 @@ def test_a_row_the_run_without_the_hook_set_is_noted_by_construction(
 ) -> None:
     """`uc_joint` takes either cbls run's best seed gap: a row whose reference the run without
     the hook set is noted like the hook's own (#503)."""
-    row = next(
-        r for r, *_ in results.uc_hook_effect.rows if (r.instance, r.periods) == ("ucp40", 6)
-    )
-    assert row not in results.uc_joint.self_referenced()
+    noted = [rr._uc_row_name(r) for r in results.uc_joint.self_referenced()]
+    assert "`ucp40` T=6" not in noted
     lowest = {**results.uc_hook_effect.without_lowest_gap, ("ucp40", 6): 0.0}
     effect = replace(results.uc_hook_effect, without_lowest_gap=lowest)
     joint = rr.uc_joint(results.uc_hook, effect)
     names = [rr._uc_row_name(r) for r in joint.self_referenced()]
     assert "`ucp40` T=6" in names
     assert "`ucp40` T=6" in rr.render_uc_chped(replace(results, uc_joint=joint))
+
+
+def test_the_readme_reading_names_the_run_without_the_hook_apart(results: rr.Results) -> None:
+    """The README's cbls column is the hook run, so a lead by the run without it is named so."""
+    rows = [replace(r, final_gap={**r.final_gap, "cbls": 0.0}) for r in results.uc_joint.rows]
+    joint = replace(results.uc_joint, rows=rows)
+    assert rr.uc_reading(joint, rr.UC_README_NAMES).endswith("cbls without the hook ends better")
+    assert "cbls without the hook ends better" in rr.render(replace(results, uc_joint=joint))
 
 
 def test_the_results_page_uc_table_refuses_runs_on_other_seeds(results: rr.Results) -> None:

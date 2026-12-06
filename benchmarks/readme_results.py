@@ -821,8 +821,7 @@ class Results:
     mipfeas: Mipfeas
     minlplib: Minlplib
     uc_chped: UcChped
-    #: The same rows with the UC hook: the README's UC-CHPED row and the application page's
-    #: second table.
+    #: The same rows with the UC hook: the application page's second table.
     uc_hook: UcChped
     #: cbls without and with the hook against one reference: the application page's.
     uc_hook_effect: UcHookEffect
@@ -1005,28 +1004,32 @@ def _leaders(count: Callable[[str], int], methods: Sequence[str]) -> list[str]:
     return [m for m in methods if count(m) == best]
 
 
-def _arm_names(methods: list[str]) -> str:
-    names = [UC_NAMES[m] for m in methods]
+def _arm_names(methods: list[str], arm_names: Mapping[str, str]) -> str:
+    names = [arm_names[m] for m in methods]
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def uc_reading(uc: UcChped) -> str:
+#: The README's reading names the run without the hook apart: its "cbls" column is the hook's.
+UC_README_NAMES = {**UC_NAMES, "cbls": "cbls without the hook"}
+
+
+def uc_reading(uc: UcChped, arm_names: Mapping[str, str] = UC_NAMES) -> str:
     """Who leads most rows on the primal integral, and who on the final gap; a tie is level."""
     first = _leaders(uc.lowest_integral, uc.methods)
     ends = _leaders(uc.best_final_gap, uc.methods)
     if first == ends:
         if len(first) == 1:
-            return f"{_arm_names(first)} first to good solutions and ends better"
-        return f"{_arm_names(first)} level on the primal integral and the final gap"
+            return f"{_arm_names(first, arm_names)} first to good solutions and ends better"
+        return f"{_arm_names(first, arm_names)} level on the primal integral and the final gap"
     head = (
-        f"{_arm_names(first)} first to good solutions"
+        f"{_arm_names(first, arm_names)} first to good solutions"
         if len(first) == 1
-        else f"{_arm_names(first)} level on the primal integral"
+        else f"{_arm_names(first, arm_names)} level on the primal integral"
     )
     tail = (
-        f"{_arm_names(ends)} ends better"
+        f"{_arm_names(ends, arm_names)} ends better"
         if len(ends) == 1
-        else f"{_arm_names(ends)} level on the final gap"
+        else f"{_arm_names(ends, arm_names)} level on the final gap"
     )
     return f"{head}, {tail}"
 
@@ -1108,11 +1111,12 @@ def render(r: Results) -> str:
         f"| {reading(ml.ratio, 1.0, 'SCIP', GM_DIGITS)} |",
         f"| UC-CHPED: {len(uc.rows)} unit-commitment rows, {span} s "
         f"| with its UC hook (tuned on these rows): {_uc_counts(uc, 'hook')} "
-        f"| {UC_NAMES[rival]}: {_uc_counts(uc, rival)} | {uc_reading(uc)} |",
+        f"| {UC_NAMES[rival]}: {_uc_counts(uc, rival)} | {uc_reading(uc, UC_README_NAMES)} |",
     ]
     legend = (
         "PI: primal integral (MIPfeas: its shifted geometric mean); GM(gap+1): geometric mean "
-        "of 1 + % gap over the instances both solve; lower is better for both."
+        "of 1 + % gap over the instances both solve with a finite best known; lower is better "
+        "for both."
     )
     return "\n".join([*table, "", _paragraph(legend)])
 
@@ -1251,7 +1255,7 @@ class UcArm:
 UC_GENERIC = UcArm("cbls", "cbls", "cbls's", UC_CHPED_DIR)
 UC_HOOK = UcArm("cbls with the UC hook", "hook", "the hook build's", UC_HOOK_DIR)
 #: The results page's seeds sentence, for both cbls runs (refused unless their seeds agree).
-UC_EACH = UcArm("Each cbls run", "cbls", "a cbls run's", UC_HOOK_DIR)
+UC_EACH = UcArm("Each cbls run", "cbls", "one of the cbls runs'", UC_HOOK_DIR)
 
 
 def _uc_seeds(uc: UcChped, arm: UcArm) -> str:
@@ -1330,8 +1334,8 @@ def render_uc_chped(r: Results) -> str:
         lines.append(
             _bullet(
                 f"On {_and([_uc_row_name(row) for row in own])} the reference is "
-                f"{UC_EACH.owner} own best final result, so its best gap there is 0 by "
-                "construction."
+                f"{UC_EACH.owner} own best final result, so that run's best gap there is 0 "
+                "by construction."
             )
         )
     lines.append(

@@ -84,7 +84,8 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
 | UC-CHPED: 24 unit-commitment rows, 10-600 s | with its UC hook (tuned on these rows): lowest PI on 24 of 24, best or tied final gap on 9 of 24 | Pedroso's method: lowest PI on 0 of 24, best or tied final gap on 18 of 24 | cbls with the UC hook first to good solutions, Pedroso's method ends better |
 
 PI: primal integral (MIPfeas: its shifted geometric mean); GM(gap+1): geometric
-mean of 1 + % gap over the instances both solve; lower is better for both.
+mean of 1 + % gap over the instances both solve with a finite best known; lower
+is better for both.
 <!-- results:end -->
 
 Hardware, metrics, per-benchmark tables and known issues: [results](https://spoorendonk.dk/cbls/results.html).
