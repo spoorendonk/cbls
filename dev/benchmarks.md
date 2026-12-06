@@ -28,8 +28,9 @@ note covers what neither says.
 - `benchmarks/readme_results.py` renders the README's results table, the
   four blocks of `docs/results.md` (one per benchmark, plus UC-CHPED with its
   hook) and the UC page's two per-row tables (without and with the hook) and
-  its with-and-without comparison from the committed rows. Each row set has a `readme_run.json` (run date, engine
-  commit, hardware, sha256 of every file read). `--check` runs in the gate
+  its with-and-without comparison from the committed rows. Each row set has a
+  `readme_run.json` (run date, engine commit, hardware, sha256 of every file
+  read). `--check` runs in the gate
   (`tests/python/test_readme_results.py`); `--write` regenerates.
 
 ## Benchmark priority

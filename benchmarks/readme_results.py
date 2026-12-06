@@ -853,7 +853,10 @@ class UcHookEffect:
 
 def uc_hook_effect(generic: UcChped, hook: UcChped) -> UcHookEffect:
     """`without_hook.csv`: the generic run's cbls rows (its commit, its seeds) re-scored
-    against each hook row's reference; refused otherwise, or with a row lacking a gap."""
+    against each hook row's reference; refused otherwise, with a row where no run found a
+    solution (its gap is the median over the seeds that did, as `_uc_row`'s), or where the
+    two references agree but the medians differ from the generic table's."""
+    generic_rows = {(r.instance, r.periods): r for r in generic.rows}
     path = UC_HOOK_DIR / UC_WITHOUT_HOOK
     load_run_record(UC_HOOK_DIR, [UC_WITHOUT_HOOK])
     with path.open(newline="") as fh:
@@ -881,11 +884,17 @@ def uc_hook_effect(generic: UcChped, hook: UcChped) -> UcHookEffect:
         gaps = [float(c["final_gap_pct"]) for c in cells if c["final_gap_pct"]]
         with_gap = row.final_gap["cbls"]
         if not gaps or with_gap is None:
-            raise RefusedError(f"{where}: a cbls run without an incumbent")
+            raise RefusedError(f"{where}: no cbls run with an incumbent")
         without = (
             statistics.median(float(c["primal_integral"]) for c in cells),
             statistics.median(gaps),
         )
+        same = generic_rows[pair]
+        if same.reference == row.reference and without != (
+            same.primal_integral["cbls"],
+            same.final_gap["cbls"],
+        ):
+            raise RefusedError(f"{where}: at the generic reference, not the generic table's runs")
         rows.append((row, without, (row.primal_integral["cbls"], with_gap)))
     return UcHookEffect(rows=sorted(rows, key=lambda r: _uc_order(r[0])))
 
@@ -1403,9 +1412,12 @@ def render_uc_rows(uc: UcChped, arm: UcArm = UC_GENERIC) -> str:
 
 def render_uc_hook_effect(effect: UcHookEffect) -> str:
     """The application page's with-and-without table: rows where each has the lower median
-    primal integral (raw, as `lowest_integral`) and final gap (at 0.01 %, ties to neither),
-    and each one's median over the rows."""
+    primal integral and final gap, both as the per-row tables print them (4 and 2 decimals;
+    a tie there counts for neither), each one's median over the rows, and the rows file."""
     n = len(effect.rows)
+
+    def integral(v: float) -> float:
+        return round(v, UC_INTEGRAL_DIGITS)
 
     def lower(i: int, index: int, shown: Callable[[float], float]) -> int:
         """Rows where side `i` (0 without, 1 with) is strictly below the other."""
@@ -1418,13 +1430,16 @@ def render_uc_hook_effect(effect: UcHookEffect) -> str:
     lines = [
         f"| cbls against the hook table's reference ({n} rows) | without the hook | with it |",
         "|---|---:|---:|",
-        f"| Lower primal integral | {lower(0, 0, float)} | {lower(1, 0, float)} |",
+        "| Lower primal integral (ties at 4 decimals to neither) |"
+        f" {lower(0, 0, integral)} | {lower(1, 0, integral)} |",
         "| Lower final gap (ties at 0.01 % to neither) |"
         f" {lower(0, 1, gap)} | {lower(1, 1, gap)} |",
         f"| Median primal integral over the rows | {median(0, 0):.{UC_INTEGRAL_DIGITS}f}"
         f" | {median(1, 0):.{UC_INTEGRAL_DIGITS}f} |",
         f"| Median final gap % over the rows | {median(0, 1):.{UC_GAP_DIGITS}f}"
         f" | {median(1, 1):.{UC_GAP_DIGITS}f} |",
+        "",
+        _paragraph(f"Rows: {_rows_link(UC_HOOK_DIR, UC_WITHOUT_HOOK)}."),
     ]
     return "\n".join(lines)
 
