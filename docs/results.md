@@ -89,9 +89,9 @@ preview. Final gaps within 0.01 % tie. Rows:
 
 The same rows and SCIP runs, with cbls running the runner's
 [UC inner-solver hook](uc-chped.md#a-problem-specific-inner-solver). Each row's
-reference is the lowest over both cbls runs and SCIP's, so on rows where the
-hook found a lower value, `pwl`'s and `exact`'s numbers here differ from those
-above. The README's table stays on the generic search, because:
+reference is the lowest objective of both cbls runs, SCIP's and the source, so
+on rows where the hook found a lower value, `pwl`'s and `exact`'s numbers here
+differ from those above. The README's table stays on the generic search, because:
 
 - **Not held out:** the hook's flags were tuned on these same 24 rows and
   budgets.

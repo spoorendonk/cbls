@@ -2,8 +2,9 @@
 
 The README's `## Results` table and the bullets below it (setup, metrics, claim)
 sit between `<!-- results:begin -->` and `<!-- results:end -->`; `docs/results.md`
-has one block per benchmark (`mipfeas`, `minlplib`, `uc-chped`), and
-`docs/uc-chped.md` one per-row table (`uc-chped-rows`), each between
+has one block per benchmark (`mipfeas`, `minlplib`, `uc-chped`) plus UC-CHPED
+with its hook (`uc-chped-hook`), and `docs/uc-chped.md` two per-row tables
+(`uc-chped-rows`, `uc-chped-hook-rows`), each between
 `<!-- NAME:begin -->` and `<!-- NAME:end -->`. The blocks are generator-owned:
 every number in them is derived here from the rows committed beside each
 benchmark, through that benchmark's own scorer:
@@ -15,7 +16,9 @@ benchmark, through that benchmark's own scorer:
   rows `comparison.csv`, the SCIP rows `scip.csv`, and the run's cbls staging
   and SCIP shard stamps), scored by `gm_ratio.score` as `gm_ratio.run` does;
 * UC-CHPED: `instances/uc-chped/equal-time/primal_integral.csv`, one row per
-  (row, method, seed) as `score.py` computes it, on `score.py`'s roster.
+  (row, method, seed) as `score.py` computes it, on `score.py`'s roster; and
+  `equal-time-hook/` the same with cbls's UC hook against the same SCIP runs,
+  its reference refused unless at most `equal-time/`'s on every row.
 
 Each set's `readme_run.json` names its run date, engine commit, hardware (the
 CPU, its cores and threads, as its `hardware_source` gives them) and the sha256 of
@@ -33,8 +36,8 @@ Usage, from any directory:
     .venv/bin/python benchmarks/readme_results.py [--write | --check]
         README.md docs/results.md docs/uc-chped.md
 
-A file with any `docs/results.md` marker holds that page's three blocks, one
-with the `uc-chped-rows` marker the application page's table (a file with both
+A file with any `docs/results.md` marker holds that page's four blocks, one
+with any application-page marker that page's two tables (a file with both
 is refused), any other file the README's one. With neither flag every block is printed. `--check`
 exits 1 naming each stale block; any refusal exits 2. `--write` writes a
 temporary file and renames it.
@@ -126,7 +129,7 @@ def markers(block: str) -> tuple[str, str]:
 BLOCK = "results"
 BEGIN, END = markers(BLOCK)
 PAGE_BLOCKS = ("mipfeas", "minlplib", "uc-chped", "uc-chped-hook")
-#: The application page's block: UC-CHPED row by row.
+#: The application page's blocks: UC-CHPED row by row, without and with the hook.
 UC_PAGE_BLOCKS = ("uc-chped-rows", "uc-chped-hook-rows")
 
 EXIT_STALE = 1
@@ -813,8 +816,9 @@ class Results:
 
 def check_hook_reference(generic: UcChped, hook: UcChped) -> None:
     """Refuse unless the hook rows cover the generic ones and each row's reference is at most
-    the generic run's: the results page says the hook table's reference is the lowest over both
-    cbls runs and SCIP's, and the hook campaign's own reference is that only when it is."""
+    the generic run's: the pages say the hook table's reference is the lowest objective of both
+    cbls runs, SCIP's and the source, and the hook campaign's own reference (score.py's over
+    the hook runs, SCIP's and the source) is that only when it is."""
     by_row = {(r.instance, r.periods): r for r in hook.rows}
     if set(by_row) != {(r.instance, r.periods) for r in generic.rows}:
         raise RefusedError(f"{UC_HOOK_DIR}: rows differ from {UC_CHPED_DIR}'s")

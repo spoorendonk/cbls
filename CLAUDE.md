@@ -166,10 +166,11 @@ Commits: Conventional Commits (`feat`, `fix`, `refactor`, `test`, `docs`,
 Follow wcp's rules for a goal's issues, one at a time: issue check (plan as an
 issue comment when unclear; re-plan if a later issue's plan changes it) →
 implement → gate (the full fences, even for a trivial-looking change) and
-commit → **one cold reviewer** (one fresh agent reviews unpushed commits
-directly, never via the `code-review` skill: `dev/git-hooks.md`; a fresh one
-for round two), at most two rounds, fix
-between them → record the receipt on a clean tree, push, close. A real
+commit → **one cold reviewer** (one fresh agent, Opus 5.5 or read-only Codex,
+reviews unpushed commits directly; its prompt gives the range, the issue and
+the rules, and forbids the `code-review` skill and any further agent; a fresh
+one for round two), at most two rounds, fix between them → record the receipt
+on a clean tree, push, close. A real
 finding left after round two, or out of scope, becomes its own issue. File
 only what has a concrete failure scenario or a missing acceptance
 criterion; fix or drop nits. Agent-team and parallel runs:
@@ -280,8 +281,7 @@ Comparative benchmarks, worked top down:
 | 3 | `uc-chped` | Pedroso 2014 | published unit-commitment formulation (#257) |
 
 - **Comparison solvers run at their defaults**, CP-SAT too (not `fj`+`ls`
-  only); differences are recorded per row, not evened out (Simon, 2026-11-01,
-  #87).
+  only); differences are recorded per row, not evened out (#87).
   Never Xpress, Gurobi or CPLEX.
 - A comparative quality claim needs terms CP-SAT cannot express (transcendental
   or non-convex continuous). Nothing outside the table is comparative.
@@ -289,8 +289,7 @@ Comparative benchmarks, worked top down:
   (measured, negative; don't build another `Set` benchmark), `List` → CVRP
   (epic #182, closed; unpublished, and no `List` evidence, until #204).
   **Never write that `List` is validated on a published formulation.** List
-  engine work is filed against measured CVRP data; don't reopen #183-#185,
-  #187, #189.
+  engine work: `dev/benchmarks.md#cvrp`.
 - Generic features go in `include/cbls/` and `src/`, never benchmark hacks.
 
 ## Issue Tracking

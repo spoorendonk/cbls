@@ -39,7 +39,7 @@ variables), or the baseline runs the same algorithm on the same formulation.
 MIPfeas is the second (CP-SAT's `fj` and `ls` workers are ViolationLS);
 MINLPLib and UC-CHPED are the first. Nothing else is comparative: setcover and
 CVRP are worked examples of the structured types. Every comparison solver runs
-at its own defaults ([#87]).
+at its own defaults ([#87]; Simon, 2026-11-01).
 
 ## Shared runner code
 
@@ -411,6 +411,11 @@ budget (`kBudgets` in `uc_chped.cpp`: 10 s at 1 period to 600 s at 48 and 168).
   `--time-limit`; `anytime_trace.csv` beside it is reserved the same way.
 - The equal-time rows (`equal-time/primal_integral.csv`) come from scratch
   runs with `--demand-equality --threads 16 --trace`, scored by `score.py`.
+  `equal-time-hook/` holds the same rows with `--uc-hook full` and the flags
+  its `readme_run.json` names, scored by `score.py` against `equal-time/`'s
+  SCIP records. Its reference is the hook campaign's own, which
+  `readme_results.py` refuses unless it is at most `equal-time/`'s on every
+  row, so `pwl`'s and `exact`'s cells there can differ from `equal-time/`'s.
 
 **Publishing `comparison.csv`.** From a clean checkout with a configured
 Release `build/`, on an idle machine:
@@ -508,7 +513,8 @@ model with no jumpable scalar runs every batch structural.
 customers) from [CVRPLIB][cvrplib], snapshot 2026-10-14 ([#196]). CVRPLIB
 states no licence for the files, published for research use: cite Uchoa et
 al. for the instances and CVRPLIB for the BKS. Epic [#182]; no result is
-published ([#204] measures).
+published ([#204] measures). `List` engine work is filed against measured
+CVRP data; don't reopen #183-#185, #187 or #189.
 
 - `benchmarks/instances/cvrp/` commits `X/*.vrp` and the BKS `X/*.sol`,
   `manifest.csv`, `roster.csv` (`bks`, `bks_kind` `opt` or `ub`,

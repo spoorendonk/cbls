@@ -685,6 +685,24 @@ def test_a_hook_reference_above_the_generic_ones_is_refused(results: rr.Results)
         rr.check_hook_reference(results.uc_chped, hook)
 
 
+def test_the_generator_refuses_a_hook_reference_above_the_generic_ones(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """load_results runs the check, not only the tests: no page renders from such rows."""
+    summary = rr.uc_chped_summary
+
+    def raised(directory: Path = rr.UC_CHPED_DIR) -> rr.UcChped:
+        uc = summary(directory)
+        if directory != rr.UC_HOOK_DIR:
+            return uc
+        first = replace(uc.rows[0], reference=uc.rows[0].reference * 1.01)
+        return replace(uc, rows=[first, *uc.rows[1:]])
+
+    monkeypatch.setattr(rr, "uc_chped_summary", raised)
+    assert rr.main(["--check", str(rr.README)]) == rr.EXIT_REFUSED
+    assert "reference above" in capsys.readouterr().err
+
+
 def test_hook_rows_other_than_the_generic_ones_are_refused(results: rr.Results) -> None:
     hook = replace(results.uc_hook, rows=results.uc_hook.rows[1:])
     with pytest.raises(rr.RefusedError, match="rows differ"):

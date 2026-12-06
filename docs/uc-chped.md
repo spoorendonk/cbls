@@ -179,7 +179,7 @@ gap on most. The setup and the counts are on the
 
 Row by row: the primal integral (PI; 0 if the best known is found at once, up to
 2 if nothing is found) and the final gap in % to the row's reference, the
-lowest objective any method or the source reached. For cbls, the PI is the
+lowest objective any method in the table or the source reached. For cbls, the PI is the
 median over its seeds and the gap the median over the seeds that found a
 solution; `pwl` is Pedroso et al.'s method and `exact` SCIP's MINLP, one run
 each. In bold: the strictly lowest PI, and every gap tied for lowest at 0.01 %;
@@ -222,9 +222,9 @@ best final result, so its best seed's gap there is 0 by construction.
 The same rows and SCIP runs, with cbls running the hook above (`--uc-hook full`
 and the flags in the
 [run record](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/readme_run.json)).
-Each row's reference is the lowest over both cbls runs and SCIP's, so where the
-hook found a lower value, `pwl`'s and `exact`'s cells differ from the table
-above. The counts are on the [results page](results.md#with-the-uc-hook).
+Each row's reference is the lowest objective of both cbls runs, SCIP's and the
+source, so where the hook found a lower value, `pwl`'s and `exact`'s cells
+differ from the table above. The counts are on the [results page](results.md#with-the-uc-hook).
 
 - **Not held out:** the hook's flags were tuned on these same 24 rows and
   budgets.
