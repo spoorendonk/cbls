@@ -1,4 +1,4 @@
-// Commitment local search and ILS of the opt-in UC hook (#460). Properties
+// Commitment local search and ILS of the UC hook (#460). Properties
 // only: no pinned values, as libstdc++ and libc++ draw differently.
 
 #include "benchmarks/uc-chped/data.h"

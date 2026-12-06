@@ -253,13 +253,14 @@ void check_uc_flags(Args& a) {
         return;
     }
     // On by default (#504): a flag the hook cannot run with refuses, naming
-    // `--uc-hook off`, rather than switching the hook off unasked.
+    // `--uc-hook off`, rather than switching the hook off unasked; unless a
+    // --uc-* knob asked for the hook, which `off` would refuse in turn.
+    const bool hook_asked = a.uc_hook_set || !a.uc_flag_seen.empty();
     if (a.search.nlp_polish) {
-        refuse(a.uc_hook_set
-                   ? "--nlp-polish has no effect with --uc-hook (the UC hook replaces the "
-                     "float hook)"
-                   : "--nlp-polish requires --uc-hook off (the UC hook, on by default, "
-                     "replaces the float hook)");
+        refuse(hook_asked ? "--nlp-polish has no effect with --uc-hook (the UC hook replaces the "
+                            "float hook)"
+                          : "--nlp-polish requires --uc-hook off (the UC hook, on by default, "
+                            "replaces the float hook)");
     }
     if (a.uc_hook == "ed" && !a.uc_full_flag_seen.empty()) {
         refuse(a.uc_full_flag_seen + " requires --uc-hook full");
@@ -267,11 +268,10 @@ void check_uc_flags(Args& a) {
     // The hook's throttle and ILS read the wall clock, which an iteration-
     // budgeted arm must not depend on (#136, #452 Medium 3).
     if (a.search.no_time_limit) {
-        refuse(a.uc_hook_set
-                   ? "--uc-hook cannot run under --no-time-limit (its throttle and ILS "
-                     "read the clock)"
-                   : "--no-time-limit requires --uc-hook off (the UC hook, on by default, "
-                     "reads the clock in its throttle and ILS)");
+        refuse(hook_asked ? "--uc-hook cannot run under --no-time-limit (its throttle and ILS "
+                            "read the clock)"
+                          : "--no-time-limit requires --uc-hook off (the UC hook, on by default, "
+                            "reads the clock in its throttle and ILS)");
     }
     cbls::uc_chped::UCHookConfig& u = a.uc;
     // NaN fails every comparison, so in_unit() refuses it.

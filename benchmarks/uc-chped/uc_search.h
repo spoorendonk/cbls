@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-// Commitment local search and ILS for the opt-in UC hook (#445, #460): moves
+// Commitment local search and ILS for the UC hook (#445, #460): moves
 // on y scored by per-period dispatch, with no tie to the cbls model. Not used
 // by the published protocol.
 namespace cbls::uc_chped {

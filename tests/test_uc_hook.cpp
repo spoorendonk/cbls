@@ -1,4 +1,4 @@
-// UCHook (#461): the opt-in UC inner solver's write-back, rollback, stop and
+// UCHook (#461): the UC inner solver's write-back, rollback, stop and
 // threading contracts on ucp13.
 
 #include "benchmarks/uc-chped/data.h"

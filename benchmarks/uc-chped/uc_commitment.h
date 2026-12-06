@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <vector>
 
-// Commitment row checks and repair for the opt-in UC hook (#445, #455): pure
+// Commitment row checks and repair for the UC hook (#445, #455): pure
 // functions of the instance and a commitment y[unit][period].
 namespace cbls::uc_chped {
 

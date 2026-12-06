@@ -8,7 +8,7 @@
 #include <limits>
 #include <vector>
 
-// Valve-point economic dispatch of one UC period, for the opt-in UC hook
+// Valve-point economic dispatch of one UC period, for the UC hook
 // (#445, #455). A pure function of the instance and an on-set; not used by the
 // published protocol.
 namespace cbls::uc_chped {

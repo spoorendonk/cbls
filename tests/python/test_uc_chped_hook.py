@@ -44,9 +44,10 @@ CANDIDATE = [
 ]
 
 
-# The cbls rows' search_config of the equal-time-hook campaign (its run record,
-# https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734; the
-# scored primal_integral.csv carries no search_config). That run also passed
+# The cbls rows' search_config of the equal-time-hook campaign: every cbls row
+# of the raw tables its run report lists (Files,
+# https://github.com/spoorendonk/cbls/issues/473#issuecomment-7257162734); the
+# scored primal_integral.csv carries no search_config. That run also passed
 # --threads 16 and --demand-equality; the default run states the rest (#504).
 HOOK_CAMPAIGN_CONFIG = (
     "float_hook=on;lns=on;lns_interval=3;compound_moves=off;novelty_prob=0.5;"
@@ -213,6 +214,11 @@ def test_check_solutions_fails_on_a_file_with_no_solutions(tmp_path: Path) -> No
         # The hook is on by default (#504): the refusal names the way off.
         (["--no-time-limit", "--max-iterations", "100"], "--no-time-limit requires --uc-hook off"),
         (["--nlp-polish"], "--nlp-polish requires --uc-hook off"),
+        # A knob asks for the hook, so `off` is not the way out (#504).
+        (
+            ["--uc-elite", "0.3", "--no-time-limit", "--max-iterations", "100"],
+            "--uc-hook cannot run under --no-time-limit",
+        ),
         (["--uc-elite", "1.5"], "--uc-elite must be in [0, 1]"),
         (["--uc-hook", "full", "--uc-ils-stall", "0"], "--uc-ils-stall must be in [1,"),
         (["--uc-hook", "full", "--uc-ls-jcap", "-1"], "--uc-ls-jcap must be in [0,"),
