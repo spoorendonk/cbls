@@ -122,16 +122,22 @@ def test_the_block_states_the_headline_numbers(results: rr.Results) -> None:
         "| Benchmark | cbls | Best comparator | Reading |",
         "| 140 feasible, PI 0.390 | CP-SAT: 175 feasible, PI 0.168 | CP-SAT ahead |",
         "| 169 feasible, GM(gap+1) 3.60 | SCIP: 187 feasible, GM(gap+1) 2.15 | SCIP ahead |",
-        "cbls first to good solutions, Pedroso's method ends better",
+        "| cbls with the UC hook first to good solutions, Pedroso's method ends better |",
     ):
         assert text in body, text
+    # Pedroso's method runs SCIP at its paper's gap limits, not SCIP's defaults (545608be).
+    assert "defaults" not in body
 
 
 def test_the_uc_chped_cells_read_across_with_each_arms_counts(results: rr.Results) -> None:
     """The README's UC-CHPED row is cbls with its UC hook (#503) against the SCIP arm ahead
-    on the final gap, each cell the same two counts in the same order."""
+    on the final gap, each cell the same two counts in the same order, counted over the
+    results page's four arms so the two pages cannot disagree."""
     cells = [c.strip() for c in _line(rr.render(results), "| UC-CHPED").split("|")[1:-1]]
-    assert cells[1] == "with its UC hook: lowest PI on 24 of 24, best or tied final gap on 9 of 24"
+    assert cells[1] == (
+        "with its UC hook (tuned on these rows): lowest PI on 24 of 24, "
+        "best or tied final gap on 9 of 24"
+    )
     assert cells[2] == (
         "Pedroso's method: lowest PI on 0 of 24, best or tied final gap on 18 of 24"
     )
@@ -175,6 +181,33 @@ def test_the_results_page_uc_table_counts_both_cbls_runs_at_one_reference(
     assert setup.startswith(f"Run 2026-11-28 (cbls) and 2026-11-29 (with the UC hook) {ON_3950X}")
     assert "Each cbls run is the median of seeds 1, 2 and 42" in setup
     assert "| cbls with the UC hook | **24** | 9 | 6 |" in body
+
+
+def test_a_row_the_run_without_the_hook_set_is_noted_by_construction(
+    results: rr.Results,
+) -> None:
+    """`uc_joint` takes either cbls run's best seed gap: a row whose reference the run without
+    the hook set is noted like the hook's own (#503)."""
+    row = next(
+        r for r, *_ in results.uc_hook_effect.rows if (r.instance, r.periods) == ("ucp40", 6)
+    )
+    assert row not in results.uc_joint.self_referenced()
+    lowest = {**results.uc_hook_effect.without_lowest_gap, ("ucp40", 6): 0.0}
+    effect = replace(results.uc_hook_effect, without_lowest_gap=lowest)
+    joint = rr.uc_joint(results.uc_hook, effect)
+    names = [rr._uc_row_name(r) for r in joint.self_referenced()]
+    assert "`ucp40` T=6" in names
+    assert "`ucp40` T=6" in rr.render_uc_chped(replace(results, uc_joint=joint))
+
+
+def test_the_results_page_uc_table_refuses_runs_on_other_seeds(results: rr.Results) -> None:
+    fields = dict(results.uc_hook.record.fields)
+    seeds = fields["cbls_seeds"]
+    assert isinstance(seeds, dict)
+    fields["cbls_seeds"] = {**seeds, "1": [1, 2]}
+    record = replace(results.uc_hook.record, fields=fields)
+    with pytest.raises(rr.RefusedError, match="cbls seeds other than"):
+        rr.render_uc_chped(replace(results, uc_hook=replace(results.uc_hook, record=record)))
 
 
 def test_the_results_page_uc_table_refuses_runs_that_differ(results: rr.Results) -> None:

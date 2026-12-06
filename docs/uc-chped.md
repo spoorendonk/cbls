@@ -172,10 +172,10 @@ without it, and [a separate table](#with-the-uc-hook) runs with it.
 
 ## Results
 
-At equal time and threads, cbls has the lowest primal integral on most rows: it
-reaches good solutions first. Pedroso et al.'s method ends with the best final
-gap on most. The setup and the counts are on the
-[results page](results.md#uc-chped).
+At equal time and threads, cbls reaches good solutions first: it has the lowest
+primal integral on most rows, without its hook in the first table below and with
+it on the [results page](results.md#uc-chped), which has the setup and the
+counts. Pedroso et al.'s method ends with the best final gap on most.
 
 Row by row: the primal integral (PI; 0 if the best known is found at once, up to
 2 if nothing is found) and the final gap in % to the row's reference, the

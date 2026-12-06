@@ -27,10 +27,10 @@ note covers what neither says.
   and the SCIP trajectory driver.
 - `benchmarks/readme_results.py` renders the README's results table, the
   four blocks of `docs/results.md` (the metrics, then one per benchmark,
-  UC-CHPED's with and without its hook) and the UC page's two per-row tables (without and with the hook) and
-  its with-and-without comparison from the committed rows. Each row set has a
-  `readme_run.json` (run date, engine commit, hardware, sha256 of every file
-  read). `--check` runs in the gate
+  UC-CHPED's with and without its hook) and the UC page's two per-row tables
+  (without and with the hook) and its with-and-without comparison from the
+  committed rows. Each row set has a `readme_run.json` (run date, engine
+  commit, hardware, sha256 of every file read). `--check` runs in the gate
   (`tests/python/test_readme_results.py`); `--write` regenerates.
 
 ## Benchmark priority
@@ -419,7 +419,8 @@ budget (`kBudgets` in `uc_chped.cpp`: 10 s at 1 period to 600 s at 48 and 168).
   `readme_results.py` refuses unless it is at most `equal-time/`'s on every
   row, so `pwl`'s and `exact`'s cells there can differ from `equal-time/`'s.
   Its `without_hook.csv` is `equal-time/`'s cbls runs scored against that
-  same reference, for the application page's with-and-without table.
+  same reference, for the results page's UC table and the application
+  page's with-and-without table.
 
 **Publishing `comparison.csv`.** From a clean checkout with a configured
 Release `build/`, on an idle machine:

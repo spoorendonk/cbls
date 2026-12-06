@@ -80,11 +80,11 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
 | Benchmark | cbls | Best comparator | Reading |
 |---|---|---|---|
 | MIPfeas: 211 MIPLIB instances, 60 s | 140 feasible, PI 0.390 | CP-SAT: 175 feasible, PI 0.168 | CP-SAT ahead |
-| MINLPLib: 195 instances, 60 s | 169 feasible, GM(gap+1) 3.60 | SCIP: 187 feasible, GM(gap+1) 2.15 | SCIP ahead |
-| UC-CHPED: 24 unit-commitment rows, 10-600 s | with its UC hook: lowest PI on 24 of 24, best or tied final gap on 9 of 24 | Pedroso's method: lowest PI on 0 of 24, best or tied final gap on 18 of 24 | cbls first to good solutions, Pedroso's method ends better |
+| MINLPLib: 195 nontrivial instances, 60 s | 169 feasible, GM(gap+1) 3.60 | SCIP: 187 feasible, GM(gap+1) 2.15 | SCIP ahead |
+| UC-CHPED: 24 unit-commitment rows, 10-600 s | with its UC hook (tuned on these rows): lowest PI on 24 of 24, best or tied final gap on 9 of 24 | Pedroso's method: lowest PI on 0 of 24, best or tied final gap on 18 of 24 | cbls with the UC hook first to good solutions, Pedroso's method ends better |
 
 PI: primal integral (MIPfeas: its shifted geometric mean); GM(gap+1): geometric
-mean of 1 + % gap; lower is better for both. Comparators at their defaults.
+mean of 1 + % gap over the instances both solve; lower is better for both.
 <!-- results:end -->
 
 Hardware, metrics, per-benchmark tables and known issues: [results](https://spoorendonk.dk/cbls/results.html).

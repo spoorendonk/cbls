@@ -990,7 +990,7 @@ def standing(cbls: float, other: float, digits: int) -> str:
 
 
 def reading(cbls: float, other: float, comparator: str, digits: int) -> str:
-    """The Reading cell, worded from `standing` so it cannot disagree with the claim line."""
+    """The Reading cell, worded from `standing` so it cannot disagree with the numbers."""
     words = standing(cbls, other, digits)
     if words == "ahead of":
         return "cbls ahead"
@@ -999,10 +999,10 @@ def reading(cbls: float, other: float, comparator: str, digits: int) -> str:
     return f"cbls {words} {comparator}"
 
 
-def _leaders(count: Callable[[str], int]) -> list[str]:
+def _leaders(count: Callable[[str], int], methods: Sequence[str]) -> list[str]:
     """Every arm with the most rows by `count`: more than one is a tie, not a lead."""
-    best = max(count(m) for m in UC_METHODS)
-    return [m for m in UC_METHODS if count(m) == best]
+    best = max(count(m) for m in methods)
+    return [m for m in methods if count(m) == best]
 
 
 def _arm_names(methods: list[str]) -> str:
@@ -1012,8 +1012,8 @@ def _arm_names(methods: list[str]) -> str:
 
 def uc_reading(uc: UcChped) -> str:
     """Who leads most rows on the primal integral, and who on the final gap; a tie is level."""
-    first = _leaders(uc.lowest_integral)
-    ends = _leaders(uc.best_final_gap)
+    first = _leaders(uc.lowest_integral, uc.methods)
+    ends = _leaders(uc.best_final_gap, uc.methods)
     if first == ends:
         if len(first) == 1:
             return f"{_arm_names(first)} first to good solutions and ends better"
@@ -1087,8 +1087,8 @@ def _uc_counts(uc: UcChped, method: str) -> str:
 def render(r: Results) -> str:
     """The block's body: one line per benchmark, cbls against its best comparator, and a legend;
     the setup and the full tables are on the results page. UC-CHPED is cbls with its UC hook,
-    the application's default (#503)."""
-    mf, ml, uc = r.mipfeas, r.minlplib.score, r.uc_hook
+    the application's default (#504), counted as the results page's table counts it (#503)."""
+    mf, ml, uc = r.mipfeas, r.minlplib.score, r.uc_joint
     if ml.provenance.budget.seconds is None:
         raise RefusedError("MINLPLib: no budget recorded")
     budgets = sorted({row.budget_seconds for row in uc.rows})
@@ -1102,27 +1102,19 @@ def render(r: Results) -> str:
         f"| {mf.feasible['cbls']} feasible, PI {mf.sgm['cbls']:.{SGM_DIGITS}f} "
         f"| CP-SAT: {mf.feasible['cpsat']} feasible, PI {mf.sgm['cpsat']:.{SGM_DIGITS}f} "
         f"| {reading(mf.sgm['cbls'], mf.sgm['cpsat'], 'CP-SAT', SGM_DIGITS)} |",
-        f"| MINLPLib: {ml.n_scored} instances, {ml.provenance.budget.seconds:g} s "
+        f"| MINLPLib: {ml.n_scored} nontrivial instances, {ml.provenance.budget.seconds:g} s "
         f"| {ml.cbls_feasible} feasible, GM(gap+1) {ml.gm_cbls:.{GM_DIGITS}f} "
         f"| SCIP: {ml.scip_feasible} feasible, GM(gap+1) {ml.gm_scip:.{GM_DIGITS}f} "
         f"| {reading(ml.ratio, 1.0, 'SCIP', GM_DIGITS)} |",
         f"| UC-CHPED: {len(uc.rows)} unit-commitment rows, {span} s "
-        f"| with its UC hook: {_uc_counts(uc, 'cbls')} "
+        f"| with its UC hook (tuned on these rows): {_uc_counts(uc, 'hook')} "
         f"| {UC_NAMES[rival]}: {_uc_counts(uc, rival)} | {uc_reading(uc)} |",
     ]
     legend = (
         "PI: primal integral (MIPfeas: its shifted geometric mean); GM(gap+1): geometric mean "
-        "of 1 + % gap; lower is better for both. Comparators at their defaults."
+        "of 1 + % gap over the instances both solve; lower is better for both."
     )
     return "\n".join([*table, "", _paragraph(legend)])
-
-
-def _ci_words(ml: Minlplib, digits: int) -> str:
-    """` (95% CI lo-hi)` after the ratio; empty with no ratio or under two pairs."""
-    ci = ml.ratio_ci()
-    if ci is None or math.isnan(ml.score.ratio):
-        return ""
-    return f" (95% CI {ci[0]:.{digits}f}-{ci[1]:.{digits}f})"
 
 
 # --------------------------------------------------------------------------
@@ -1337,8 +1329,9 @@ def render_uc_chped(r: Results) -> str:
     if own:
         lines.append(
             _bullet(
-                f"On {_and([_uc_row_name(row) for row in own])} the reference is a cbls run's "
-                "own best final result, so its best gap there is 0 by construction."
+                f"On {_and([_uc_row_name(row) for row in own])} the reference is "
+                f"{UC_EACH.owner} own best final result, so its best gap there is 0 by "
+                "construction."
             )
         )
     lines.append(

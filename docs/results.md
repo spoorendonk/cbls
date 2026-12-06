@@ -24,7 +24,7 @@
   solutions first. A problem's own search code plugs into cbls as an
   [inner-solver hook](cpp.md#inner-solver-hooks); CP-SAT takes no such code,
   and SCIP takes it as a heuristic plugin. UC-CHPED's runner plugs in its UC
-  hook; the table below shows cbls with and without it.
+  hook (`--uc-hook`); [its table](#uc-chped) shows cbls with and without it.
 
 Every comparison solver runs at its own defaults. Per-instance rows are
 committed under `benchmarks/instances/<benchmark>/`.
