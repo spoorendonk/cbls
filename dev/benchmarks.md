@@ -26,8 +26,8 @@ note covers what neither says.
 - `benchmarks/common/`: shared runner headers, the drivers' Python package,
   and the SCIP trajectory driver.
 - `benchmarks/readme_results.py` renders the README's results table, the
-  four blocks of `docs/results.md` (one per benchmark, plus UC-CHPED with its
-  hook) and the UC page's two per-row tables (without and with the hook) and
+  four blocks of `docs/results.md` (the metrics, then one per benchmark,
+  UC-CHPED's with and without its hook) and the UC page's two per-row tables (without and with the hook) and
   its with-and-without comparison from the committed rows. Each row set has a
   `readme_run.json` (run date, engine commit, hardware, sha256 of every file
   read). `--check` runs in the gate

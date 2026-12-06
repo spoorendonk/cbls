@@ -23,13 +23,18 @@
   SCIP is; on unit commitment with valve-point costs, cbls reaches good
   solutions first. A problem's own search code plugs into cbls as an
   [inner-solver hook](cpp.md#inner-solver-hooks); CP-SAT takes no such code,
-  and SCIP takes it as a heuristic plugin. Hooks are opt-in: the tables run
-  cbls's generic search, and UC-CHPED adds a separate table with its hook.
+  and SCIP takes it as a heuristic plugin. UC-CHPED's runner plugs in its UC
+  hook; the table below shows cbls with and without it.
 
-Every comparison solver runs at its own defaults. The metrics (primal integral,
-GM(gap+1), wins, losses and ties) are defined under the
-[README's results table](index.md#results). Per-instance rows are committed
-under `benchmarks/instances/<benchmark>/`.
+Every comparison solver runs at its own defaults. Per-instance rows are
+committed under `benchmarks/instances/<benchmark>/`.
+
+<!-- metrics:begin -->
+- Primal integral: the gap to the best known, averaged over the time limit; 0 (best known from the
+  start) to 2 (never feasible); MIPfeas: geometric mean shifted 0.001.
+- GM(gap+1): geometric mean of 1 + % gap (negative as 0) over instances both solve with a finite
+  best known; ratio below 1: cbls ahead; a win: the other's gap+1 over 1 % larger, else a tie.
+<!-- metrics:end -->
 
 ## MIPfeas
 
@@ -67,56 +72,30 @@ Rows:
 ## UC-CHPED
 
 <!-- uc-chped:begin -->
-Run 2026-11-28 on AMD Ryzen 9 3950X (16 cores, 32 threads): the 24 rows of [the
-application page](uc-chped.md), demand as the source's equality, an equal wall
-budget per horizon (10-600 s), 16 threads for every method. cbls is the median
-of seeds 1, 2 and 42, seed 42 alone on the 4 rows of 48 and 168 periods; Pedroso
-et al.'s method (`pwl`) and SCIP's MINLP (`exact`) run once each on SCIP 11.0.0
-preview. Final gaps within 0.01 % tie. Rows:
-[`benchmarks/instances/uc-chped/equal-time/primal_integral.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time/primal_integral.csv).
+Run 2026-11-28 (cbls) and 2026-11-29 (with the UC hook) on AMD Ryzen 9 3950X (16
+cores, 32 threads): the 24 rows of [the application page](uc-chped.md), demand
+as the source's equality, an equal wall budget per horizon (10-600 s), 16
+threads for every method. Each cbls run is the median of seeds 1, 2 and 42, seed
+42 alone on the 4 rows of 48 and 168 periods; Pedroso et al.'s method (`pwl`)
+and SCIP's MINLP (`exact`) run once each on SCIP 11.0.0 preview. Each gap is to
+the lowest objective any method or the source reached; final gaps within 0.01 %
+tie. Rows:
+[`benchmarks/instances/uc-chped/equal-time-hook/primal_integral.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/primal_integral.csv)
+and
+[`benchmarks/instances/uc-chped/equal-time-hook/without_hook.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/without_hook.csv)
+(cbls without the hook).
 
 | Method | Lowest primal integral (of 24) | Best or tied final gap (of 24) | Best final gap alone (of 24) |
 |---|---|---|---|
-| cbls | **23** | 6 | 3 |
-| Pedroso's method (`pwl`) | 1 | **21** | **18** |
-| SCIP's MINLP (`exact`) | 0 | 3 | 0 |
-
-- On `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the reference is cbls's own best final result, so
-  its best gap there is 0 by construction.
-<!-- uc-chped:end -->
-
-### With the UC hook
-
-The same rows and SCIP runs, with cbls running the runner's
-[UC inner-solver hook](uc-chped.md#a-problem-specific-inner-solver). Each row's
-reference is the lowest objective of both cbls runs, SCIP's and the source, so
-on rows where the hook found a lower value, `pwl`'s and `exact`'s numbers here
-differ from those above. The README's table stays on the generic search, because:
-
-- **Not held out:** the hook's flags were tuned on these same 24 rows and
-  budgets.
-- The rows of 48 and 168 periods have one cbls seed (42); the other 20 have
-  three.
-- The hook is code for this problem class, not part of the generic search.
-
-<!-- uc-chped-hook:begin -->
-Run 2026-11-29 on AMD Ryzen 9 3950X (16 cores, 32 threads): the 24 rows of [the
-application page](uc-chped.md), demand as the source's equality, an equal wall
-budget per horizon (10-600 s), 16 threads for every method. cbls with the UC
-hook is the median of seeds 1, 2 and 42, seed 42 alone on the 4 rows of 48 and
-168 periods; Pedroso et al.'s method (`pwl`) and SCIP's MINLP (`exact`) run once
-each on SCIP 11.0.0 preview. Final gaps within 0.01 % tie. Rows:
-[`benchmarks/instances/uc-chped/equal-time-hook/primal_integral.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/primal_integral.csv).
-
-| Method | Lowest primal integral (of 24) | Best or tied final gap (of 24) | Best final gap alone (of 24) |
-|---|---|---|---|
+| cbls | 0 | 3 | 0 |
 | cbls with the UC hook | **24** | 9 | 6 |
 | Pedroso's method (`pwl`) | 0 | **18** | **15** |
 | SCIP's MINLP (`exact`) | 0 | 3 | 0 |
 
 - On `ucp13` T=6, `ucp13` T=12, `ucp13` T=24, `ucp100-168p`, `ucp200-48p` and `ucp200-168p` the
-  reference is the hook build's own best final result, so its best gap there is 0 by construction.
-<!-- uc-chped-hook:end -->
+  reference is a cbls run's own best final result, so its best gap there is 0 by construction.
+- Not held out: the hook's flags were tuned on these same rows and budgets.
+<!-- uc-chped:end -->
 
 ## Instances
 

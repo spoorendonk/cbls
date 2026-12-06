@@ -224,7 +224,7 @@ and the flags in the
 [run record](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/uc-chped/equal-time-hook/readme_run.json)).
 Each row's reference is the lowest objective of both cbls runs, SCIP's and the
 source, so where the hook found a lower value, `pwl`'s and `exact`'s cells
-differ from the table above. The counts are on the [results page](results.md#with-the-uc-hook).
+differ from the table above. The counts are on the [results page](results.md#uc-chped).
 
 cbls without and with the hook, and pwl's and exact's primal integral, all scored
 against this table's reference (cbls per row the median over its seeds):

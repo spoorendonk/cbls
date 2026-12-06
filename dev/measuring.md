@@ -79,7 +79,7 @@ per-row `commit_sha` column; a header comment naming the commit does the job too
 `tests/python/test_minlplib_campaign_report.py`, which pins the aggregates
 derived from the committed tables and `campaign_summary.json` byte for byte,
 #142) and the rows behind the README results table, docs/results.md
-(MIPfeas, MINLPLib, UC-CHPED, UC-CHPED with its hook) and docs/uc-chped.md's
+(MIPfeas, MINLPLib, UC-CHPED with and without its hook) and docs/uc-chped.md's
 two per-row tables and its with-and-without-hook table
 (`tests/python/test_readme_results.py`, `benchmarks/readme_results.py
 --check`, #485, #495). Every other committed table drifts silently and is

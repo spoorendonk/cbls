@@ -77,24 +77,17 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
 ## Results
 
 <!-- results:begin -->
-| Benchmark | Compared against | cbls | Comparator | Reading |
-|---|---|---|---|---|
-| MIPfeas: 211 MIPLIB instances, 60 s | CP-SAT (OR-Tools 9.15.6755) at its defaults | 140 feasible, primal integral 0.390 | 175 feasible, primal integral 0.168 | CP-SAT ahead |
-| MINLPLib: 195 nontrivial instances, 60 s | SCIP 10.0.2 at its defaults | 169 feasible, GM(gap+1) 3.60 | 187 feasible, GM(gap+1) 2.15 | SCIP ahead: ratio 1.68 (95% CI 1.18-2.38), cbls wins/losses/ties 27/62/76 over the 165 in the pool |
-| UC-CHPED: 24 unit-commitment rows, 10-600 s | Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP | lowest primal integral on 23 of 24, best or tied final gap (to 0.01 %) on 6 of 24 | Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; SCIP's MINLP: 0 and 3 of 24 | cbls first to good solutions, Pedroso's method ends better |
+| Benchmark | cbls | Best comparator | Reading |
+|---|---|---|---|
+| MIPfeas: 211 MIPLIB instances, 60 s | 140 feasible, PI 0.390 | CP-SAT: 175 feasible, PI 0.168 | CP-SAT ahead |
+| MINLPLib: 195 instances, 60 s | 169 feasible, GM(gap+1) 3.60 | SCIP: 187 feasible, GM(gap+1) 2.15 | SCIP ahead |
+| UC-CHPED: 24 unit-commitment rows, 10-600 s | with its UC hook: lowest PI on 24 of 24, best or tied final gap on 9 of 24 | Pedroso's method: lowest PI on 0 of 24, best or tied final gap on 18 of 24 | cbls first to good solutions, Pedroso's method ends better |
 
-- Run November 2026: cbls on 16 threads on AMD Ryzen 9 3950X (16 cores, 32 threads), one run
-  (UC-CHPED: the median of 3 seeds on 20 rows); CP-SAT started 32 workers; SCIP single-threaded, 16
-  at once (MINLPLib), on 16 threads (UC-CHPED).
-- Primal integral: the gap to the best known, averaged over the time limit; 0 (best known from the
-  start) to 2 (never feasible); MIPfeas: geometric mean shifted 0.001.
-- GM(gap+1): geometric mean of 1 + % gap (negative as 0) over instances both solve with a finite
-  best known; ratio below 1: cbls ahead; a win: the other's gap+1 over 1 % larger, else a tie.
-- Claim: cbls is behind the exact solvers on MIPLIB and MINLPLib at 60 s; on the non-convex
-  unit-commitment rows it has the lowest primal integral on 23 of 24.
+PI: primal integral (MIPfeas: its shifted geometric mean); GM(gap+1): geometric
+mean of 1 + % gap; lower is better for both. Comparators at their defaults.
 <!-- results:end -->
 
-Per-benchmark tables and known issues: [results](https://spoorendonk.dk/cbls/results.html).
+Hardware, metrics, per-benchmark tables and known issues: [results](https://spoorendonk.dk/cbls/results.html).
 
 ## Usage
 

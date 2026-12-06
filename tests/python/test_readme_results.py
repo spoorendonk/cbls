@@ -119,102 +119,77 @@ def _bullet(body: str, prefix: str) -> str:
 def test_the_block_states_the_headline_numbers(results: rr.Results) -> None:
     body = rr.render(results)
     for text in (
-        "| Benchmark | Compared against | cbls | Comparator | Reading |",
-        "| CP-SAT (OR-Tools 9.15.6755) at its defaults |",
-        "| SCIP 10.0.2 at its defaults |",
-        "| 140 feasible, primal integral 0.390 | 175 feasible, primal integral 0.168 |",
-        "| 169 feasible, GM(gap+1) 3.60 | 187 feasible, GM(gap+1) 2.15 |",
+        "| Benchmark | cbls | Best comparator | Reading |",
+        "| 140 feasible, PI 0.390 | CP-SAT: 175 feasible, PI 0.168 | CP-SAT ahead |",
+        "| 169 feasible, GM(gap+1) 3.60 | SCIP: 187 feasible, GM(gap+1) 2.15 | SCIP ahead |",
         "cbls first to good solutions, Pedroso's method ends better",
     ):
         assert text in body, text
-    assert _bullet(body, "Claim:").startswith(
-        "Claim: cbls is behind the exact solvers on MIPLIB and MINLPLib at 60 s"
-    )
-    uc_line = _line(body, "| UC-CHPED")
-    assert "at its defaults" not in uc_line
-
-
-def test_the_minlplib_reading_gives_the_paired_counts(results: rr.Results) -> None:
-    row = _line(rr.render(results), "| MINLPLib")
-    assert row.endswith(
-        "| SCIP ahead: ratio 1.68 (95% CI 1.18-2.38), cbls wins/losses/ties 27/62/76 "
-        "over the 165 in the pool |"
-    )
 
 
 def test_the_uc_chped_cells_read_across_with_each_arms_counts(results: rr.Results) -> None:
-    """cbls's and the comparators' cells give the same two counts, in the same order."""
+    """The README's UC-CHPED row is cbls with its UC hook (#503) against the SCIP arm ahead
+    on the final gap, each cell the same two counts in the same order."""
     cells = [c.strip() for c in _line(rr.render(results), "| UC-CHPED").split("|")[1:-1]]
-    assert cells[1] == "Pedroso et al. 2014's method on SCIP 11.0.0 preview; SCIP's MINLP"
+    assert cells[1] == "with its UC hook: lowest PI on 24 of 24, best or tied final gap on 9 of 24"
     assert cells[2] == (
-        "lowest primal integral on 23 of 24, best or tied final gap (to 0.01 %) on 6 of 24"
+        "Pedroso's method: lowest PI on 0 of 24, best or tied final gap on 18 of 24"
     )
-    assert cells[3] == (
-        "Pedroso's method: lowest primal integral on 1 of 24, best or tied final gap on 21 of 24; "
-        "SCIP's MINLP: 0 and 3 of 24"
-    )
+
+
+def test_below_the_table_the_block_is_a_short_legend(results: rr.Results) -> None:
+    """Setup, metrics and claims live on the results page; the README keeps a legend."""
+    lines = rr.render(results).splitlines()
+    prose = [line for line in lines if line and not line.startswith("|")]
+    assert prose[0].startswith("PI: primal integral")
+    assert len(prose) <= 2
+    assert all(len(line) <= rr.PAGE_WIDTH for line in prose)
 
 
 #: Every committed record's hardware, as the setup lines print it.
 ON_3950X = "on AMD Ryzen 9 3950X (16 cores, 32 threads)"
 
 
-def test_the_setup_gives_each_sides_threads_and_run_month(results: rr.Results) -> None:
-    """MINLPLib's SCIP rows were run 2026-11-01 and reused: the month covers SCIP's date too."""
-    assert _bullet(rr.render(results), "Run") == (
-        f"Run November 2026: cbls on 16 threads {ON_3950X}, one run (UC-CHPED: the median of "
-        "3 seeds on 20 rows); CP-SAT started 32 workers; SCIP single-threaded, 16 at once "
-        "(MINLPLib), on 16 threads (UC-CHPED)."
-    )
-
-
-def test_runs_across_months_give_the_first_and_last_date(results: rr.Results) -> None:
-    scip = replace(results.minlplib.scip, run_date="2026-10-30")
-    body = rr.render(replace(results, minlplib=replace(results.minlplib, scip=scip)))
-    assert _bullet(body, "Run").startswith(
-        f"Run 2026-10-30 to 2026-11-28: cbls on 16 threads {ON_3950X},"
-    )
-
-
-def test_cbls_threads_that_differ_are_named_per_benchmark(results: rr.Results) -> None:
-    mf = replace(results.mipfeas, cbls_threads=8)
-    body = rr.render(replace(results, mipfeas=mf))
-    assert _bullet(body, "Run").startswith(
-        f"Run November 2026: cbls {ON_3950X}, on 8 threads on MIPfeas, on 16 threads on "
-        "MINLPLib, on 16 threads on UC-CHPED, one run"
-    )
-
-
-def test_hardware_that_differs_is_named_per_benchmark(results: rr.Results) -> None:
-    record = replace(results.uc_chped.record, hardware="Ryzen 5 5600H, 6 cores / 12 threads")
-    body = rr.render(replace(results, uc_chped=replace(results.uc_chped, record=record)))
-    assert _bullet(body, "Run").startswith(
-        f"Run November 2026: cbls on 16 threads (MIPfeas {ON_3950X}, MINLPLib {ON_3950X}, "
-        "UC-CHPED on Ryzen 5 5600H (6 cores, 12 threads)), one run"
-    )
-
-
-def test_hardware_that_differs_only_past_the_threads_is_named_once(results: rr.Results) -> None:
-    # The memory is not printed, so a record without it names the same hardware.
-    record = replace(results.uc_chped.record, hardware="AMD Ryzen 9 3950X, 16 cores / 32 threads")
-    body = rr.render(replace(results, uc_chped=replace(results.uc_chped, record=record)))
-    assert _bullet(body, "Run").startswith(f"Run November 2026: cbls on 16 threads {ON_3950X},")
-
-
 def test_each_page_setup_names_its_runs_hardware(results: rr.Results) -> None:
     for body in (
         rr.render_mipfeas(results.mipfeas),
         rr.render_minlplib(results.minlplib),
-        rr.render_uc_chped(results.uc_chped),
-        rr.render_uc_chped(results.uc_hook, rr.UC_HOOK),
+        rr.render_uc_chped(results),
     ):
         setup = " ".join(body.split("\n\n")[0].split())
         assert ON_3950X in setup, setup
 
 
-def test_the_gm_definition_is_gm_ratios_measure(results: rr.Results) -> None:
+def test_the_results_page_uc_table_counts_both_cbls_runs_at_one_reference(
+    results: rr.Results,
+) -> None:
+    """#503's expected counts: lowest PI, best or tied final gap, alone, for cbls without and
+    with the hook, `pwl` and `exact`, all against the hook rows' reference."""
+    uc = results.uc_joint
+    assert uc.methods == ("cbls", "hook", "pwl", "exact")
+    assert [uc.lowest_integral(m) for m in uc.methods] == [0, 24, 0, 0]
+    assert [uc.best_final_gap(m) for m in uc.methods] == [3, 9, 18, 3]
+    assert [uc.alone_final_gap(m) for m in uc.methods] == [0, 6, 15, 0]
+    body = rr.render_uc_chped(results)
+    setup = " ".join(body.split("\n\n")[0].split())
+    assert setup.startswith(f"Run 2026-11-28 (cbls) and 2026-11-29 (with the UC hook) {ON_3950X}")
+    assert "Each cbls run is the median of seeds 1, 2 and 42" in setup
+    assert "| cbls with the UC hook | **24** | 9 | 6 |" in body
+
+
+def test_the_results_page_uc_table_refuses_runs_that_differ(results: rr.Results) -> None:
+    other = replace(results.uc_hook.record, hardware="Ryzen 5 5600H, 6 cores / 12 threads")
+    moved = replace(results, uc_hook=replace(results.uc_hook, record=other))
+    with pytest.raises(rr.RefusedError, match="hardware other than"):
+        rr.render_uc_chped(moved)
+    fewer = replace(results.uc_hook, cbls_threads=8)
+    with pytest.raises(rr.RefusedError, match="threads other than"):
+        rr.render_uc_chped(replace(results, uc_hook=fewer))
+
+
+def test_the_gm_definition_is_gm_ratios_measure() -> None:
     """A negative gap scores as 0 and only both-solved instances with a finite best known pool."""
-    gm = _bullet(rr.render(results), "GM(gap+1):")
+    gm = _bullet(rr.render_metrics(), "GM(gap+1):")
     assert "geometric mean of 1 + % gap (negative as 0)" in gm
     assert "over instances both solve with a finite best known" in gm
     assert gm_ratio.gap_plus_one(-3.0) == 1.0
@@ -233,25 +208,12 @@ def test_the_worded_win_rule_is_head_to_heads(
     assert gm_ratio.head_to_head(cbls_gap, scip_gap) == outcome
 
 
-def test_the_block_states_each_metrics_resolution_and_range(results: rr.Results) -> None:
-    """The integral's 0 is the best known from the start; UC's final gap ties at 0.01 % (#485)."""
-    body = rr.render(results)
-    integral = _bullet(body, "Primal integral:")
+def test_the_metrics_state_the_integrals_resolution_and_range() -> None:
+    """The integral's 0 is the best known from the start (#485)."""
+    integral = _bullet(rr.render_metrics(), "Primal integral:")
     assert "0 (best known from the start) to 2 (never feasible)" in integral
     assert "the gap to the best known, averaged over the time limit" in integral
     assert "MIPfeas: geometric mean shifted 0.001" in integral
-    assert body.count("(to 0.01 %)") == 1
-
-
-def test_below_the_table_the_block_is_short_bullets(results: rr.Results) -> None:
-    lines = rr.render(results).splitlines()
-    prose = [line for line in lines if line and not line.startswith("|")]
-    assert prose, "no bullets below the table"
-    # The setup bullet names the hardware too (#491), so it takes a third line.
-    assert len(prose) <= 9, "setup in three lines, each metric and the claim in two"
-    for line in prose:
-        assert line.startswith(("- ", "  ")), line
-        assert len(line) <= rr.BULLET_WIDTH, line
 
 
 def test_results_md_reproduce_is_one_bash_block_naming_each_table() -> None:
@@ -336,8 +298,7 @@ def test_a_hand_edited_number_on_the_page_makes_check_fail(
     [
         ("140 feasible", "141 feasible"),
         ("GM(gap+1) 2.15", "GM(gap+1) 2.14"),
-        # The comma keeps it to the table cell: the claim and the prose below repeat the phrase.
-        ("primal integral on 23 of 24,", "primal integral on 24 of 24,"),
+        ("lowest PI on 24 of 24,", "lowest PI on 23 of 24,"),
     ],
 )
 def test_a_hand_edited_number_makes_check_fail(
@@ -1070,24 +1031,21 @@ def test_the_claims_direction_follows_the_summary_as_printed(
 
 
 @pytest.mark.parametrize(("cbls", "cpsat"), [(0.2, 0.2), (0.3901, 0.3904)])
-def test_a_level_mipfeas_summary_reads_level_in_the_cell_and_the_claim(
+def test_a_level_mipfeas_summary_reads_level_in_the_cell(
     results: rr.Results, cbls: float, cpsat: float
 ) -> None:
     level = replace(results.mipfeas, sgm={"cbls": cbls, "cpsat": cpsat})
     body = rr.render(replace(results, mipfeas=level))
     assert _line(body, "| MIPfeas").endswith("| cbls level with CP-SAT |")
-    assert "level with CP-SAT on MIPLIB" in _bullet(body, "Claim:")
 
 
 def test_a_minlplib_ratio_shown_as_one_reads_level(results: rr.Results) -> None:
     shown_one = replace(results.minlplib.score, ratio=1.004)
     body = rr.render(replace(results, minlplib=replace(results.minlplib, score=shown_one)))
-    assert "| cbls level with SCIP: ratio 1.00 (95% CI" in _line(body, "| MINLPLib")
-    assert "level with SCIP on MINLPLib" in _bullet(body, "Claim:")
+    assert _line(body, "| MINLPLib").endswith("| cbls level with SCIP |")
 
 
 def test_a_minlplib_ratio_with_no_pool_reads_not_comparable(results: rr.Results) -> None:
     empty = replace(results.minlplib.score, ratio=math.nan, gm_cbls=math.nan, gm_scip=math.nan)
     body = rr.render(replace(results, minlplib=replace(results.minlplib, score=empty)))
-    assert "| cbls not comparable with SCIP: ratio nan" in _line(body, "| MINLPLib")
-    assert "not comparable with SCIP on MINLPLib" in _bullet(body, "Claim:")
+    assert _line(body, "| MINLPLib").endswith("| cbls not comparable with SCIP |")
