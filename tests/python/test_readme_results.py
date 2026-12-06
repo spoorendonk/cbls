@@ -743,6 +743,30 @@ def _other_budget(rows: Rows) -> Rows:
     return rows
 
 
+def _scip_method(rows: Rows) -> Rows:
+    rows[0]["method"] = "pwl"
+    return rows
+
+
+def _drop_without_hook_row(rows: Rows) -> Rows:
+    return [r for r in rows if (r["instance"], r["periods"]) != ("ucp40", "3")]
+
+
+def _no_incumbent(rows: Rows) -> Rows:
+    for r in rows:
+        if (r["instance"], r["periods"]) == ("ucp40", "3"):
+            r["final_gap_pct"] = ""
+    return rows
+
+
+def _better_than_generic(rows: Rows) -> Rows:
+    """ucp13 T=24's reference moved down, so its gaps can only have risen."""
+    for r in rows:
+        if (r["instance"], r["periods"]) == ("ucp13", "24"):
+            r["final_gap_pct"] = "0.0"
+    return rows
+
+
 def _other_runs(rows: Rows) -> Rows:
     """ucp40 T=3's reference is the same in both tables, so its medians must be too."""
     for r in rows:
@@ -758,7 +782,11 @@ def _other_runs(rows: Rows) -> Rows:
         (_move_reference, "reference other than"),
         (_other_commit, "rows at commit"),
         (_other_budget, "budget other than"),
-        (_other_runs, "not the generic table's runs"),
+        (_other_runs, "at the generic reference, not the generic table's runs"),
+        (_scip_method, "not one cbls run's rows"),
+        (_drop_without_hook_row, "rows differ"),
+        (_no_incumbent, "no cbls run with an incumbent"),
+        (_better_than_generic, "below the generic table's"),
     ],
 )
 def test_without_hook_rows_not_the_generic_runs_at_the_hook_reference_are_refused(

@@ -851,12 +851,38 @@ class UcHookEffect:
     rows: list[tuple[UcRow, tuple[float, float], tuple[float, float]]]
 
 
+def _without_hook_row(
+    where: str, cells: list[dict[str, str]], row: UcRow, same: UcRow, seeds: list[str] | None
+) -> tuple[float, float]:
+    """One row's (median PI, median final gap %) from `without_hook.csv`, refused unless it is
+    the generic table's runs (`same`) at the hook row's reference."""
+    if sorted(c["seed"] for c in cells) != seeds:
+        raise RefusedError(f"{where}: seeds other than the generic run record's")
+    if {float(c["reference"]) for c in cells} != {row.reference}:
+        raise RefusedError(f"{where}: reference other than the hook row's {row.reference!r}")
+    if {float(c["budget_s"]) for c in cells} != {row.budget_seconds}:
+        raise RefusedError(f"{where}: budget other than the hook row's")
+    gaps = [float(c["final_gap_pct"]) for c in cells if c["final_gap_pct"]]
+    if not gaps:
+        raise RefusedError(f"{where}: no cbls run with an incumbent")
+    without = (
+        statistics.median(float(c["primal_integral"]) for c in cells),
+        statistics.median(gaps),
+    )
+    # The same runs as the generic table: equal medians at its reference, and at a lower one
+    # no smaller (a lower reference only raises every gap, so every integral too).
+    pi, gap = same.primal_integral["cbls"], same.final_gap["cbls"]
+    if same.reference == row.reference and without != (pi, gap):
+        raise RefusedError(f"{where}: at the generic reference, not the generic table's runs")
+    if gap is None or without[0] < pi or without[1] < gap:
+        raise RefusedError(f"{where}: below the generic table's, not the generic table's runs")
+    return without
+
+
 def uc_hook_effect(generic: UcChped, hook: UcChped) -> UcHookEffect:
     """`without_hook.csv`: the generic run's cbls rows (its commit, its seeds) re-scored
-    against each hook row's reference; refused otherwise, with a row where no run found a
-    solution (its gap is the median over the seeds that did, as `_uc_row`'s), or where the
-    two references agree but the medians differ from the generic table's."""
-    generic_rows = {(r.instance, r.periods): r for r in generic.rows}
+    against each hook row's reference, refused otherwise (`_without_hook_row`); a row's gap
+    is the median over the seeds that found a solution, as `_uc_row`'s."""
     path = UC_HOOK_DIR / UC_WITHOUT_HOOK
     load_run_record(UC_HOOK_DIR, [UC_WITHOUT_HOOK])
     with path.open(newline="") as fh:
@@ -864,37 +890,24 @@ def uc_hook_effect(generic: UcChped, hook: UcChped) -> UcHookEffect:
     if {r["method"] for r in raw} != {"cbls"} or len({r["solver"] for r in raw}) != 1:
         raise RefusedError(f"{path}: not one cbls run's rows")
     _same_commit(raw[0]["solver"].removeprefix("cbls "), generic.record, str(path))
-    expected_seeds = _cbls_seeds(generic.record, UC_CHPED_DIR / RUN_RECORD)
+    seeds = _cbls_seeds(generic.record, UC_CHPED_DIR / RUN_RECORD)
     grouped: dict[tuple[str, int], list[dict[str, str]]] = {}
     for r in raw:
         grouped.setdefault((r["instance"], int(r["periods"])), []).append(r)
     by_row = {(r.instance, r.periods): r for r in hook.rows}
+    generic_rows = {(r.instance, r.periods): r for r in generic.rows}
     if set(grouped) != set(by_row):
         raise RefusedError(f"{path}: rows differ from {UC_HOOK_DIR / 'primal_integral.csv'}'s")
     rows = []
     for pair, cells in grouped.items():
         row = by_row[pair]
-        where = f"{path}: {pair[0]} T={pair[1]}"
-        if sorted(c["seed"] for c in cells) != expected_seeds.get(pair[1]):
-            raise RefusedError(f"{where}: seeds other than the generic run record's")
-        if {float(c["reference"]) for c in cells} != {row.reference}:
-            raise RefusedError(f"{where}: reference other than the hook row's {row.reference!r}")
-        if {float(c["budget_s"]) for c in cells} != {row.budget_seconds}:
-            raise RefusedError(f"{where}: budget other than the hook row's")
-        gaps = [float(c["final_gap_pct"]) for c in cells if c["final_gap_pct"]]
         with_gap = row.final_gap["cbls"]
-        if not gaps or with_gap is None:
-            raise RefusedError(f"{where}: no cbls run with an incumbent")
-        without = (
-            statistics.median(float(c["primal_integral"]) for c in cells),
-            statistics.median(gaps),
-        )
-        same = generic_rows[pair]
-        if same.reference == row.reference and without != (
-            same.primal_integral["cbls"],
-            same.final_gap["cbls"],
-        ):
-            raise RefusedError(f"{where}: at the generic reference, not the generic table's runs")
+        if with_gap is None:
+            raise RefusedError(
+                f"{UC_HOOK_DIR / 'primal_integral.csv'}: {pair}: no hook run with an incumbent"
+            )
+        where = f"{path}: {pair[0]} T={pair[1]}"
+        without = _without_hook_row(where, cells, row, generic_rows[pair], seeds.get(pair[1]))
         rows.append((row, without, (row.primal_integral["cbls"], with_gap)))
     return UcHookEffect(rows=sorted(rows, key=lambda r: _uc_order(r[0])))
 
@@ -1413,7 +1426,11 @@ def render_uc_rows(uc: UcChped, arm: UcArm = UC_GENERIC) -> str:
 def render_uc_hook_effect(effect: UcHookEffect) -> str:
     """The application page's with-and-without table: rows where each has the lower median
     primal integral and final gap, both as the per-row tables print them (4 and 2 decimals;
-    a tie there counts for neither), each one's median over the rows, and the rows file."""
+    a tie there counts for neither), each one's median over the rows, and the rows file.
+
+    Unlike `lowest_integral` and the per-row tables' bold (raw values, one arm against two
+    SCIP methods), this counts at the printed digits: two cbls runs a reader compares side by
+    side, as #473's read-out did (#502)."""
     n = len(effect.rows)
 
     def integral(v: float) -> float:
