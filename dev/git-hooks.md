@@ -127,10 +127,14 @@ gated file imports is checked anyway (#154, #155).
 
 ## Self-Review
 
-**Code you produced gets reviewed before it lands on main.** A fresh, cold
-subagent runs `/code-review` on your unpushed commits, and you act on what it
-finds; the review is not a formality you
-report having done. The pre-push hook is the backstop, not the review.
+**Code you produced gets reviewed before it lands on main.** One fresh agent
+(Opus 5.5, or read-only Codex `gpt-6.2-sol`; wcp's shared rule 5) reviews your
+unpushed commits directly, and you act on what it finds; the review is not a
+formality you report having done. Its prompt gives the commit range, the
+requirement (the issue) and the rules it checks against, and tells it not to
+invoke the `code-review` skill and to start no other agent: from a subagent the
+skill forks a reviewer that has none of those rules. The pre-push hook is the
+backstop, not the review.
 
 **Then record the review, and push it with the commit**, or `pre-push` will
 refuse the push:
@@ -176,7 +180,7 @@ do not matter; staged and unstaged changes to tracked files do.
 
 ## Agent Self-Review
 
-**Code produced by any agent or agent team must be reviewed before it can merge to main** — solo work by one cold reviewer running `/code-review` on the commits, a team run by one cold reviewer per issue (below). No subagent returns unreviewed work; no orchestrator merges unreviewed work. This applies to every agent team, not just the parallel-issue workflow.
+**Code produced by any agent or agent team must be reviewed before it can merge to main** — solo work by one cold reviewer reviewing the commits directly (**Self-Review**: never through the `code-review` skill), a team run by one cold reviewer per issue (below). No subagent returns unreviewed work; no orchestrator merges unreviewed work. This applies to every agent team, not just the parallel-issue workflow.
 
 **One reviewer per issue** (user decision, 2026-10-03). In a team run, each
 issue gets exactly **one** cold reviewer: a separate agent that did not write

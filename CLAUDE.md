@@ -166,8 +166,9 @@ Commits: Conventional Commits (`feat`, `fix`, `refactor`, `test`, `docs`,
 Follow wcp's rules for a goal's issues, one at a time: issue check (plan as an
 issue comment when unclear; re-plan if a later issue's plan changes it) →
 implement → gate (the full fences, even for a trivial-looking change) and
-commit → **one cold reviewer** (a fresh subagent running `/code-review` on
-unpushed commits; a fresh one again for round two), at most two rounds, fix
+commit → **one cold reviewer** (one fresh agent reviews unpushed commits
+directly, never via the `code-review` skill: `dev/git-hooks.md`; a fresh one
+for round two), at most two rounds, fix
 between them → record the receipt on a clean tree, push, close. A real
 finding left after round two, or out of scope, becomes its own issue. File
 only what has a concrete failure scenario or a missing acceptance
