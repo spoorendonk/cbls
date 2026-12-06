@@ -172,6 +172,6 @@ done
 .venv/bin/python benchmarks/uc-chped/score.py runs/uc/hook1.csv runs/uc/hook2.csv runs/uc/hook42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/hooktrace1.csv --trace 2:runs/uc/hooktrace2.csv --trace 42:runs/uc/hooktrace42.csv --rows $uc/equal-time-hook/primal_integral.csv
 
 # UC-CHPED without the hook at the hook rows' references (without_hook.csv): the generic runs' cbls rows rescored,
-# each longer row's call adding --rows-append as above
+# each longer row's call adding --rows-append as above and keeping --reference-from
 .venv/bin/python benchmarks/uc-chped/score.py runs/uc/seed1.csv runs/uc/seed2.csv runs/uc/seed42.csv --roster ucp13:1,3,6,12,24 ucp40:1,3,6,12,24 ucp100:1,3,6,12,24 ucp200:1,3,6,12,24 --scip runs/uc/pwl.jsonl --scip runs/uc/exact.jsonl --trace 1:runs/uc/trace1.csv --trace 2:runs/uc/trace2.csv --trace 42:runs/uc/trace42.csv --rows $uc/equal-time-hook/without_hook.csv --reference-from $uc/equal-time-hook/primal_integral.csv
 ```

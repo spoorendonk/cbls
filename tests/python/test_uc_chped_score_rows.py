@@ -178,7 +178,8 @@ def test_rows_append_refuses_another_header_and_a_row_already_there(tmp_path: Pa
     assert "has these rows already" in stderr
     assert "('ucp13', '1', 'cbls', '1')" in stderr
     assert rows.read_text() == before
-    assert "refused" in refused(*campaign(tmp_path), "--rows", tmp_path / "no.csv", "--rows-append")
+    missing = refused(*campaign(tmp_path), "--rows", tmp_path / "no.csv", "--rows-append")
+    assert "no.csv" in missing, missing
 
 
 def references_file(tmp_path: Path, references: dict[tuple[str, int], list[float]]) -> Path:
@@ -265,7 +266,8 @@ def test_rows_need_the_equal_time_inputs(tmp_path: Path) -> None:
     assert "give --scip and --trace" in stderr
 
 
-def test_a_row_with_no_incumbent_anywhere_has_no_rows(tmp_path: Path) -> None:
+def _no_incumbent_campaign(tmp_path: Path) -> list[object]:
+    """`campaign` with no method finding an incumbent on ucp100-48p T=48."""
     tables, traces = [], []
     for s in (1, 2):
         rows = [r for r in seed_rows(s, search_config=EQ_CONFIG) if r["instance"] != "ucp100-48p"]
@@ -276,10 +278,24 @@ def test_a_row_with_no_incumbent_anywhere_has_no_rows(tmp_path: Path) -> None:
             fh.write("ucp100-48p,48,3,3,7,,0,abc1234\n")  # the closing row, no incumbent
         traces.append(f"--trace={s}:{trace}")
     scip = write_jsonl(tmp_path / "scip.jsonl", complete([]))
+    return [*tables, *ROSTER, "--scip", scip, *traces]
+
+
+def test_a_row_with_no_incumbent_anywhere_has_no_rows(tmp_path: Path) -> None:
     rows_path = tmp_path / "rows.csv"
-    stderr = refused(*tables, *ROSTER, "--scip", scip, *traces, "--rows", rows_path)
+    stderr = refused(*_no_incumbent_campaign(tmp_path), "--rows", rows_path)
     assert "ucp100-48p T=48 has no incumbent from any method" in stderr
     assert not rows_path.exists()
+
+
+def test_a_given_reference_scores_a_row_with_no_incumbent_of_its_own(tmp_path: Path) -> None:
+    """With no incumbent here, no own reference bounds the given one (#505)."""
+    rows_path = tmp_path / "rows.csv"
+    given = references_file(tmp_path, JOINT)
+    scored(*_no_incumbent_campaign(tmp_path), "--rows", rows_path, "--reference-from", given)
+    with rows_path.open(newline="") as fh:
+        long = [r for r in csv.DictReader(fh) if r["instance"] == "ucp100-48p"]
+    assert [(r["reference"], r["final_gap_pct"]) for r in long] == [("4000.0", ""), ("4000.0", "")]
 
 
 @pytest.mark.parametrize("which", ["table", "scip", "trace", "reference", "out", "published"])

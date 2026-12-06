@@ -39,7 +39,7 @@ THE MEASURE, one line per (instance, horizon):
   `--rows-append` adds them to an existing `--rows` file instead, so a campaign's calls
   (the rows up to 24 periods, then each longer row alone) build one file.
 * `--reference-from ROWS.csv` scores cbls against each row's `reference` in that
-  `--rows` file (another campaign's, pooled with this one's), writes the cbls rows
+  `--rows` file (another campaign's, at most this one's own), writes the cbls rows
   alone to `--rows` and no Markdown, which would mix two references:
   `equal-time-hook/without_hook.csv` is `equal-time/`'s runs at the hook rows'
   references.
@@ -85,14 +85,16 @@ REFUSALS (exit 2, naming what is wrong; nothing is written):
   roster row or method, or whose threads or per-horizon budget (at the table's four
   digits) differ from cbls's;
 * with `--rows`: no `--scip` or `--trace`, a `--rows` that is an input or the
-  published table, a row with no reference; `--rows-append` onto a file not in the
+  published table, a row with no reference; `--rows-append` without `--rows`, or onto
+  a file not in the
   rows' columns or holding one of this call's (instance, periods, method, seed);
   `--reference-from` without `--rows` or with `--out`, a file missing a roster row,
-  giving one row two references, or one above this campaign's own (a pooled
-  reference can only be lower).
+  giving one row two references, or one above this campaign's own (its gaps would
+  go negative).
 
-`--roster` replaces the published `ROSTER` for a smoke, and every output says so on
-its first line.
+`--roster` replaces the published `ROSTER`: for a smoke, and the Markdown says so on
+its first line; and for each part of a published campaign's `--rows` file (the rows
+up to 24 periods, each longer row alone), whose rows carry no such line (#505).
 """
 
 from __future__ import annotations
@@ -1147,8 +1149,8 @@ def read_references(path: Path) -> dict[Pair, float]:
 def rows_reference(
     pair: Pair, campaign: Campaign, scip: Scip, traces: Traces, given: dict[Pair, float] | None
 ) -> float:
-    """The campaign's own z*, or `--reference-from`'s, which pools more runs and so can only
-    be lower (#505)."""
+    """The campaign's own z*, or `--reference-from`'s, which must be at most it, or this
+    campaign's gaps go negative (#505); with no incumbent of its own, any given one."""
     own = reference_value(pair, campaign, scip, traces)
     where = f"{pair[0]} T={pair[1]}"
     if given is None:
@@ -1160,7 +1162,7 @@ def rows_reference(
     if own is not None and given[pair] > own:
         raise RefusedError(
             f"--reference-from: {where}'s reference {given[pair]!r} is above this campaign's "
-            f"own {own!r}: one pooled with its runs can only be lower"
+            f"own {own!r}: its gaps would go negative"
         )
     return given[pair]
 
