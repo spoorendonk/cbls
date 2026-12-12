@@ -43,7 +43,9 @@ rows are committed under `benchmarks/instances/<benchmark>/`.
 Run 2026-11-02 on AMD Ryzen 9 3950X (16 cores, 32 threads): 211 held-out MIPLIB
 instances (`roster.csv` less 22 tuning ones), 60 s each; cbls seed 1 on 16
 threads; CP-SAT (OR-Tools 9.15.6755) at its defaults, 32 workers, on its
-presolved model. Rows:
+presolved model. The penalty is the one in MIPfeas's own scoring script. Its
+rule that scores 2 for a run stopping over 1 s early above the reference is not
+applied; it would hit 13 CP-SAT runs and 0 cbls runs. Rows:
 [`benchmarks/instances/mipfeas/comparison.csv`](https://github.com/spoorendonk/cbls/blob/main/benchmarks/instances/mipfeas/comparison.csv).
 
 | Solver | Feasible | Matched the MIPLIB reference | Primal integral, SGM | mean | median | Did not search |

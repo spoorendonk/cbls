@@ -39,6 +39,7 @@ def test_the_mipfeas_rows_give_the_posted_feasible_counts_and_integrals() -> Non
     assert mf.sgm["cpsat"] == pytest.approx(0.167, abs=5e-4)
     assert (mf.cpsat_version, mf.cbls_threads, mf.cpsat_workers) == ("9.15.6755", 16, 32)
     assert mf.record.run_date == "2026-11-02"
+    assert mf.stopped_early == {"cbls": 0, "cpsat": 13}
 
 
 def test_the_minlplib_rows_give_the_posted_gm_ratio() -> None:

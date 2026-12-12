@@ -68,6 +68,7 @@ if __package__ in (None, ""):
 
 from benchmarks.common.primal_integral import (  # noqa: E402
     GEOMETRIC_MEAN_SHIFT,
+    NO_SOLUTION_GAP,
     ZERO_TOLERANCE,
     shifted_geometric_mean,
 )
@@ -276,6 +277,18 @@ class Mipfeas:
     #: The roster instances left out as tuning ones, and the seed of the cbls config cells.
     tuned: int = 0
     cbls_seed: int = 0
+    #: Published rows MIPfeas's own script would score 2 for stopping early (`_stopped_early`).
+    stopped_early: dict[str, int] = field(default_factory=dict)
+
+
+def _stopped_early(row: dict[str, str], budget: float) -> bool:
+    """Whether `create_primalintegral.py`'s early-stop rule, which the scorer leaves out
+    (#506), would score the row 2: over 1 s before the limit, above the reference."""
+    return (
+        row["solve_seconds"] != ""
+        and float(row["solve_seconds"]) < budget - 1
+        and 0 < float(row["final_gap"]) < NO_SOLUTION_GAP
+    )
 
 
 def _comparison_rows(path: Path) -> list[dict[str, str]]:
@@ -383,9 +396,10 @@ def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
     cpsat_workers = workers_used.pop() if len(workers_used) == 1 else ""
     if not cpsat_workers.isdigit():
         raise RefusedError(f"{path}: CP-SAT rows do not record one worker count")
+    budget = _header_budget(path)
     return Mipfeas(
         instances=len({r["instance"] for r in rows}),
-        budget_seconds=_header_budget(path),
+        budget_seconds=budget,
         feasible=feasible,
         sgm=sgm,
         cpsat_version=versions.pop(),
@@ -404,6 +418,10 @@ def mipfeas_summary(directory: Path = MIPFEAS_DIR) -> Mipfeas:
         },
         tuned=len(read_roster(directory / "roster.csv")) - len(held_out),
         cbls_seed=int(cbls_seed),
+        stopped_early={
+            e: sum(r["engine"] == e and _stopped_early(r, budget) for r in published)
+            for e in engines
+        },
     )
 
 
@@ -1187,8 +1205,10 @@ def render_mipfeas(mf: Mipfeas, directory: Path = MIPFEAS_DIR) -> str:
         f"instances (`roster.csv` less {mf.tuned} tuning ones), {mf.budget_seconds:g} s each; "
         f"cbls seed {mf.cbls_seed} {_threads(mf.cbls_threads)}; CP-SAT (OR-Tools "
         f"{mf.cpsat_version}) at its defaults, {mf.cpsat_workers} workers, on its presolved "
-        "model. Rows: "
-        f"{_rows_link(directory, 'comparison.csv')}."
+        "model. The penalty is the one in MIPfeas's own scoring script. Its rule that scores "
+        "2 for a run stopping over 1 s early above the reference is not applied; it would "
+        f"hit {mf.stopped_early['cpsat']} CP-SAT runs and {mf.stopped_early['cbls']} cbls runs. "
+        f"Rows: {_rows_link(directory, 'comparison.csv')}."
     )
 
     def column(header: str, values: Mapping[str, float], digits: int, lower: bool) -> Column:
