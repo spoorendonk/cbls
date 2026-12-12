@@ -3,11 +3,13 @@ relative primal gap MINLPLib and UC-CHPED (#442) average in it.
 
 `primal_gap` is the formula in the text of the MIPfeas blog post. MIPfeas itself
 scores with its own script's penalty, `benchmarks/mipfeas/primal_integral.py`'s
-`script_penalty` (#506). MINLPLib and UC-CHPED keep this one on purpose. Their
-references are best-known values, not proven optima, so a better incumbent is a
-legitimate result, where the script scores that whole run 2. The script's floor of
-1 in the denominator would also make the gap absolute on MINLPLib's objectives
-below 1; on UC-CHPED's costs, all far above 1, it would change nothing.
+`script_penalty` (#506). MINLPLib and UC-CHPED keep this one on purpose.
+MINLPLib's references are best-known values, not proven optima, so a better
+incumbent is a legitimate result, where the script scores that whole run 2; and the
+script's floor of 1 in the denominator would make the gap absolute on its objectives
+below 1. UC-CHPED's costs are far above 1 and its reference is the lowest objective
+any compared run reached, so there the two agree up to the script's rounding to six
+decimals, which would only lose digits.
 """
 
 from __future__ import annotations

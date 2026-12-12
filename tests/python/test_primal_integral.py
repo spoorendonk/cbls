@@ -148,10 +148,18 @@ def test_score_instance_flags_a_run_better_than_a_proven_optimum_and_scores_it_2
     assert (scored.final_gap, scored.primal_integral) == (NO_SOLUTION_GAP, NO_SOLUTION_GAP)
 
 
-def test_the_table_says_why_a_run_better_than_the_reference_scores_2(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("traced", "final"),
+    [(99.0, 99.0), (99.0, 100.0), (100.0, 99.0)],
+    ids=["both", "only-in-the-trace", "only-the-final-objective"],
+)
+def test_the_table_says_why_a_run_better_than_the_reference_scores_2(
+    tmp_path: Path, traced: float, final: float
+) -> None:
     # A best-known reference raises no below_reference flag, so the cell is all there is.
-    record: dict[str, object] = {"status": "feasible", "objective": 99.0}
-    _write_result(tmp_path, "cbls", "inst", record, trace=[(0.0, 99.0)])
+    # CP-SAT's trace comes from its log and its objective from the result: they can differ.
+    record: dict[str, object] = {"status": "feasible", "objective": final}
+    _write_result(tmp_path, "cbls", "inst", record, trace=[(0.0, traced)])
     scored = _score(tmp_path, kind="best")
     assert not scored.below_reference
     out = tmp_path / "comparison.csv"

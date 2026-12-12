@@ -309,10 +309,15 @@ def script_penalty(incumbent: float | None, reference: float) -> float:
     return abs(gap)  # not `gap`: a tiny negative difference rounds to -0.0
 
 
+def beats_reference(trace: list[tuple[float, float]], reference: float) -> bool:
+    """Whether any incumbent is better than the reference, by the script's rounding."""
+    return any(_script_gap(objective, reference) < 0 for _, objective in trace)
+
+
 def script_integral(trace: list[tuple[float, float]], reference: float, budget: float) -> float:
     """`create_primalintegral.py`'s primal integral: 2 for the whole run if any
     incumbent is better than the reference, else `script_penalty`'s time average."""
-    if any(_script_gap(objective, reference) < 0 for _, objective in trace):
+    if beats_reference(trace, reference):
         return NO_SOLUTION_GAP
     return primal_integral(trace, reference, budget, gap=script_penalty)
 
@@ -426,6 +431,9 @@ class Scored(NamedTuple):
     #: read only where the table names its mode, so a table whose CP-SAT rows
     #: were all killed still says which baseline it ran.
     arm_config: str = ""
+    #: An incumbent or the final objective is better than the reference, so the run
+    #: scores 2. Wider than `below_reference`: any reference, the script's rounding.
+    beats_reference: bool = False
 
 
 def load_trace(path: Path) -> list[tuple[float, float]]:
@@ -594,10 +602,11 @@ def score_instance(
 
     trace = load_trace(results_dir / engine / f"{instance}.trace.csv")
     trace_points = len(trace)
-    if status == "feasible" and objective is not None and not trace:
-        # A result without a profile still has a known end state; treat the solution
-        # as arriving at the buzzer rather than dropping the instance.
-        trace = [(budget, objective)]
+    if status == "feasible" and objective is not None:
+        # The end state, as the script's `E` record holds it: no time at the buzzer,
+        # but checked against the reference like any incumbent. It is also the whole
+        # profile of a result that has none.
+        trace = [*trace, (budget, objective)]
     if status != "feasible" or withheld:
         trace = []
 
@@ -668,6 +677,7 @@ def score_instance(
         driver_cpu_seconds=_measured(driver, "cpu_seconds"),
         cpu_wall_ratio=_measured(driver, "cpu_wall_ratio"),
         arm_config=config_string(raw_arm) if isinstance(raw_arm, dict) else "",
+        beats_reference=beats_reference(trace, reference_value),
     )
 
 
@@ -2284,8 +2294,7 @@ def _failure_reason(row: Scored) -> str:
         return f"verification {row.verification}: {detail}"
     if row.withheld:
         return f"withheld: {row.verification_reason or row.verification}"
-    if row.objective is not None and _script_gap(row.objective, row.reference_value) < 0:
-        # `below_reference` is narrower: proven optima only, and a wider tolerance.
+    if row.beats_reference:
         return "better than the reference: the run scores 2"
     return ""
 
