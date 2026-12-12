@@ -35,8 +35,8 @@ def test_the_mipfeas_rows_give_the_posted_feasible_counts_and_integrals() -> Non
     mf = rr.mipfeas_summary()
     assert (mf.instances, mf.budget_seconds) == (211, 60.0)
     assert mf.feasible == {"cbls": 140, "cpsat": 175}
-    assert mf.sgm["cbls"] == pytest.approx(0.390, abs=5e-4)
-    assert mf.sgm["cpsat"] == pytest.approx(0.168, abs=5e-4)
+    assert mf.sgm["cbls"] == pytest.approx(0.383, abs=5e-4)
+    assert mf.sgm["cpsat"] == pytest.approx(0.167, abs=5e-4)
     assert (mf.cpsat_version, mf.cbls_threads, mf.cpsat_workers) == ("9.15.6755", 16, 32)
     assert mf.record.run_date == "2026-11-02"
 
@@ -120,7 +120,7 @@ def test_the_block_states_the_headline_numbers(results: rr.Results) -> None:
     body = rr.render(results)
     for text in (
         "| Benchmark | cbls | Best comparator | Reading |",
-        "| 140 feasible, PI 0.390 | CP-SAT: 175 feasible, PI 0.168 | CP-SAT ahead |",
+        "| 140 feasible, PI 0.383 | CP-SAT: 175 feasible, PI 0.167 | CP-SAT ahead |",
         "| 169 feasible, GM(gap+1) 3.60 | SCIP: 187 feasible, GM(gap+1) 2.15 | SCIP ahead |",
         "| cbls with the UC hook first to good solutions, Pedroso's method ends better |",
     ):

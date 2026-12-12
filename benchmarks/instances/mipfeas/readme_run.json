@@ -1,7 +1,7 @@
 {
   "benchmark": "MIPfeas",
   "rows": {
-    "comparison.csv": "f2e75b74e8878175bc87f242d6a25c7739d4f142e25890319236f6e10a760193",
+    "comparison.csv": "126e9ba359c760d7a848817462b4db3fc7a854f40827b9c6033c05659b9570fa",
     "roster.csv": "4ec16ab41ae5e2a5bfa67695b87dc0b826bc7b83289acc824afeb00725e6b671",
     "tuned.txt": "fc79ac1d20812b8d1dde8d2c23c41c58e2a4c3810005b5d856120ab013e91390"
   },
@@ -11,6 +11,6 @@
   "hardware_source": "simon-workstation, as the machine block of the campaign's run_record.json gives it, 2026-11-02 (https://github.com/spoorendonk/cbls/issues/255#issuecomment-6566503731).",
   "run": "2026-11-01 16:41Z to 2026-11-02 00:38Z on one host; 60 s per instance and engine; cbls seed 1 on 16 threads pinned to cores 0-15; CP-SAT (OR-Tools 9.15.6755) at its defaults: presolve on, full portfolio, unpinned, 32 workers started",
   "roster": "roster.csv less the 22 tuning instances of tuned.txt: 211 held-out instances",
-  "scored_with": "benchmarks/mipfeas/primal_integral.py --budget 60 over the run's results directory; comparison.csv is its output, unchanged",
+  "scored_with": "benchmarks/mipfeas/primal_integral.py --budget 60 over the run's results directory; comparison.csv is its output, unchanged; rescored 2026-12-12 from the same results with the benchmark script's penalty (https://github.com/spoorendonk/cbls/issues/506)",
   "record": "https://github.com/spoorendonk/cbls/issues/255#issuecomment-6566503731"
 }

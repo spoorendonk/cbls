@@ -190,9 +190,9 @@ across a sign flip, and 2 for the whole run when an incumbent is better than the
 reference; averaged over the budget, ranked by shifted geometric mean (shift
 0.001). The script's 2 for a run that stops early above the reference is not
 applied. MINLPLib and UC-CHPED keep the relative gap without the floor
-(`common/primal_integral.py` says why). The committed `comparison.csv` and
-`smoke_comparison.csv` predate this: they are scored with that relative gap,
-and the first is rescored once its run's traces are at hand ([#506]).
+(`common/primal_integral.py` says why). The committed
+`smoke_comparison.csv` predates this and is scored with that relative gap; no
+incumbent in it is below 1, so only the rounding differs.
 `primal_integral.py` writes the table and a report beside it (defects,
 feasibility parity, shape check, trace health, time, machine record). A
 roster short of 233 is labelled a wiring check. The published table scores

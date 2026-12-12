@@ -79,7 +79,7 @@ no proof of optimality or infeasibility; tightly coupled equality rows are slow.
 <!-- results:begin -->
 | Benchmark | cbls | Best comparator | Reading |
 |---|---|---|---|
-| MIPfeas: 211 MIPLIB instances, 60 s | 140 feasible, PI 0.390 | CP-SAT: 175 feasible, PI 0.168 | CP-SAT ahead |
+| MIPfeas: 211 MIPLIB instances, 60 s | 140 feasible, PI 0.383 | CP-SAT: 175 feasible, PI 0.167 | CP-SAT ahead |
 | MINLPLib: 195 nontrivial instances, 60 s | 169 feasible, GM(gap+1) 3.60 | SCIP: 187 feasible, GM(gap+1) 2.15 | SCIP ahead |
 | UC-CHPED: 24 unit-commitment rows, 10-600 s | with its UC hook (tuned on these rows): lowest PI on 24 of 24, best or tied final gap on 9 of 24 | Pedroso's method: lowest PI on 0 of 24, best or tied final gap on 18 of 24 | cbls with the UC hook first to good solutions, Pedroso's method ends better |
 

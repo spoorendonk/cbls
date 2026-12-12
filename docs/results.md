@@ -5,7 +5,6 @@
 - `Set` variables are expressible, not competitive: on weighted OR-Library set covering, the `Set` encoding landed several times above the optimum, where the same model in Bools came close to it (measured on an older engine, `35ec07c`).
 - `List` variables have no published result: CVRP is an example only.
 - UC-CHPED's `ucp100` and `ucp200` are built here from `ucp40`, with no published bounds: their gaps are to the best result any method in the same table found.
-- The MIPfeas table below was scored with the gap `|x - x*| / max(|x|, |x*|)`, not yet with the benchmark's own, which has a floor of 1 in the denominator; the two differ on instances whose values are below 1 ([#506](https://github.com/spoorendonk/cbls/issues/506)).
 
 ## The solvers compared
 
@@ -49,8 +48,8 @@ presolved model. Rows:
 
 | Solver | Feasible | Matched the MIPLIB reference | Primal integral, SGM | mean | median | Did not search |
 |---|---|---|---|---|---|---|
-| cbls | 140 | 22 | 0.390 | 0.948 | 0.750 | **0** |
-| CP-SAT | **175** | **87** | **0.168** | **0.605** | **0.172** | 10 |
+| cbls | 140 | 22 | 0.383 | 0.945 | 0.746 | **0** |
+| CP-SAT | **175** | **86** | **0.167** | **0.602** | **0.172** | 10 |
 <!-- mipfeas:end -->
 
 ## MINLPLib
