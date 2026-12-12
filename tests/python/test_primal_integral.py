@@ -32,6 +32,8 @@ from benchmarks.mipfeas.primal_integral import (
     render_report,
     run_record_section,
     score_instance,
+    script_integral,
+    script_penalty,
     summarize,
     versions_line,
     write_comparison,
@@ -79,6 +81,85 @@ _PASSING: dict[str, object] = {
 )
 def test_primal_gap(incumbent: float | None, reference: float, gap: float) -> None:
     assert primal_gap(incumbent, reference) == pytest.approx(gap)
+
+
+@pytest.mark.parametrize(
+    ("incumbent", "reference", "penalty"),
+    [
+        (None, 100.0, 2.0),
+        (200.0, 100.0, 0.5),
+        # Both below 1: the floor of 1 in the denominator makes the gap absolute.
+        (0.05, 0.0268, 0.0232),
+        (-0.1453295202641222, -0.1697235270583, 0.024394),
+        (0.5, 0.0, 0.5),
+        (5.0, 0.0, 1.0),
+        (0.0, 0.0, 0.0),
+        # Six decimals: 4e-7 off is at the reference on either side, 8e-7 is 1e-6 above.
+        (1.0000004, 1.0, 0.0),
+        (0.9999996, 1.0, 0.0),
+        (1.0000008, 1.0, 1e-6),
+        # Better than the reference by more than the rounding: the run scores 2.
+        (0.999999, 1.0, 2.0),
+        (99.0, 100.0, 2.0),
+        # Opposite signs: 1 above a negative reference, 2 below a positive one.
+        (5.0, -3.0, 1.0),
+        (-5.0, 3.0, 2.0),
+        # The script has no near-zero rule, so its sign rule holds here too.
+        (1e-9, -1e-9, 1.0),
+    ],
+)
+def test_script_penalty_is_create_primalintegral_pys(
+    incumbent: float | None, reference: float, penalty: float
+) -> None:
+    """Source: `calculate_primal_integral` in `create_primalintegral.py`, MIPfeas's
+    results archive of 2026-11-23 (#506); the values are its `gamma`, and 2 where it
+    returns 2 for the run."""
+    value = script_penalty(incumbent, reference)
+    assert value == pytest.approx(penalty, abs=1e-12)
+    assert math.copysign(1.0, value) == 1.0  # -0.0 would print as "-0"
+
+
+def test_script_integral_averages_the_scripts_penalty() -> None:
+    trace = [(10.0, 0.5268), (40.0, 0.0268)]
+    assert script_integral(trace, 0.0268, 60.0) == pytest.approx((2.0 * 10 + 0.5 * 30) / 60)
+
+
+@pytest.mark.parametrize("better_at", [10.0, 90.0], ids=["in-the-budget", "past-the-budget"])
+def test_script_integral_scores_a_run_better_than_the_reference_2(better_at: float) -> None:
+    # The script returns 2 for the whole run, however good its incumbents before.
+    assert script_integral([(0.0, 100.0), (better_at, 99.0)], 100.0, 60.0) == NO_SOLUTION_GAP
+
+
+def test_score_instance_scores_with_the_scripts_penalty(tmp_path: Path) -> None:
+    record: dict[str, object] = {"status": "feasible", "objective": 0.05}
+    _write_result(tmp_path, "cbls", "inst", record, trace=[(30.0, 0.05)])
+    scored = _score(tmp_path, reference=0.0268)
+    assert scored.final_gap == pytest.approx(0.0232)
+    assert scored.primal_integral == pytest.approx((2.0 * 30 + 0.0232 * 30) / 60)
+
+
+def test_score_instance_flags_a_run_better_than_a_proven_optimum_and_scores_it_2(
+    tmp_path: Path,
+) -> None:
+    record: dict[str, object] = {"status": "feasible", "objective": 99.0}
+    _write_result(tmp_path, "cbls", "inst", record, trace=[(0.0, 99.0)])
+    scored = _score(tmp_path)
+    assert scored.below_reference
+    assert (scored.final_gap, scored.primal_integral) == (NO_SOLUTION_GAP, NO_SOLUTION_GAP)
+
+
+def test_the_table_says_why_a_run_better_than_the_reference_scores_2(tmp_path: Path) -> None:
+    # A best-known reference raises no below_reference flag, so the cell is all there is.
+    record: dict[str, object] = {"status": "feasible", "objective": 99.0}
+    _write_result(tmp_path, "cbls", "inst", record, trace=[(0.0, 99.0)])
+    scored = _score(tmp_path, kind="best")
+    assert not scored.below_reference
+    out = tmp_path / "comparison.csv"
+    write_comparison(out, [scored], [summarize([scored], "cbls")], 60.0, tmp_path / "roster.csv")
+    with out.open(newline="") as fh:
+        (row,) = csv.DictReader(line for line in fh if not line.startswith("#"))
+    assert row["primal_integral"] == "2"
+    assert row["failure_reason"] == "better than the reference: the run scores 2"
 
 
 @pytest.mark.parametrize(

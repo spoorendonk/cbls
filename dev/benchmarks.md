@@ -183,9 +183,16 @@ agree exactly. Constraint counts may differ only by the free `N` rows after
 the first, which OR-Tools' `ModelBuilder` keeps and cbls and SCIP drop
 (`n_free_cons`). Anything else is flagged.
 
-**Scoring.** The primal integral: `p(t) = |x(t) - x*| / max(|x(t)|, |x*|)`,
-2 while infeasible, 1 across a sign flip, 0 when both are below 1e-6,
-averaged over the budget, ranked by shifted geometric mean (shift 0.001).
+**Scoring.** The primal integral of the penalty the benchmark's own
+`create_primalintegral.py` computes ([#506]):
+`p(t) = round((x(t) - x*) / max(|x(t)|, |x*|, 1), 6)`, 2 while infeasible, 1
+across a sign flip, and 2 for the whole run when an incumbent is better than the
+reference; averaged over the budget, ranked by shifted geometric mean (shift
+0.001). The script's 2 for a run that stops early above the reference is not
+applied. MINLPLib and UC-CHPED keep the relative gap without the floor
+(`common/primal_integral.py` says why). The committed `comparison.csv` and
+`smoke_comparison.csv` predate this: they are scored with that relative gap,
+and the first is rescored once its run's traces are at hand ([#506]).
 `primal_integral.py` writes the table and a report beside it (defects,
 feasibility parity, shape check, trace health, time, machine record). A
 roster short of 233 is labelled a wiring check. The published table scores
@@ -612,3 +619,4 @@ regenerated.
 [#442]: https://github.com/spoorendonk/cbls/issues/442
 [#444]: https://github.com/spoorendonk/cbls/issues/444
 [#504]: https://github.com/spoorendonk/cbls/issues/504
+[#506]: https://github.com/spoorendonk/cbls/issues/506

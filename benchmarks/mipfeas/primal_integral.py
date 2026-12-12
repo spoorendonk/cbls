@@ -1,14 +1,18 @@
 """Score MIPfeas runs by Primal Integral and write the comparison table.
 
-The metric follows the MIPfeas methodology
-(https://www.gams.com/blog/2026/03/expanding-the-focus-introducing-the-mipfeas-benchmark/):
-the primal gap of the incumbent at time t is
+The penalty is the one MIPfeas's own scoring script computes (#506):
+`create_primalintegral.py`, in the results archive of 2026-11-23 linked from
+https://www.gams.com/blog/2026/03/expanding-the-focus-introducing-the-mipfeas-benchmark/.
+For the incumbent at time t it is
 
-    p(t) = |x(t) - x*| / max(|x(t)|, |x*|)
+    p(t) = round((x(t) - x*) / max(|x(t)|, |x*|, 1), 6)
 
-with p = 2 while no feasible solution has been found, p = 1 when incumbent and
-reference have opposite signs, and p = 0 when both are below 1e-6. The Primal
-Integral is its time average over the budget,
+with p = 2 while no feasible solution has been found and p = 1 when incumbent and
+reference have opposite signs. An incumbent better than the reference (a negative
+p) scores the whole run 2. The blog's text has no floor of 1 and no rounding. The
+script also scores 2 a run that ends over 1 s early with p > 0, and one whose
+times or incumbents are not monotone; this scorer does neither. The Primal Integral
+is the time average over the budget,
 
     P(T) = (1/T) * integral of p(t) from 0 to T,
 
@@ -56,8 +60,9 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from benchmarks.common.primal_integral import (  # noqa: E402
+    NO_SOLUTION_GAP,
+    SIGN_FLIP_GAP,
     ZERO_TOLERANCE,
-    primal_gap,
     primal_integral,
     shifted_geometric_mean,
 )
@@ -67,9 +72,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 #: An incumbent below a *proven* optimum is not a good result, it is a bug — a
-#: violated constraint, a wrong objective, a mis-transcribed row. `primal_gap` takes
-#: an absolute value, so it scores as an ordinary positive gap and would publish
-#: silently. 232 of the 233 references are proven optima.
+#: violated constraint, a wrong objective, a mis-transcribed row. Its run scores 2,
+#: which alone would read as a run that found nothing, so it is flagged as well.
+#: 232 of the 233 references are proven optima.
 BELOW_REFERENCE_TOLERANCE = 1e-6
 
 ENGINES = ("cbls", "cpsat")
@@ -285,6 +290,31 @@ def withholds(status: str, verification: Verification, require_verification: boo
     if verification.verdict == VERIFICATION_PASS:
         return False
     return not (verification.verdict == UNVERIFIED and not require_verification)
+
+
+def _script_gap(incumbent: float, reference: float) -> float:
+    """The script's signed gap: negative for an incumbent better than the reference."""
+    return round((incumbent - reference) / max(abs(incumbent), abs(reference), 1.0), 6)
+
+
+def script_penalty(incumbent: float | None, reference: float) -> float:
+    """`create_primalintegral.py`'s penalty for one incumbent (module docstring)."""
+    if incumbent is None:
+        return NO_SOLUTION_GAP
+    gap = _script_gap(incumbent, reference)
+    if gap < 0:
+        return NO_SOLUTION_GAP
+    if incumbent * reference < 0:
+        return SIGN_FLIP_GAP
+    return abs(gap)  # not `gap`: a tiny negative difference rounds to -0.0
+
+
+def script_integral(trace: list[tuple[float, float]], reference: float, budget: float) -> float:
+    """`create_primalintegral.py`'s primal integral: 2 for the whole run if any
+    incumbent is better than the reference, else `script_penalty`'s time average."""
+    if any(_script_gap(objective, reference) < 0 for _, objective in trace):
+        return NO_SOLUTION_GAP
+    return primal_integral(trace, reference, budget, gap=script_penalty)
 
 
 class Scored(NamedTuple):
@@ -598,14 +628,14 @@ def score_instance(
         objective=objective,
         reference_value=reference_value,
         reference_kind=reference_kind,
-        final_gap=math.nan if withheld else primal_gap(objective, reference_value),
+        final_gap=math.nan if withheld else script_penalty(objective, reference_value),
         below_reference=(
             reference_kind == "opt"
             and reported_objective is not None
             and reported_objective
             < reference_value - BELOW_REFERENCE_TOLERANCE * (abs(reference_value) + 1)
         ),
-        primal_integral=(math.nan if withheld else primal_integral(trace, reference_value, budget)),
+        primal_integral=(math.nan if withheld else script_integral(trace, reference_value, budget)),
         solve_seconds=float(wall) if isinstance(wall, (int, float)) else None,
         setup_seconds=float(setup) if isinstance(setup, (int, float)) else None,
         n_vars=int(n_vars) if isinstance(n_vars, int) else None,
@@ -2254,6 +2284,9 @@ def _failure_reason(row: Scored) -> str:
         return f"verification {row.verification}: {detail}"
     if row.withheld:
         return f"withheld: {row.verification_reason or row.verification}"
+    if row.objective is not None and _script_gap(row.objective, row.reference_value) < 0:
+        # `below_reference` is narrower: proven optima only, and a wider tolerance.
+        return "better than the reference: the run scores 2"
     return ""
 
 
@@ -2338,7 +2371,10 @@ def write_comparison(
         "#          Primal Integrals are budget-relative, so a table is comparable only",
         "#          to another scored at the same budget.",
         "# Metric:  Primal Integral over the budget, in [0, 2]; lower is better.",
-        "#          0 = optimal immediately, 2 = never feasible.",
+        "#          0 = optimal immediately, 2 = never feasible. Penalty of an incumbent",
+        "#          x: (x - ref) / max(|x|, |ref|, 1) to 6 decimals, as MIPfeas's own",
+        "#          create_primalintegral.py; 1 across a sign change, 2 for the whole",
+        "#          run if any incumbent is better than the reference.",
         "#",
         "# Verified: every row reported feasible was checked against the ORIGINAL instance",
         "#          file by benchmarks/mipfeas/verify_solution.py, which reads it with SCIP",

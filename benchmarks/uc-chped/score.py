@@ -1024,7 +1024,7 @@ def render_integrals(
             unreferenced.append(f"{pair[0]} T={pair[1]}")
     lines += [
         "",
-        "- rule: benchmarks/common/primal_integral.py's MIPfeas primal gap "
+        "- rule: benchmarks/common/primal_integral.py's primal gap "
         "|z - ref| / max(|z|, |ref|), 2 before the first incumbent, and PI its time average "
         "over [0, budget]; median [min, max]. cbls's PI is over every seed, its final gap over "
         "the seeds that solved it. The reference is the lowest of Pedroso's UB, every final "

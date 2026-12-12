@@ -830,9 +830,9 @@ def improvement_timing(
 class AnytimeInstance:
     instance: str
     excluded: bool
-    #: MIPfeas primal integral over [0, budget], in [0, 2]; NaN when unscored.
+    #: Primal integral over [0, budget], in [0, 2]; NaN when unscored.
     primal_integral: float
-    #: MIPfeas primal gap of the final incumbent (2.0 when none); NaN when unscored.
+    #: Primal gap of the final incumbent (2.0 when none); NaN when unscored.
     final_primal_gap: float
     #: The reference the trace was scored against, in the trace's minimised sense.
     reference: float = math.nan
@@ -842,13 +842,14 @@ class AnytimeInstance:
 
 @dataclass
 class AnytimeScores:
-    """MIPfeas Primal Integral against the published primal bound (BKS).
+    """Primal Integral against the published primal bound (BKS).
 
     Normalisation: the trace objective is internally minimised, so the reference
     is BKS on a minimize row and -BKS on a maximize row. The gap at time t is
     `benchmarks.common.primal_integral.primal_gap` (|x - x*| / max(|x|, |x*|),
     2 before the first incumbent, 1 across a sign change, 0 when both are below
-    1e-6), and the score is its time average over [0, budget]. 0 is "at BKS
+    1e-6; not MIPfeas's own penalty, for the reasons in that module), and the
+    score is its time average over [0, budget]. 0 is "at BKS
     immediately", 2 is "never feasible". Two consequences to read the mean with:
     BKS is not a proven optimum, so an incumbent better than BKS scores a
     positive gap (the measure is distance from the bound); and a zero-BKS row

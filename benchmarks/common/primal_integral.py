@@ -1,11 +1,23 @@
-"""The MIPfeas primal gap and primal integral, shared by every benchmark that
-scores an anytime trace against a reference value (mipfeas and MINLPLib; shared
-for UC-CHPED's equal-time comparison, #442)."""
+"""The primal integral every benchmark scores an anytime trace with, and the
+relative primal gap MINLPLib and UC-CHPED (#442) average in it.
+
+`primal_gap` is the formula in the text of the MIPfeas blog post. MIPfeas itself
+scores with its own script's penalty, `benchmarks/mipfeas/primal_integral.py`'s
+`script_penalty` (#506). MINLPLib and UC-CHPED keep this one on purpose. Their
+references are best-known values, not proven optima, so a better incumbent is a
+legitimate result, where the script scores that whole run 2. The script's floor of
+1 in the denominator would also make the gap absolute on MINLPLib's objectives
+below 1; on UC-CHPED's costs, all far above 1, it would change nothing.
+"""
 
 from __future__ import annotations
 
 import math
 import statistics
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 #: Below this magnitude an objective counts as zero, so that 0 vs 1e-12 does not
 #: score as a 100% gap.
@@ -23,7 +35,7 @@ GEOMETRIC_MEAN_SHIFT = 0.001
 
 
 def primal_gap(incumbent: float | None, reference: float) -> float:
-    """MIPfeas primal gap of one incumbent against the reference value."""
+    """|x - x*| / max(|x|, |x*|) of one incumbent against the reference value."""
     if incumbent is None:
         return NO_SOLUTION_GAP
     if abs(incumbent) < ZERO_TOLERANCE and abs(reference) < ZERO_TOLERANCE:
@@ -36,8 +48,13 @@ def primal_gap(incumbent: float | None, reference: float) -> float:
     return abs(incumbent - reference) / denominator
 
 
-def primal_integral(trace: list[tuple[float, float]], reference: float, budget: float) -> float:
-    """Time-average the primal gap over [0, budget].
+def primal_integral(
+    trace: list[tuple[float, float]],
+    reference: float,
+    budget: float,
+    gap: Callable[[float | None, float], float] = primal_gap,
+) -> float:
+    """Time-average `gap` over [0, budget].
 
     `trace` is the incumbent step function as (seconds, objective) pairs. Before the
     first entry the gap is NO_SOLUTION_GAP; each entry holds until the next one, and
@@ -59,7 +76,7 @@ def primal_integral(trace: list[tuple[float, float]], reference: float, budget: 
         if time > previous_time:
             area += current_gap * (time - previous_time)
             previous_time = time
-        current_gap = primal_gap(objective, reference)
+        current_gap = gap(objective, reference)
     area += current_gap * (budget - previous_time)
     return area / budget
 
